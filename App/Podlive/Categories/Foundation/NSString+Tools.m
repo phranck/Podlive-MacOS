@@ -97,11 +97,11 @@ NSString* HEXStringOfCArray(unsigned char *cArray, CC_LONG length) {
 }
 
 
-- (NSString *)md5HEX {
+- (NSString *)sha256HEX {
     const char *cStr = [self UTF8String];
-    unsigned char result[CC_MD5_DIGEST_LENGTH];
-    CC_MD5(cStr, (CC_LONG)strlen(cStr), result);
-    return HEXStringOfCArray(result, CC_MD5_DIGEST_LENGTH);
+    unsigned char result[CC_SHA256_DIGEST_LENGTH];
+    CC_SHA256(cStr, (CC_LONG)strlen(cStr), result);
+    return HEXStringOfCArray(result, CC_SHA256_DIGEST_LENGTH);
 }
 
 - (NSString*)hmacMD5WithSecret:(NSString*)aSecret {

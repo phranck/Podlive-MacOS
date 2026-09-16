@@ -18,7 +18,7 @@
 - (NSArray *)componentsSeparatedByString:(NSString *)separatorString ignoringEmptyComponents:(BOOL)ignoringEmptyComponents;
 - (NSString *)stringByTrimmingCharacters;
 
-- (NSString *)md5HEX;
+- (NSString *)sha256HEX;
 - (NSString *)hmacMD5WithSecret:(NSString*)aSecret;
 - (NSString *)SHA1String;
 

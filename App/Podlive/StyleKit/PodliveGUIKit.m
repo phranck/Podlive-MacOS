@@ -35,8 +35,8 @@
     NSBezierPath* progressBorderPath = [NSBezierPath bezierPathWithRoundedRect: NSMakeRect(NSMinX(frame) + 1, NSMinY(frame) + 1, frame.size.width - 2, frame.size.height - 2) xRadius: 4 yRadius: 4];
     [color setStroke];
     progressBorderPath.lineWidth = 0.5;
-    progressBorderPath.lineCapStyle = NSRoundLineCapStyle;
-    progressBorderPath.lineJoinStyle = NSRoundLineJoinStyle;
+    progressBorderPath.lineCapStyle = NSLineCapStyleRound;
+    progressBorderPath.lineJoinStyle = NSLineJoinStyleRound;
     [progressBorderPath stroke];
 }
 
@@ -47,8 +47,8 @@
     NSBezierPath* borderPath = [NSBezierPath bezierPathWithRoundedRect: NSMakeRect(NSMinX(frame) + 2, NSMinY(frame) + 2, frame.size.width - 4, frame.size.height - 4) xRadius: radius yRadius: radius];
     [color setStroke];
     borderPath.lineWidth = borderWidth;
-    borderPath.lineCapStyle = NSRoundLineCapStyle;
-    borderPath.lineJoinStyle = NSRoundLineJoinStyle;
+    borderPath.lineCapStyle = NSLineCapStyleRound;
+    borderPath.lineJoinStyle = NSLineJoinStyleRound;
     [borderPath stroke];
 }
 

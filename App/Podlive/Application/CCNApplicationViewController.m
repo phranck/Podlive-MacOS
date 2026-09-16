@@ -33,7 +33,7 @@
 
 typedef void(^CCNLoginLogoutButtonAction)(__kindof NSButton *actionButton);
 
-@interface CCNApplicationViewController () <NSPopoverDelegate, NSToolbarDelegate, CCNUserInfoViewDelegate>
+@interface CCNApplicationViewController () <NSPopoverDelegate, NSToolbarDelegate, NSMenuItemValidation, CCNUserInfoViewDelegate>
 @property (nonatomic, strong) CCNPlayerViewController *playerViewController;
 @property (nonatomic, strong) NSLayoutConstraint *playerViewBottomConstraint;
 @property (nonatomic, strong) CCNChannelGridViewController *gridViewController;
