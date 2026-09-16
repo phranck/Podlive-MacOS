@@ -15,7 +15,7 @@
 		FD34553621D67B1C00014909 /* EXTSelectorChecking.m in Sources */ = {isa = PBXBuildFile; fileRef = FD34552121D67B1C00014909 /* EXTSelectorChecking.m */; };
 		FD34553721D67B1C00014909 /* EXTConcreteProtocol.m in Sources */ = {isa = PBXBuildFile; fileRef = FD34552421D67B1C00014909 /* EXTConcreteProtocol.m */; };
 		FD34553821D67B1C00014909 /* EXTScope.m in Sources */ = {isa = PBXBuildFile; fileRef = FD34552921D67B1C00014909 /* EXTScope.m */; };
-		FD34553921D67B1C00014909 /* EXTRuntimeExtensions.m in Sources */ = {isa = PBXBuildFile; fileRef = FD34552A21D67B1C00014909 /* EXTRuntimeExtensions.m */; };
+		FD34553921D67B1C00014909 /* EXTRuntimeExtensions.m in Sources */ = {isa = PBXBuildFile; fileRef = FD34552A21D67B1C00014909 /* EXTRuntimeExtensions.m */; settings = {COMPILER_FLAGS = "-Wno-format -Wno-gnu-folding-constant"; }; };
 		FD34553A21D67B1C00014909 /* EXTADT.m in Sources */ = {isa = PBXBuildFile; fileRef = FD34552B21D67B1C00014909 /* EXTADT.m */; };
 		FD34553B21D67B1C00014909 /* NSInvocation+EXT.m in Sources */ = {isa = PBXBuildFile; fileRef = FD34552C21D67B1C00014909 /* NSInvocation+EXT.m */; };
 		FD34553C21D67B1C00014909 /* EXTSafeCategory.m in Sources */ = {isa = PBXBuildFile; fileRef = FD34552D21D67B1C00014909 /* EXTSafeCategory.m */; };
@@ -983,6 +983,7 @@
 				DEFINES_MODULE = YES;
 				DEVELOPMENT_TEAM = 2Z5E3BGZR8;
 				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
 					"$(PROJECT_DIR)",
@@ -999,7 +1000,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
 				LIBRARY_SEARCH_PATHS = "$(inherited)";
-				MACOSX_DEPLOYMENT_TARGET = 10.14;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MARKETING_VERSION = 1.0.15;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
@@ -1047,6 +1048,7 @@
 				DEFINES_MODULE = YES;
 				DEVELOPMENT_TEAM = 2Z5E3BGZR8;
 				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
 					"$(PROJECT_DIR)",
@@ -1063,7 +1065,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
 				LIBRARY_SEARCH_PATHS = "$(inherited)";
-				MACOSX_DEPLOYMENT_TARGET = 10.14;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MARKETING_VERSION = 1.0.15;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
