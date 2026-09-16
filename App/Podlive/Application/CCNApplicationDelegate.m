@@ -11,7 +11,7 @@
 #import "NSViewController+Podlive.h"
 #import "NSWindow+Podlive.h"
 
-@interface CCNApplicationDelegate () <NSUserNotificationCenterDelegate>
+@interface CCNApplicationDelegate ()
 @property (nonatomic, strong) NSWindow *window;
 @property (nonatomic, strong) CCNApplicationViewController *appViewController;
 @end
@@ -137,7 +137,6 @@
 }
 
 - (void)setupNotifications {
-    NSUserNotificationCenter.defaultUserNotificationCenter.delegate = self;
     [NSApp registerForRemoteNotificationTypes:(NSRemoteNotificationTypeAlert | NSRemoteNotificationTypeSound)];
 }
 
@@ -180,16 +179,6 @@
         self.window.animator.alphaValue = 1.0;
 
     } completionHandler:nil];
-}
-
-// MARK: - NSUserNotificationCenterDelegate
-
-- (void)userNotificationCenter:(NSUserNotificationCenter *)center didDeliverNotification:(NSUserNotification *)notification {
-    CCNLog(@"didDeliverNotification: %@", notification);
-}
-
-- (void)userNotificationCenter:(NSUserNotificationCenter *)center didActivateNotification:(NSUserNotification *)notification {
-    CCNLog(@"didActivateNotification: %@", notification);
 }
 
 @end

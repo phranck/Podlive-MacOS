@@ -28,7 +28,7 @@ NSCollectionViewSupplementaryElementKind const CCNSelectedItemFrameKeyPath      
 
 
 @interface CCNChannelGridFlowLayout () {
-    CVDisplayLinkRef _displayLink;
+    CADisplayLink *_displayLink;
 }
 @property (nonatomic, strong) NSIndexPath *selectedIndexPath;
 @property (nonatomic, assign) NSRect selectedItemFrame;
@@ -192,56 +192,49 @@ NSCollectionViewSupplementaryElementKind const CCNSelectedItemFrameKeyPath      
 }
 
 - (void)_createDisplayLink {
-    CVDisplayLinkCreateWithActiveCGDisplays(&_displayLink);
-    CVDisplayLinkSetOutputCallback(_displayLink, &FlowLayoutAnimationCallback, (__bridge void *)(self));
-    CVDisplayLinkStart(_displayLink);
+    // NSView.displayLink replaces CVDisplayLink on macOS 15+. It is bound to the collection view's
+    // current display and fires its callback on the main thread, so the per-frame UI updates below
+    // need no further hop onto the main queue.
+    _displayLink = [self.collectionView displayLinkWithTarget:self selector:@selector(_handleDisplayLink:)];
+    [_displayLink addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
 }
 
 - (void)_releaseDisplayLink {
     if (_displayLink) {
-        CVDisplayLinkStop(_displayLink);
-        CVDisplayLinkRelease(_displayLink);
-        _displayLink = NULL;
+        [_displayLink invalidate];
+        _displayLink = nil;
     }
 }
 
-// MARK: - CVDisplayLink Output Render Callback
+// MARK: - Display Link Render Callback
 
-static CVReturn FlowLayoutAnimationCallback(CVDisplayLinkRef displayLink, const CVTimeStamp* now, const CVTimeStamp* outputTime, CVOptionFlags flagsIn, CVOptionFlags* flagsOut, void* displayLinkContext) {
-    CCNChannelGridFlowLayout *layout = (__bridge CCNChannelGridFlowLayout*)displayLinkContext;
-
-    if (layout.canAnimate) {
-        if (layout.isPushAnimation) {
-            layout.currentStep++;
+- (void)_handleDisplayLink:(CADisplayLink *)displayLink {
+    if (self.canAnimate) {
+        if (self.isPushAnimation) {
+            self.currentStep++;
         }
         else {
-            layout.currentStep--;
+            self.currentStep--;
         }
 
-        dispatch_async(dispatch_get_main_queue(), ^{
-            [layout invalidateLayout];
-            let detailView = (CCNChannelGridItemDetailView *)[layout.collectionView supplementaryViewForElementKind:CCNCollectionElementKindItemDetail atIndexPath:layout.selectedIndexPath];
-            CGFloat currentHeight = [(NSNumber *)layout.animatableHeightValues[layout.currentStep] doubleValue];
-            CGFloat alphaValue = currentHeight  / kDetailViewExpandedHeight;
-            detailView.container.alphaValue = alphaValue;
-            [detailView.container.subviews makeObjectsPerformSelector:@selector(alphaValue) withObject:@(alphaValue)];
-        });
+        [self invalidateLayout];
+        let detailView = (CCNChannelGridItemDetailView *)[self.collectionView supplementaryViewForElementKind:CCNCollectionElementKindItemDetail atIndexPath:self.selectedIndexPath];
+        CGFloat currentHeight = [(NSNumber *)self.animatableHeightValues[self.currentStep] doubleValue];
+        CGFloat alphaValue = currentHeight  / kDetailViewExpandedHeight;
+        detailView.container.alphaValue = alphaValue;
+        [detailView.container.subviews makeObjectsPerformSelector:@selector(alphaValue) withObject:@(alphaValue)];
     }
     else {
-        [layout _releaseDisplayLink];
-        if (layout.animationCompletion) {
-            dispatch_async(dispatch_get_main_queue(), ^{
-                layout.animationCompletion();
-            });
+        [self _releaseDisplayLink];
+        if (self.animationCompletion) {
+            self.animationCompletion();
         }
 
-        if (!layout.isPushAnimation) {
-            layout.selectedIndexPath = nil;
+        if (!self.isPushAnimation) {
+            self.selectedIndexPath = nil;
         }
-        layout.animating = NO;
+        self.animating = NO;
     }
-    
-    return kCVReturnSuccess;
 }
 
 @end

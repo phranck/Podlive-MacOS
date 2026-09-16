@@ -356,7 +356,7 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
         if ([self showNoStreamHeaderForIndexPath:indexPath]) {
             let header = (CCNChannelGridNoStreamItemView *)[collectionView makeSupplementaryViewOfKind:elementKind withIdentifier:kNoStreamItemHeaderIdentifier forIndexPath:indexPath];
             let channelFilterCriteria = CCNChannelManager.sharedManager.channelFilterCriteria;
-            if (channelFilterCriteria == CCNChannelSectionLive) {
+            if (channelFilterCriteria == CCNChannelFilterCriteriaAvailable) {
                 header.labelText = NSLocalizedString(@"unfortunately, no live stream...", nil);
             }
             else {

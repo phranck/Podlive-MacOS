@@ -206,11 +206,13 @@
 
 // MARK: - User Content
 
-// Info's found here: http://en.gravatar.com/site/implement/images/
+// Info's found here: https://docs.gravatar.com/api/avatars/images/
 - (void)avatarImageForUser:(PFUser *)inUser withPlaceholderImage:(NSImage *)placeholderImage completion:(CCNAvatarImageHandler)completion {
     let avatarSize = 96.0;
     if (inUser.email) {
-        let imageURLString = [NSString stringWithFormat:@"https://www.gravatar.com/avatar/%@?s=%@&d=404", [inUser.email md5HEX], @(avatarSize)];
+        // Gravatar keys avatars by the SHA256 of the lower-cased email and resolves the same account
+        // whether addressed by its MD5 or SHA256 hash, so existing avatars keep working.
+        let imageURLString = [NSString stringWithFormat:@"https://www.gravatar.com/avatar/%@?s=%@&d=404", [inUser.email.lowercaseString sha256HEX], @(avatarSize)];
         [NSImage loadFromURL:[NSURL URLWithString:imageURLString]
             placeholderImage:placeholderImage
              prefetchHandler:^(NSImage *cachedImage) {

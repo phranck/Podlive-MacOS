@@ -117,7 +117,6 @@ static NSSize CCNPreferencesToolbarSegmentedControlItemInset;
             self.toolbar.autosavesConfiguration = YES;
         }
 
-        self.toolbar.showsBaselineSeparator = self.showToolbarSeparator;
         self.toolbar.delegate = self;
         self.window.toolbar = self.toolbar;
     }
