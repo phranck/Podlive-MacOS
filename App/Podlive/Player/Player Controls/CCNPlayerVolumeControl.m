@@ -110,10 +110,10 @@ static const CGFloat kCCNPlayerVolumeSliderIconEdgeLength = 18.0;
 - (void)drawRect:(NSRect)dirtyRect {
     [super drawRect:dirtyRect];
 
-    // The filled part carries the foreground colour and the rest of the groove the same colour faintly,
-    // so the slider belongs to the row it sits in.
-    self.slider.minimumTrackTintColor = NSColor.playerForegroundColor;
-    self.slider.maximumTrackTintColor = NSColor.playerTrackColor;
+    // The groove is the same colour faintly and the part up to the knob carries it at full strength,
+    // so the level reads at a glance and the slider still belongs to the row it sits in.
+    self.slider.trackColor = NSColor.playerTrackColor;
+    self.slider.filledTrackColor = NSColor.playerForegroundColor;
 
     [self updateIconTintForVolume:self.slider.floatValue];
 }

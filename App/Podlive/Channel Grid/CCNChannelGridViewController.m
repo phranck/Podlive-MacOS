@@ -118,16 +118,23 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
     [self setConstraint:self.scrollViewTopConstraint toConstant:_additionalTopInset animated:animated];
 }
 
-- (void)setAdditionalBottomInset:(CGFloat)inset animated:(BOOL)animated {
+- (void)setAdditionalBottomInset:(CGFloat)inset {
     if (_additionalBottomInset == inset) {
         return;
     }
 
     _additionalBottomInset = inset;
 
-    // The constraint ties the two bottom edges together, so lifting the grid off the bottom is a
-    // negative constant.
-    [self setConstraint:self.scrollViewBottomConstraint toConstant:-_additionalBottomInset animated:animated];
+    // The scroll view keeps its full height so the podcasts pass behind the player, and the room is
+    // made inside it. The scroller is inset by the same amount, otherwise its knob ends up underneath
+    // the player where nobody can reach it.
+    var contentInsets = self.scrollView.contentInsets;
+    contentInsets.bottom = inset;
+    self.scrollView.contentInsets = contentInsets;
+
+    var scrollerInsets = self.scrollView.scrollerInsets;
+    scrollerInsets.bottom = inset;
+    self.scrollView.scrollerInsets = scrollerInsets;
 }
 
 // Going through the animator proxy joins whatever NSAnimationContext group the caller has open, so

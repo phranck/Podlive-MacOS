@@ -44,10 +44,10 @@
     self.wantsLayer = YES;
 
     // The bar floats clear of the window edges, so it is rounded off and everything inside it, the
-    // blur included, is clipped to that shape.
+    // frosting included, is clipped to that shape.
     self.layer.masksToBounds = YES;
-    [self addVibrancyBlendingMode:NSVisualEffectBlendingModeWithinWindow];
 
+    [self addFrostedBackground];
     [self setupUI];
     [self setupConstraints];
     [self setupNotifications];
@@ -62,6 +62,27 @@
 
     self.layer.cornerRadius = NSHeight(self.bounds) / 2;
     self.coverart.layer.cornerRadius = NSHeight(self.coverart.bounds) / 2;
+}
+
+// Frosted glass over whatever is behind it inside the window, which is the grid, so the podcasts show
+// through blurred as they pass under the player.
+//
+// The frosting stays on whilst the window is not the active one, because a player that is still going
+// should not look switched off.
+- (void)addFrostedBackground {
+    let frostedBackground = NSVisualEffectView.new;
+    frostedBackground.translatesAutoresizingMaskIntoConstraints = NO;
+    frostedBackground.material = NSVisualEffectMaterialHUDWindow;
+    frostedBackground.blendingMode = NSVisualEffectBlendingModeWithinWindow;
+    frostedBackground.state = NSVisualEffectStateActive;
+    [self addSubview:frostedBackground positioned:NSWindowBelow relativeTo:nil];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [frostedBackground.topAnchor constraintEqualToAnchor:self.topAnchor],
+        [frostedBackground.leftAnchor constraintEqualToAnchor:self.leftAnchor],
+        [frostedBackground.rightAnchor constraintEqualToAnchor:self.rightAnchor],
+        [frostedBackground.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
+    ]];
 }
 
 - (void)setupUI {

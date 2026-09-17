@@ -11,8 +11,8 @@ typedef void (^CCNPlayerVolumeSliderAction)(CCNPlayerVolumeSlider *slider);
 
 @property (nonatomic, copy) CCNPlayerVolumeSliderAction actionHandler;
 
-@property (nonatomic, strong) NSColor *minimumTrackTintColor;
-@property (nonatomic, strong) NSColor *maximumTrackTintColor;
+@property (nonatomic, strong) NSColor *trackColor;
+@property (nonatomic, strong) NSColor *filledTrackColor;
 
 @end
 

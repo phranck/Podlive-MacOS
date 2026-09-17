@@ -328,15 +328,18 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
     [self setPlayerBarVisible:NO];
 }
 
-// The bar rises from below the window whilst the grid gives up the same amount of room at its bottom,
-// both on the one animation timeline. The grid moves by its own constraint rather than by the scroll
-// view's content insets, which NSScrollView applies in a single step whatever the caller asks for.
+// The player rises from below the window and floats over the grid, which stays where it is. Only the
+// room to scroll the last row clear of the player changes, and nothing moves on screen when it does.
 //
-// Out of sight it sits its own full height below the window edge, which is further than the gap it
-// keeps when it is showing, so nothing of it is left peeking out.
+// Out of sight the player sits its own full height below the window edge, which is further than the
+// gap it keeps whilst showing, so nothing of it is left peeking out.
 - (void)setPlayerBarVisible:(BOOL)playerBarVisible {
     let newConstant = (playerBarVisible ? -kOuterEdgeMargin : kCCNPlayerViewHeight);
-    let gridBottomInset = (playerBarVisible ? kCCNPlayerViewHeight + kOuterEdgeMargin : 0.0);
+
+    // The player's own height, the gap below it, and the same gap again above it, so the last row of
+    // podcasts can be scrolled as clear of the player as the player is of the window.
+    let gridBottomInset = (playerBarVisible ? kCCNPlayerViewHeight + (2 * kOuterEdgeMargin) : 0.0);
+    [self.gridViewController setAdditionalBottomInset:gridBottomInset];
 
     @weakify(self);
     [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
@@ -345,7 +348,6 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
 
         @strongify(self);
         self.playerViewBottomConstraint.animator.constant = newConstant;
-        [self.gridViewController setAdditionalBottomInset:gridBottomInset animated:YES];
 
     } completionHandler:nil];
 }

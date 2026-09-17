@@ -21,12 +21,17 @@
 - (void)setAdditionalTopInset:(CGFloat)inset animated:(BOOL)animated;
 
 /**
- Keeps `inset` points free below the grid, which is where the player bar sits whilst it is out.
+ Leaves `inset` points of room to scroll past the bottom of the grid, where the player floats.
 
- @param inset    How much room to leave, in points.
- @param animated As for -setAdditionalTopInset:animated:.
+ The grid itself keeps its full height, so the player sits over it and the podcasts pass behind it.
+ What changes is only how far the last row can be scrolled clear of it.
+
+ There is no animated variant, because this is the scroll view's own content inset and NSScrollView
+ offers no animation for it. Nothing moves on screen when it changes, so nothing needs one.
+
+ @param inset How much room to leave, in points.
  */
-- (void)setAdditionalBottomInset:(CGFloat)inset animated:(BOOL)animated;
+- (void)setAdditionalBottomInset:(CGFloat)inset;
 
 /**
  Collapses the expanded channel detail view and deselects its item.
