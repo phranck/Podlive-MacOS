@@ -230,6 +230,13 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
                                                                   target:self
                                                                   action:@selector(handleChannelFilterGroup:)];
         _channelFilterGroup.selectedIndex = CCNChannelManager.sharedManager.channelFilterCriteria;
+
+        // The toolbar shows the symbols without their labels, because AppKit places a group's labels
+        // against the group rather than under each symbol and they sit visibly off to one side. What
+        // each one does is said in its tooltip instead.
+        for (NSInteger index = 0; index < labels.count; index++) {
+            _channelFilterGroup.subitems[index].toolTip = labels[index];
+        }
     });
 
     return _channelFilterGroup;

@@ -47,6 +47,19 @@
     return [symbol imageWithSymbolConfiguration:configuration] ?: symbol;
 }
 
++ (NSImage *)paletteSymbolNamed:(NSString *)symbolName pointSize:(CGFloat)pointSize paletteColors:(NSArray<NSColor *> *)paletteColors description:(NSString *)description {
+    let symbol = [NSImage imageWithSystemSymbolName:symbolName accessibilityDescription:description];
+    if (!symbol) {
+        CCNLogError(@"no SF Symbol named '%@' on this system", symbolName);
+        return nil;
+    }
+
+    let sizeConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:pointSize weight:NSFontWeightRegular];
+    let configuration = [sizeConfiguration configurationByApplyingConfiguration:[NSImageSymbolConfiguration configurationWithPaletteColors:paletteColors]];
+
+    return [symbol imageWithSymbolConfiguration:configuration] ?: symbol;
+}
+
 + (NSImage *)_imageWithName:(NSString *)imageName size:(NSSize)imageSize tintColor:(NSColor *)tintColor {
     NSImage *_image = [NSImage imageNamed:imageName sizedTo:imageSize];
 

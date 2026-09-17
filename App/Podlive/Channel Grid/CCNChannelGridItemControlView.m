@@ -52,15 +52,18 @@ static const CGFloat kOverlayHeight = 55.0;
     [self addSubview:_playPauseButton];
 
 
-    let buttonSize = NSMakeSize(26.0, 26.0);
-    let subscribeSymbol = [NSImage hierarchicalSymbolNamed:@"star.rectangle.fill"
-                                                 pointSize:kCCNSubscribeSymbolPointSize
-                                               description:NSLocalizedString(@"Subscribe to this podcast", @"Grid item overlay symbol")];
+    // Large enough to hold the symbol at its point size without clipping it.
+    let buttonSize = NSMakeSize(60.0, 60.0);
+    // Two colours rather than one: the star stays white so it reads on any cover, and the shape behind
+    // it carries the subscription purple. That white edge is what separates the mark from the artwork.
+    let subscribeSymbol = [NSImage paletteSymbolNamed:@"star.rectangle.fill"
+                                            pointSize:kCCNSubscribeSymbolPointSize
+                                        paletteColors:@[ NSColor.whiteColor, NSColor.subscriptionColor ]
+                                          description:NSLocalizedString(@"Subscribe to this podcast", @"Grid item overlay symbol")];
 
     // The symbol on its own, with nothing drawn behind it, so it reads as a mark on the cover rather
     // than as a button stuck onto it.
     let subscribeButton = [NSButton buttonWithImage:subscribeSymbol actionHandler:nil];
-    subscribeButton.contentTintColor = NSColor.subscriptionColor;
     subscribeButton.translatesAutoresizingMaskIntoConstraints = NO;
     subscribeButton.alternateImage = nil;
     subscribeButton.bordered   = NO;

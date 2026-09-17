@@ -44,7 +44,7 @@
     }
 
     let toolbar = [[NSToolbar alloc] initWithIdentifier:@"mainToolBar"];
-    toolbar.displayMode = NSToolbarDisplayModeIconAndLabel;
+    toolbar.displayMode = NSToolbarDisplayModeIconOnly;
     toolbar.delegate = contentViewController;
     toolbar.allowsUserCustomization = NO;
     toolbar.centeredItemIdentifier = kCCNChannelFilterSegmentControlIdentifier;
