@@ -402,10 +402,14 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
     [self dismissSearchBar];
 }
 
-// Escape reaches the controller through the responder chain, so the bar closes whether or not the
-// caret still sits in the search field. A detail view that is open takes Escape first through
-// -performKeyEquivalent:, which is the order the two should happen in.
+// Escape reaches the controller through the responder chain, so it works whether or not the caret
+// still sits in the search field. An expanded channel gives way before the search bar does, because it
+// is the inner of the two, and a second Escape then closes the bar.
 - (void)cancelOperation:(id)sender {
+    if ([self.gridViewController collapseOpenDetailView]) {
+        return;
+    }
+
     if (self.searchViewController.isVisible) {
         [self dismissSearchBar];
     }

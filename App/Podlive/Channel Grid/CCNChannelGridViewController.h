@@ -28,4 +28,12 @@
  */
 - (void)setAdditionalBottomInset:(CGFloat)inset animated:(BOOL)animated;
 
+/**
+ Collapses the expanded channel detail view and deselects its item.
+
+ @return YES when a detail view was open and is now closing. A caller handling Escape uses this to tell
+         whether the key was spent here or still belongs to whatever else is open.
+ */
+- (BOOL)collapseOpenDetailView;
+
 @end

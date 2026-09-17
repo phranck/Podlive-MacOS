@@ -41,7 +41,7 @@ NSCollectionViewSupplementaryElementKind const CCNSelectedItemFrameKeyPath      
 @property (nonatomic, readonly) BOOL canAnimate;
 @property (nonatomic, strong) NSArray *animatableHeightValues;
 @property (nonatomic, assign) NSUInteger currentStep;
-@property (nonnull, copy) CCNChannelGridFlowLayoutAnimationCompletion animationCompletion;
+@property (nullable, copy) CCNChannelGridFlowLayoutAnimationCompletion animationCompletion;
 @end
 
 @implementation CCNChannelGridFlowLayout

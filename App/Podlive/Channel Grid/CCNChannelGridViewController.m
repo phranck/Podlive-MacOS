@@ -392,18 +392,29 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
     [self closeOpenDetailViewThen:reloadHandler];
 }
 
+- (BOOL)collapseOpenDetailView {
+    return [self closeOpenDetailViewThen:nil];
+}
+
 // Anything that changes which channels are on screen has to close an open detail view first. It
 // belongs to an item that may be about to move or vanish, and the layout would go on animating
 // against an index path that no longer points at anything.
-- (void)closeOpenDetailViewThen:(void (^)(void))handler {
+//
+// Deselecting and collapsing are two separate things: the selection belongs to the collection view and
+// the expanded height to the layout, so both are told rather than one being left to follow the other.
+- (BOOL)closeOpenDetailViewThen:(void (^)(void))handler {
     let layout = (CCNChannelGridFlowLayout *)self.collectionView.collectionViewLayout;
     if (!layout.selectedIndexPath) {
-        handler();
-        return;
+        if (handler) {
+            handler();
+        }
+        return NO;
     }
 
     [self.collectionView deselectAll:self];
     [layout collapseDetailViewWithCompletion:handler];
+
+    return YES;
 }
 
 - (void)handleDidChangeChannelFilterCriteriaNotification:(NSNotification *)note {
@@ -512,9 +523,7 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
 // MARK: - CCNChannelGridItemDetailViewDelegate
 
 - (void)gridItemDetailViewShouldClose:(CCNChannelGridItemDetailView *)detailView {
-    if (self.collectionView.selectionIndexPaths.count > 0) {
-        [self.collectionView deselectAll:self.collectionView.selectionIndexPaths];
-    }
+    [self collapseOpenDetailView];
 }
 
 @end
