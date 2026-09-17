@@ -261,13 +261,12 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
 
         if (user.email) {
             _button.loggedIn = user.isAuthenticated;
+
+            // The avatar is shown as it is either way. The ring around it is what says whether anybody
+            // is signed in, and tinting a photograph does not mute it: -imageTintedWithColor: fills
+            // everything the alpha covers, which for a photograph is all of it.
             [CCNUserManager.sharedManager avatarImageForUser:user withPlaceholderImage:avatarImage completion:^(NSImage *fetchedImage) {
-                if (user.isAuthenticated) {
-                    _button.image = fetchedImage;
-                }
-                else {
-                    _button.image = [fetchedImage imageTintedWithColor:NSColor.userLoggedOutStatusColor];
-                }
+                _button.image = fetchedImage;
             }];
         }
     });
@@ -325,7 +324,6 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
     self.authenticateButton.loggedIn = NO;
     self.authenticateButton.actionHandler = self.authenticateButtonLoggedOutStateAction;
     self.authenticateButton.image = self.loggedOutToolbarAvatar;
-    self.authenticateButton.image.size = self.authenticateButton.frame.size;
 
     [self resetSegmentedControlToAvailable];
 }
