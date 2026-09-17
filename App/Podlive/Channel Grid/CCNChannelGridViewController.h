@@ -8,27 +8,20 @@
 @property (nonatomic, readonly) NSScrollView *scrollView;
 
 /**
- Leaves `inset` points of room at the top, on top of what the title bar already takes.
+ Leaves this much room to scroll the first and the last row clear of whatever floats over them.
 
- The grid itself fills the window, so the podcasts pass behind the title bar and give it something to
- frost. What changes is only how far the first row can be scrolled clear of whatever sits above it.
+ The grid fills the window, so the podcasts pass behind the title bar, the search bar and the player,
+ and all three have something to frost. Only the room to scroll past them changes here, and nothing
+ moves on screen when it does.
 
- @param inset How much room to leave, in points. The search bar asks for its own height.
+ The caller works the figures out, because it is the one that knows what is floating and how tall it
+ is. Reading the title bar's height from the window here would mean guessing when it has settled, and
+ it settles late: it reports zero, then 32, then 52.
+
+ @param topInset    Room above the first row, in points.
+ @param bottomInset Room below the last row, in points.
  */
-- (void)setAdditionalTopInset:(CGFloat)inset;
-
-/**
- Leaves `inset` points of room to scroll past the bottom of the grid, where the player floats.
-
- The grid itself keeps its full height, so the player sits over it and the podcasts pass behind it.
- What changes is only how far the last row can be scrolled clear of it.
-
- There is no animated variant, because this is the scroll view's own content inset and NSScrollView
- offers no animation for it. Nothing moves on screen when it changes, so nothing needs one.
-
- @param inset How much room to leave, in points.
- */
-- (void)setAdditionalBottomInset:(CGFloat)inset;
+- (void)setTopInset:(CGFloat)topInset bottomInset:(CGFloat)bottomInset;
 
 /**
  Collapses the expanded channel detail view and deselects its item.

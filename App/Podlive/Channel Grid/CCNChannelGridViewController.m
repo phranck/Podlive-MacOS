@@ -27,10 +27,7 @@ static NSString *const kItemDetailViewIdentifier     = @"itemDetailViewIdentifie
 typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *> *itemsToDelete, NSSet<NSIndexPath *> *itemsToInsert);
 
 
-@interface CCNChannelGridViewController () <NSCollectionViewDelegate, NSCollectionViewDataSource, CCNChannelGridItemDelegate, CCNChannelGridItemDetailViewDelegate> {
-    CGFloat _additionalTopInset;
-    CGFloat _additionalBottomInset;
-}
+@interface CCNChannelGridViewController () <NSCollectionViewDelegate, NSCollectionViewDataSource, CCNChannelGridItemDelegate, CCNChannelGridItemDetailViewDelegate>
 @property (nonatomic, strong) NSScrollView *scrollView;
 @property (nonatomic, strong) NSCollectionView *collectionView;
 
@@ -80,48 +77,16 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
     [super viewDidLoad];
 }
 
-// How much the title bar and toolbar cover is not settled when the grid is first laid out: it arrives
-// as zero, then 32, then 52. Reading it once would leave the first row under the toolbar whenever the
-// toolbar settles last, so it is read on every layout pass from the window's own content layout rect.
-- (void)viewDidLayout {
-    [super viewDidLayout];
-
-    [self updateContentInsets];
-}
-
-// The scroll view fills the window, so the podcasts pass behind the title bar and the player and both
-// have something to frost. The room they need is kept inside the scroll view, which is what still lets
-// the first and last row be scrolled into the clear.
-//
-// The scroller is inset to match, otherwise its knob ends up under the player where nobody can reach
-// it.
-- (void)updateContentInsets {
-    let window = self.view.window;
-    if (!window) {
+// The scroller is inset along with the content, otherwise its knob ends up under the player where
+// nobody can reach it.
+- (void)setTopInset:(CGFloat)topInset bottomInset:(CGFloat)bottomInset {
+    let contentInsets = NSEdgeInsetsMake(topInset, 0, bottomInset, 0);
+    if (NSEdgeInsetsEqual(contentInsets, self.scrollView.contentInsets)) {
         return;
     }
 
-    let contentInsets = NSEdgeInsetsMake(window.titlebarHeight + _additionalTopInset, 0, _additionalBottomInset, 0);
     self.scrollView.contentInsets = contentInsets;
     self.scrollView.scrollerInsets = contentInsets;
-}
-
-- (void)setAdditionalTopInset:(CGFloat)inset {
-    if (_additionalTopInset == inset) {
-        return;
-    }
-
-    _additionalTopInset = inset;
-    [self updateContentInsets];
-}
-
-- (void)setAdditionalBottomInset:(CGFloat)inset {
-    if (_additionalBottomInset == inset) {
-        return;
-    }
-
-    _additionalBottomInset = inset;
-    [self updateContentInsets];
 }
 
 - (void)dealloc {

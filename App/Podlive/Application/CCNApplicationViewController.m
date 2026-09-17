@@ -57,7 +57,9 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
 @property (nonatomic, strong) NSLayoutConstraint *searchViewTopConstraint;
 
 @property (nonatomic, strong) NSVisualEffectView *frostedHeader;
-@property (nonatomic, strong) NSLayoutConstraint *frostedHeaderHeightConstraint;
+@property (nonatomic, strong) NSLayoutConstraint *frostedHeaderBottomConstraint;
+@property (nonatomic, assign) CGFloat searchBarInset;
+@property (nonatomic, assign) CGFloat playerInset;
 
 @property (nullable, nonatomic, strong) id playbackKeyMonitor;
 @end
@@ -86,10 +88,32 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
     [self.segmentedControl setEnabled:currentUserHasSubscribedChannels forSegment:CCNChannelFilterCriteriaSubscribed];
 }
 
+// -populateMainWindow in CCNApplicationDelegate can put this controller into a freshly built window,
+// so the constraint is rebuilt rather than kept: a layout guide belongs to the window it came from.
+- (void)viewDidAppear {
+    [super viewDidAppear];
+
+    let window = self.view.window;
+    if (!window) {
+        return;
+    }
+
+    self.frostedHeaderBottomConstraint.active = NO;
+
+    let contentLayoutGuide = (NSLayoutGuide *)window.contentLayoutGuide;
+    self.frostedHeaderBottomConstraint = [self.frostedHeader.bottomAnchor constraintEqualToAnchor:contentLayoutGuide.topAnchor];
+    self.frostedHeaderBottomConstraint.active = YES;
+}
+
+// The header is as tall as the title bar because it is pinned to the guide that marks it, and the grid
+// takes that height from the header rather than from the window. Asking the window means asking when
+// it has settled, and it settles late: it reports zero, then 32, then 52. A header pinned to the guide
+// resizes when the guide does, and that resize is what brings us back here.
 - (void)viewDidLayout {
     [super viewDidLayout];
 
-    self.frostedHeaderHeightConstraint.constant = self.view.window.titlebarHeight;
+    [self.gridViewController setTopInset:NSHeight(self.frostedHeader.frame) + self.searchBarInset
+                             bottomInset:self.playerInset];
 }
 
 - (void)dealloc {
@@ -146,17 +170,12 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
         self.searchViewTopConstraint.constant = -kCCNSearchViewHeight;
     }
 
-    // How tall the title bar is only settles once the toolbar has, so the height is read back on every
-    // layout pass in -viewDidLayout rather than set here.
-    if (!self.frostedHeaderHeightConstraint) {
-        self.frostedHeaderHeightConstraint = [self.frostedHeader.heightAnchor constraintEqualToConstant:0.0];
-    }
-
+    // The header's bottom is pinned to the window's content layout guide in -viewDidAppear, which is
+    // what makes it exactly as tall as the title bar and keeps it that way.
     [NSLayoutConstraint activateConstraints:@[
         [self.frostedHeader.topAnchor constraintEqualToAnchor:self.frostedHeader.superview.topAnchor],
         [self.frostedHeader.leftAnchor constraintEqualToAnchor:self.frostedHeader.superview.leftAnchor],
         [self.frostedHeader.rightAnchor constraintEqualToAnchor:self.frostedHeader.superview.rightAnchor],
-        self.frostedHeaderHeightConstraint,
 
         [self.gridViewController.view.topAnchor constraintEqualToAnchor:self.gridViewController.view.superview.topAnchor],
         [self.gridViewController.view.leftAnchor constraintEqualToAnchor:self.gridViewController.view.superview.leftAnchor],
@@ -362,8 +381,8 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
 
     // The player's own height, the gap below it, and the same gap again above it, so the last row of
     // podcasts can be scrolled as clear of the player as the player is of the window.
-    let gridBottomInset = (playerBarVisible ? kCCNPlayerViewHeight + (2 * kOuterEdgeMargin) : 0.0);
-    [self.gridViewController setAdditionalBottomInset:gridBottomInset];
+    self.playerInset = (playerBarVisible ? kCCNPlayerViewHeight + (2 * kOuterEdgeMargin) : 0.0);
+    [self.view setNeedsLayout:YES];
 
     @weakify(self);
     [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
@@ -461,7 +480,8 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
     // Hidden, the bar sits its own height above the window so the translucent toolbar cannot show it
     // through. Visible, it sits directly below the title bar.
     let newConstant = (searchVisible ? self.view.window.titlebarHeight : -kCCNSearchViewHeight);
-    [self.gridViewController setAdditionalTopInset:(searchVisible ? kCCNSearchViewHeight : 0.0)];
+    self.searchBarInset = (searchVisible ? kCCNSearchViewHeight : 0.0);
+    [self.view setNeedsLayout:YES];
 
     @weakify(self);
     [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
