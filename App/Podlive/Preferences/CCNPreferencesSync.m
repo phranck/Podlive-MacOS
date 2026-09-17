@@ -108,9 +108,7 @@ static const CGFloat kButtonRowSpacing = 8.0;
 - (NSString *)preferenceTitle       { return NSLocalizedString(@"Sync", @"Preferences ViewController Title"); }
 
 - (NSImage *)preferenceIcon {
-    let image = [NSImage imageNamed:@"prefs-sync"];
-    [image setTemplate:YES];
-    return image;
+    return [CCNPreferencesBase preferenceSymbolNamed:@"arrow.triangle.2.circlepath" description:NSLocalizedString(@"Sync settings", @"Preferences toolbar symbol")];
 }
 
 @end

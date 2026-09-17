@@ -223,9 +223,7 @@ static const CGFloat kLabelSpacing  = 4.0;
 - (NSString *)preferenceTitle       { return NSLocalizedString(@"General", @"Preferences ViewController Title"); }
 
 - (NSImage *)preferenceIcon {
-    let image = [NSImage imageNamed:@"prefs-general"];
-    [image setTemplate:YES];
-    return image;
+    return [CCNPreferencesBase preferenceSymbolNamed:@"gearshape" description:NSLocalizedString(@"General settings", @"Preferences toolbar symbol")];
 }
 
 @end

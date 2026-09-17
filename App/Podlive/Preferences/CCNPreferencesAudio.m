@@ -89,9 +89,7 @@
 - (NSString *)preferenceTitle       { return NSLocalizedString(@"Audio", @"Preferences ViewController Title"); }
 
 - (NSImage *)preferenceIcon {
-    let image = [NSImage imageNamed:@"prefs-audio"];
-    [image setTemplate:YES];
-    return image;
+    return [CCNPreferencesBase preferenceSymbolNamed:@"speaker.wave.2" description:NSLocalizedString(@"Audio settings", @"Preferences toolbar symbol")];
 }
 
 @end
