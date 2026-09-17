@@ -23,6 +23,9 @@ const CGFloat kCollapsedHeight = 0;
 const CGFloat kDetailViewExpandedHeight = 280.0;
 const CGFloat kDetailViewTopMargin = 5.0;
 
+// Opening and closing the detail view share this, so both directions carry the same motion.
+static const NSBAnimationType kDetailViewAnimationFunction = AnimationTypeEaseInCubic;
+
 NSCollectionViewSupplementaryElementKind const CCNCollectionElementKindItemDetail     = @"CCNCollectionElementKindItemDetail";
 NSCollectionViewSupplementaryElementKind const CCNSelectedItemFrameKeyPath            = @"selectedItemFrame";
 
@@ -179,7 +182,11 @@ NSCollectionViewSupplementaryElementKind const CCNSelectedItemFrameKeyPath      
 
 - (void)_performAnimationForPush:(BOOL)push {
     self.pushAnimation = push;
-    self.animatableHeightValues = [NSBKeyframeAnimation calculatePositionValuesForFunction:(push ? AnimationTypeEaseOutBounce : AnimationTypeEaseInCubic)
+
+    // One easing for both directions. The values always run from collapsed to expanded and closing
+    // walks the same array backwards, so opening and closing are the one motion played either way
+    // round. Opening used to bounce, which made the two look like different animations.
+    self.animatableHeightValues = [NSBKeyframeAnimation calculatePositionValuesForFunction:kDetailViewAnimationFunction
                                                                                 startValue:kCollapsedHeight
                                                                                   endValue:kDetailViewExpandedHeight
                                                                               withDuration:0.45];
