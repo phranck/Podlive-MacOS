@@ -40,6 +40,40 @@ static const CGFloat kShadowOffset  = 3.0;
 @property (nonatomic) CCNPlayerVolumeControl *volumeControl;
 @end
 
+/**
+ An image view that stays a circle.
+
+ The radius has to be set where the size is known to have settled, which is here. Set from the player's
+ own -layout it was read whilst the artwork still measured nothing, came out as zero, and stayed there,
+ because the bar around it was not laid out again afterwards.
+ */
+// Closer to the edge of the bar than anything else in it. A circle set the same distance in as a
+// rectangle reads as sitting further in, because only its nearest point comes that close, so it takes
+// a smaller gap to look like the same one.
+static const CGFloat kPlayerCoverartMargin = 4.0;
+
+
+@interface CCNRoundImageView : NSImageView
+@end
+
+@implementation CCNRoundImageView
+
+- (void)setFrameSize:(NSSize)newSize {
+    [super setFrameSize:newSize];
+
+    self.layer.cornerRadius = newSize.height / 2;
+}
+
+- (void)layout {
+    [super layout];
+
+    self.layer.cornerRadius = NSHeight(self.bounds) / 2;
+
+}
+
+@end
+
+
 @implementation CCNPlayerView
 
 - (instancetype)init {
@@ -61,14 +95,14 @@ static const CGFloat kShadowOffset  = 3.0;
 }
 
 // A layer cannot both clip its contents and cast a shadow, so the rounding lives on the container and
-// the shadow on the bar around it. Both radii follow their view's height rather than being set to a
-// number, which keeps the bar a pill and the cover art round whatever height they are given.
+// the shadow on the bar around it. The bar's radius follows its own height rather than being set to a
+// number, which keeps it a pill whatever height it is given.
 - (void)layout {
     [super layout];
 
     let cornerRadius = NSHeight(self.bounds) / 2;
     self.contentContainer.layer.cornerRadius = cornerRadius;
-    self.coverart.layer.cornerRadius = NSHeight(self.coverart.bounds) / 2;
+
 
     [self applyShadowForCornerRadius:cornerRadius];
 }
@@ -124,9 +158,13 @@ static const CGFloat kShadowOffset  = 3.0;
 }
 
 - (void)setupUI {
-    _coverart = NSImageView.new;
+    _coverart = CCNRoundImageView.new;
     _coverart.wantsLayer = YES;
-    _coverart.layer.masksToBounds = YES;
+
+    // The view's own property rather than the layer's masksToBounds. AppKit writes this onto the layer
+    // on every display pass, so a layer told to clip directly is told not to again a moment later, and
+    // the artwork comes out square inside a round corner.
+    _coverart.clipsToBounds = YES;
     _coverart.translatesAutoresizingMaskIntoConstraints = NO;
     _coverart.imageScaling = NSImageScaleProportionallyUpOrDown;
     [self.contentContainer addSubview:_coverart];
@@ -187,9 +225,9 @@ static const CGFloat kShadowOffset  = 3.0;
     [NSLayoutConstraint activateConstraints:@[
         // Inset by the same amount on three sides, which leaves the round cover art concentric with
         // the rounded end of the bar and an even gap between the two.
-        [self.coverart.topAnchor constraintEqualToAnchor:self.coverart.superview.topAnchor constant:kInnerEdgeMargin],
-        [self.coverart.bottomAnchor constraintEqualToAnchor:self.coverart.superview.bottomAnchor constant:-kInnerEdgeMargin],
-        [self.coverart.leftAnchor constraintEqualToAnchor:self.coverart.superview.leftAnchor constant:kInnerEdgeMargin],
+        [self.coverart.topAnchor constraintEqualToAnchor:self.coverart.superview.topAnchor constant:kPlayerCoverartMargin],
+        [self.coverart.bottomAnchor constraintEqualToAnchor:self.coverart.superview.bottomAnchor constant:-kPlayerCoverartMargin],
+        [self.coverart.leftAnchor constraintEqualToAnchor:self.coverart.superview.leftAnchor constant:kPlayerCoverartMargin],
         [self.coverart.widthAnchor constraintEqualToAnchor:self.coverart.heightAnchor],
 
         [self.volumeControl.centerYAnchor constraintEqualToAnchor:self.stopButton.superview.centerYAnchor],

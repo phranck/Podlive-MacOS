@@ -29,10 +29,16 @@ static const NSTimeInterval kImageFadeDuration = 0.15;
     __block NSImageView *_overlay = [NSImageView new];
     _overlay.imageScaling     = NSImageScaleProportionallyUpOrDown;
     _overlay.autoresizingMask = self.autoresizingMask;
-    _overlay.wantsLayer       = self.wantsLayer;
+    _overlay.wantsLayer       = YES;
     _overlay.frame            = self.frame;
     _overlay.image            = toImage;
     _overlay.alphaValue       = 0.0;
+
+    // The same shape as the view it is laid over. Without this a round cover crossfades through a
+    // square one, which is what is on screen for the length of the fade.
+    _overlay.clipsToBounds       = YES;
+    _overlay.layer.cornerRadius  = self.layer.cornerRadius;
+    _overlay.layer.maskedCorners = self.layer.maskedCorners;
     [self.superview addSubview:_overlay];
 
     __weak typeof(self) weakSelf = self;
