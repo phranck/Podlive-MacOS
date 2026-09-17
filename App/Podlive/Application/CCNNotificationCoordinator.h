@@ -15,5 +15,3 @@
 FOUNDATION_EXPORT NSString *const kRemoteNotificationApsKey;
 FOUNDATION_EXPORT NSString *const kRemoteNotificationPayloadKey;
 FOUNDATION_EXPORT NSString *const kRemoteNotificationCategoryKey;
-FOUNDATION_EXPORT NSString *const kRemoteNotificationChannelIdKey;
-FOUNDATION_EXPORT NSString *const kRemoteNotificationListenerCountKey;

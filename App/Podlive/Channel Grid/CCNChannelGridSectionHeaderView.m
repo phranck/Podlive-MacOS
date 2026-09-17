@@ -49,11 +49,10 @@ static const NSTimeInterval kCrossfadeDuration = 0.25;
     [self addSubview:self.titleTextField];
 
 
-    // +imageNamed: hands out a shared instance, so the resize below would reach every other user of
-    // that asset. The untinted copy is also what the appearance update re-tints from, because tinting
-    // what is already on screen stacks one tint on the next.
-    NSImage *iconSourceImage = [[NSImage imageNamed:@"no-live-stream"] copy];
-    iconSourceImage.size = NSMakeSize(kPlaceholderIconEdgeLength, kPlaceholderIconEdgeLength);
+    // The untinted copy is kept because -drawRect: re-tints from it: tinting what is already on
+    // screen stacks one tint on the next.
+    let iconSize = NSMakeSize(kPlaceholderIconEdgeLength, kPlaceholderIconEdgeLength);
+    let iconSourceImage = [NSImage imageNamed:@"no-live-stream" sizedTo:iconSize];
     self.placeholderIconSourceImage = iconSourceImage;
 
     self.placeholderIcon = NSImageView.podliveRoundedImageView;

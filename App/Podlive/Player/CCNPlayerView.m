@@ -183,8 +183,8 @@
 
 - (void)handlePushNotificationChannelListenerCountUpdated:(NSNotification *)note {
     let userInfo      = note.userInfo;
-    let listenerCount = [userInfo[kRemoteNotificationListenerCountKey] integerValue];
-    let channelId     = (NSString *)userInfo[kRemoteNotificationChannelIdKey];
+    let listenerCount = [userInfo[kUserInfoListenerCountKey] integerValue];
+    let channelId     = (NSString *)userInfo[kUserInfoChannelIdKey];
 
     if ([self.channel.channelId isEqualToString:channelId] && self.channel.listenerCount != listenerCount) {
         [self.listenerTextField setStringValue:[self listenerCountTextForCount:listenerCount] animated:YES];

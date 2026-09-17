@@ -41,8 +41,9 @@ static const CGFloat kCCNPlayerVolumeSliderIconEdgeLength = 18.0;
 }
 
 - (void)setupUI {
-    _volumeLowSourceImage  = [self sourceImageNamed:@"player-volume-low"];
-    _volumeHighSourceImage = [self sourceImageNamed:@"player-volume-high"];
+    let iconSize = NSMakeSize(kCCNPlayerVolumeSliderIconEdgeLength, kCCNPlayerVolumeSliderIconEdgeLength);
+    _volumeLowSourceImage  = [NSImage imageNamed:@"player-volume-low" sizedTo:iconSize];
+    _volumeHighSourceImage = [NSImage imageNamed:@"player-volume-high" sizedTo:iconSize];
 
     _volumeLowIcon = [NSImageView imageViewWithImage:[_volumeLowSourceImage imageTintedWithColor:NSColor.lightGrayColor]];
     _volumeLowIcon.translatesAutoresizingMaskIntoConstraints = NO;
@@ -59,14 +60,6 @@ static const CGFloat kCCNPlayerVolumeSliderIconEdgeLength = 18.0;
     _slider = CCNPlayerVolumeSlider.new;
     _slider.controlSize = NSControlSizeSmall;
     [self addSubview:_slider];
-}
-
-// +imageNamed: hands out a shared instance, so resizing it would change the image for every other
-// user of that asset.
-- (NSImage *)sourceImageNamed:(NSString *)imageName {
-    NSImage *sourceImage = [[NSImage imageNamed:imageName] copy];
-    sourceImage.size = NSMakeSize(kCCNPlayerVolumeSliderIconEdgeLength, kCCNPlayerVolumeSliderIconEdgeLength);
-    return sourceImage;
 }
 
 // Both the slider notification and -drawRect: need the icons in the tint that matches the current

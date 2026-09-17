@@ -119,7 +119,8 @@ NSString *const kUserKeyPath                               = @"user";
 NSString *const kUserInfoPlayingChannelKey                 = @"playingChannel";
 NSString *const kUserInfoReplacedChannelKey                = @"replacedChannel";
 
-NSString *const kUserInfoChannelStateId                    = @"channelId";
+NSString *const kUserInfoChannelIdKey                      = @"channelId";
+NSString *const kUserInfoListenerCountKey                  = @"listenerCount";
 
 
 // main windiw toolbar item identifiers

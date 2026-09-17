@@ -67,3 +67,7 @@ iOSInjectionProject/
 Swift/
 Parse.plist
 App/Carthage/Checkouts
+
+# Local agent tooling, never shared.
+.serena/
+.claude/

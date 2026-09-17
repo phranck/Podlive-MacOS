@@ -8,8 +8,6 @@
 NSString *const kRemoteNotificationApsKey           = @"aps";
 NSString *const kRemoteNotificationPayloadKey       = @"payload";
 NSString *const kRemoteNotificationCategoryKey      = @"category";
-NSString *const kRemoteNotificationChannelIdKey     = @"channelId";
-NSString *const kRemoteNotificationListenerCountKey = @"listenerCount";
 
 static NSString *const kPushNotificationChannelCreatedKey              = @"CHANNEL_CREATED";
 static NSString *const kPushNotificationChannelRemovedKey              = @"CHANNEL_REMOVED";

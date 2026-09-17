@@ -7,6 +7,13 @@
 
 @implementation NSImage (Tools)
 
++ (NSImage *_Nullable)imageNamed:(NSString *_Nonnull)imageName sizedTo:(NSSize)size {
+    NSImage *image = [[NSImage imageNamed:imageName] copy];
+    image.size = size;
+
+    return image;
+}
+
 - (NSImage *_Nonnull)imageTintedWithColor:(NSColor *_Nullable)inColor  {
     if (!inColor) return self;
 

@@ -312,7 +312,7 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
 - (void)handlePushNotificationChannelStateUpdated:(NSNotification *)note {
     let userInfo = note.userInfo;
 
-    let theChannelId = (NSString *)userInfo[kUserInfoChannelStateId];
+    let theChannelId = (NSString *)userInfo[kUserInfoChannelIdKey];
     let channelIndexPathOld = (NSIndexPath *)[self.channels indexPathForChannelWithId:theChannelId];
 
     if (!channelIndexPathOld) {
@@ -389,16 +389,21 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
         [self updateHeaderViews];
     };
 
-    // A detail view that is open belongs to an item the filter may be about to remove, and the layout
-    // would keep animating against an index path that no longer points anywhere.
+    [self closeOpenDetailViewThen:reloadHandler];
+}
+
+// Anything that changes which channels are on screen has to close an open detail view first. It
+// belongs to an item that may be about to move or vanish, and the layout would go on animating
+// against an index path that no longer points at anything.
+- (void)closeOpenDetailViewThen:(void (^)(void))handler {
     let layout = (CCNChannelGridFlowLayout *)self.collectionView.collectionViewLayout;
     if (!layout.selectedIndexPath) {
-        reloadHandler();
+        handler();
         return;
     }
 
     [self.collectionView deselectAll:self];
-    [layout collapseDetailViewWithCompletion:reloadHandler];
+    [layout collapseDetailViewWithCompletion:handler];
 }
 
 - (void)handleDidChangeChannelFilterCriteriaNotification:(NSNotification *)note {
@@ -411,13 +416,7 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
         }];
     };
 
-    let layout = (CCNChannelGridFlowLayout *)self.collectionView.collectionViewLayout;
-    if (layout.selectedIndexPath) {
-        [layout collapseDetailViewWithCompletion:transitionHandler];
-    }
-    else {
-        transitionHandler();
-    }
+    [self closeOpenDetailViewThen:transitionHandler];
 }
 
 // MARK: - Custom Accessors

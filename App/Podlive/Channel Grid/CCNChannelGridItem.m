@@ -170,7 +170,7 @@
 
 - (void)handlePushNotificationChannelStateUpdated:(NSNotification *)note {
     let userInfo = note.userInfo;
-    if ([self.channel.channelId isEqualToString:userInfo[kRemoteNotificationChannelIdKey]]) {
+    if ([self.channel.channelId isEqualToString:userInfo[kUserInfoChannelIdKey]]) {
         @weakify(self);
         [self.channel.parseObject fetchInBackgroundWithBlock:^(PFObject *object, NSError *error) {
             @strongify(self);
@@ -182,7 +182,7 @@
 
 - (void)handlePushNotificationChannelListenerCountUpdated:(NSNotification *)note {
     let userInfo = note.userInfo;
-    if ([self.channel.channelId isEqualToString:userInfo[kRemoteNotificationChannelIdKey]]) {
+    if ([self.channel.channelId isEqualToString:userInfo[kUserInfoChannelIdKey]]) {
         [self.channel.parseObject fetchInBackgroundWithBlock:^(PFObject *object, NSError *error) {
             [self updateChannelStatusLabel];
         }];

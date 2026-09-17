@@ -35,8 +35,7 @@
 }
 
 + (NSImage *)_imageWithName:(NSString *)imageName size:(NSSize)imageSize tintColor:(NSColor *)tintColor {
-    NSImage *_image = [NSImage imageNamed:imageName];
-    _image.size = imageSize;
+    NSImage *_image = [NSImage imageNamed:imageName sizedTo:imageSize];
 
     if (tintColor) {
         _image = [_image imageTintedWithColor:tintColor];

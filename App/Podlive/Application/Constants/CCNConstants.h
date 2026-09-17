@@ -3,6 +3,8 @@
 //  Copyright © 2017 cocoa:naut. All rights reserved.
 //
 
+// Picks which half of Parse.plist the app talks to: 1 is the staging server, 0 is production.
+// Anything that ships is built with 0.
 #define TESTSERVER 0
 
 @interface CCNConstants : NSObject
@@ -74,7 +76,10 @@ FOUNDATION_EXPORT NSString *const kUserKeyPath;
 FOUNDATION_EXPORT NSString *const kUserInfoPlayingChannelKey;
 FOUNDATION_EXPORT NSString *const kUserInfoReplacedChannelKey;
 
-FOUNDATION_EXPORT NSString *const kUserInfoChannelStateId;
+// The identifier of the channel an update is about, and its listener count. A push payload names
+// them the same way, so a notification built from either source reads alike.
+FOUNDATION_EXPORT NSString *const kUserInfoChannelIdKey;
+FOUNDATION_EXPORT NSString *const kUserInfoListenerCountKey;
 
 
 // main windiw toolbar item identifiers

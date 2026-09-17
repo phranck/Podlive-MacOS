@@ -113,7 +113,6 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
     let nc = NSNotificationCenter.defaultCenter;
     [nc addObserver:self selector:@selector(handleLogInSignupNotification:)                 name:CCNSignUpSuccessNotification               object:nil];
     [nc addObserver:self selector:@selector(handleLogInSignupNotification:)                 name:CCNLogInSuccessNotification                object:nil];
-    [nc addObserver:self selector:@selector(handleLogInFailureNotification:)                name:CCNLogInFailureNotification                object:nil];
     [nc addObserver:self selector:@selector(handleLogOutNotification:)                      name:CCNLogOutNotification                      object:nil];
     [nc addObserver:self selector:@selector(handleChannelSubscriptionUpdatedNotification:)  name:CCNChannelSubscriptionUpdatedNotification  object:nil];
     [nc addObserver:self selector:@selector(handlePlayerDidStartPlayingNotification:)       name:CCNPlayerDidStartPlayingNotification       object:nil];
@@ -295,10 +294,6 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
         @strongify(self);
         self.authenticateButton.image = fetchedImage;
     }];
-}
-
-- (void)handleLogInFailureNotification:(NSNotification *)note {
-    [self showLoginFailureAlert];
 }
 
 - (void)handleLogOutNotification:(NSNotification *)note {
@@ -490,10 +485,6 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
 - (void)closeUserInfoPopover {
     [self.userInfoPopover close];
     self.userInfoPopover = nil;
-}
-
-- (void)showLoginFailureAlert {
-
 }
 
 // MARK: - NSToolbarDelegate

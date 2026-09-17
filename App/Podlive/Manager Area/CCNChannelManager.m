@@ -88,8 +88,8 @@ CCN_SINGLETON(sharedManager)
         [NSNotificationCenter.defaultCenter postNotificationName:CCNPushNotificationChannelListenerCountUpdated
                                                           object:nil
                                                         userInfo:@{
-            kRemoteNotificationChannelIdKey: channelId,
-            kRemoteNotificationListenerCountKey: @(newListenerCount)
+            kUserInfoChannelIdKey: channelId,
+            kUserInfoListenerCountKey: @(newListenerCount)
         }];
     }
 }
@@ -97,7 +97,7 @@ CCN_SINGLETON(sharedManager)
 - (void)postChannelStateUpdatedForChannelId:(NSString *)channelId {
     [NSNotificationCenter.defaultCenter postNotificationName:CCNPushNotificationChannelStateUpdated
                                                       object:nil
-                                                    userInfo:@{ kUserInfoChannelStateId: channelId }];
+                                                    userInfo:@{ kUserInfoChannelIdKey: channelId }];
 }
 
 // -channelWithId: answers from the filtered list, which leaves out whatever the toolbar segment or the
