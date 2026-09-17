@@ -66,8 +66,10 @@ static const CGFloat kCCNPlayerVolumeSliderIconEdgeLength = 18.0;
 // volume. Tinting what is already on screen would stack one tint on the next, so both start from the
 // untinted source image.
 - (void)updateIconTintForVolume:(float)volume {
-    self.volumeLowIcon.image  = [self.volumeLowSourceImage imageTintedWithColor:[NSColor.playerTextColor colorWithAlphaComponent:1 - volume]];
-    self.volumeHighIcon.image = [self.volumeHighSourceImage imageTintedWithColor:[NSColor.playerTextColor colorWithAlphaComponent:volume]];
+    let foregroundColor = NSColor.playerForegroundColor;
+
+    self.volumeLowIcon.image  = [self.volumeLowSourceImage imageTintedWithColor:[foregroundColor colorWithAlphaComponent:1 - volume]];
+    self.volumeHighIcon.image = [self.volumeHighSourceImage imageTintedWithColor:[foregroundColor colorWithAlphaComponent:volume]];
 }
 
 - (void)setupNotifications {
@@ -108,8 +110,10 @@ static const CGFloat kCCNPlayerVolumeSliderIconEdgeLength = 18.0;
 - (void)drawRect:(NSRect)dirtyRect {
     [super drawRect:dirtyRect];
 
-    self.slider.minimumTrackTintColor = NSColor.playerButtonBorderColor;
-    self.slider.maximumTrackTintColor = NSColor.playerButtonHighlightColor;
+    // The filled part carries the foreground colour and the rest of the groove the same colour faintly,
+    // so the slider belongs to the row it sits in.
+    self.slider.minimumTrackTintColor = NSColor.playerForegroundColor;
+    self.slider.maximumTrackTintColor = NSColor.playerTrackColor;
 
     [self updateIconTintForVolume:self.slider.floatValue];
 }

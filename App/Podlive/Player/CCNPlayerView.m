@@ -42,6 +42,10 @@
 
     self.translatesAutoresizingMaskIntoConstraints = NO;
     self.wantsLayer = YES;
+
+    // The bar floats clear of the window edges, so it is rounded off and everything inside it, the
+    // blur included, is clipped to that shape.
+    self.layer.masksToBounds = YES;
     [self addVibrancyBlendingMode:NSVisualEffectBlendingModeWithinWindow];
 
     [self setupUI];
@@ -51,9 +55,19 @@
     return self;
 }
 
+// The radius follows the height rather than being set to a number, so the bar stays a pill whatever
+// height it is given.
+- (void)layout {
+    [super layout];
+
+    self.layer.cornerRadius = NSHeight(self.bounds) / 2;
+    self.coverart.layer.cornerRadius = NSHeight(self.coverart.bounds) / 2;
+}
+
 - (void)setupUI {
     _coverart = NSImageView.new;
     _coverart.wantsLayer = YES;
+    _coverart.layer.masksToBounds = YES;
     _coverart.translatesAutoresizingMaskIntoConstraints = NO;
     _coverart.imageScaling = NSImageScaleProportionallyUpOrDown;
     [self addSubview:_coverart];
@@ -112,9 +126,11 @@
 
 - (void)setupConstraints {
     [NSLayoutConstraint activateConstraints:@[
-        [self.coverart.topAnchor constraintEqualToAnchor:self.coverart.superview.topAnchor constant:1],
-        [self.coverart.leftAnchor constraintEqualToAnchor:self.coverart.superview.leftAnchor],
-        [self.coverart.bottomAnchor constraintEqualToAnchor:self.coverart.superview.bottomAnchor],
+        // Inset by the same amount on three sides, which leaves the round cover art concentric with
+        // the rounded end of the bar and an even gap between the two.
+        [self.coverart.topAnchor constraintEqualToAnchor:self.coverart.superview.topAnchor constant:kInnerEdgeMargin],
+        [self.coverart.bottomAnchor constraintEqualToAnchor:self.coverart.superview.bottomAnchor constant:-kInnerEdgeMargin],
+        [self.coverart.leftAnchor constraintEqualToAnchor:self.coverart.superview.leftAnchor constant:kInnerEdgeMargin],
         [self.coverart.widthAnchor constraintEqualToAnchor:self.coverart.heightAnchor],
 
         [self.volumeControl.centerYAnchor constraintEqualToAnchor:self.stopButton.superview.centerYAnchor],
@@ -233,19 +249,23 @@
     }];
 }
 
+// Everything in the bar takes the one foreground colour, which follows the appearance and therefore
+// has to be reapplied whenever the bar is redrawn.
 - (void)drawRect:(NSRect)dirtyRect {
-    self.timeIcon.tintColor                 = NSColor.controlTextColor;
-    self.listenerIcon.tintColor             = NSColor.controlTextColor;
+    let foregroundColor = NSColor.playerForegroundColor;
 
-    self.titleTextField.textColor           = NSColor.controlTextColor;
-    self.listenerTextField.textColor        = NSColor.controlTextColor;
-    self.timeTextField.textColor            = NSColor.controlTextColor;
+    self.timeIcon.tintColor                 = foregroundColor;
+    self.listenerIcon.tintColor             = foregroundColor;
 
-    self.playPauseButton.tintColor          = NSColor.playerButtonBorderColor;
-    self.playPauseButton.tintHighlightColor = NSColor.playerButtonHighlightColor;
+    self.titleTextField.textColor           = foregroundColor;
+    self.listenerTextField.textColor        = foregroundColor;
+    self.timeTextField.textColor            = foregroundColor;
 
-    self.stopButton.tintColor               = NSColor.playerButtonBorderColor;
-    self.stopButton.tintHighlightColor      = NSColor.playerButtonHighlightColor;
+    self.playPauseButton.tintColor          = foregroundColor;
+    self.playPauseButton.tintHighlightColor = NSColor.playerForegroundHoverColor;
+
+    self.stopButton.tintColor               = foregroundColor;
+    self.stopButton.tintHighlightColor      = NSColor.playerForegroundHoverColor;
 }
 
 @end

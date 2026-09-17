@@ -88,8 +88,10 @@ NSString *const CCNPlayerVolumeSliderActionNotification = @"CCNPlayerVolumeSlide
     self = [super init];
     if (!self) return nil;
 
-    self.minimumTrackTintColor = NSColor.playerButtonBorderColor;
-    self.maximumTrackTintColor = NSColor.controlTextColor;
+    // The same two colours the control reapplies on every redraw, so a cell drawn before that has
+    // happened cannot show a different pair.
+    self.minimumTrackTintColor = NSColor.playerForegroundColor;
+    self.maximumTrackTintColor = NSColor.playerTrackColor;
 
     return self;
 }

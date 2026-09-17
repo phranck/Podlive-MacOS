@@ -6,6 +6,11 @@
 #import "NSColor+Podlive.h"
 #import "NSAppearance+Podlive.h"
 
+// The player bar draws in one colour throughout, and these are the two weights it uses besides full
+// strength: a control under the pointer, and the empty part of the volume slider.
+static const CGFloat kPlayerHoverAlpha = 0.6;
+static const CGFloat kPlayerTrackAlpha = 0.25;
+
 @implementation NSColor (Podlive)
 
 // Every colour below exists once for each appearance. Keeping the choice in one place is what stops
@@ -74,26 +79,18 @@
 
 // MARK: - Player
 
-+ (NSColor *)playerTextColor {
-    return [self ccn_colorForAqua:PodliveDefaultStyleKit.playerTextColor
-                             dark:PodliveDefaultStyleKit.playerTextDarkColor];
+// The system's own foreground, so the bar follows the appearance without a palette of its own to keep
+// in step with it. Everything else in the player is this colour at a different weight.
++ (NSColor *)playerForegroundColor {
+    return NSColor.controlTextColor;
 }
 
-+ (NSColor *)playerLightenColor {
-    return [self ccn_colorForAqua:PodliveDefaultStyleKit.playerLightenColor
-                             dark:PodliveDefaultStyleKit.playerLightenDarkColor];
++ (NSColor *)playerForegroundHoverColor {
+    return [NSColor.controlTextColor colorWithAlphaComponent:kPlayerHoverAlpha];
 }
 
-// MARK: - Player Controls
-
-+ (NSColor *)playerButtonBorderColor {
-    return [self ccn_colorForAqua:PodliveDefaultStyleKit.playerButtonBorderColor
-                             dark:PodliveDefaultStyleKit.playerButtonBorderDarkColor];
-}
-
-+ (NSColor *)playerButtonHighlightColor {
-    return [self ccn_colorForAqua:PodliveDefaultStyleKit.playerButtonHighlightColor
-                             dark:PodliveDefaultStyleKit.playerButtonHighlightDarkColor];
++ (NSColor *)playerTrackColor {
+    return [NSColor.controlTextColor colorWithAlphaComponent:kPlayerTrackAlpha];
 }
 
 @end

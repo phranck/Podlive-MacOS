@@ -137,8 +137,9 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
         [self.gridViewController.view.rightAnchor constraintEqualToAnchor:self.gridViewController.view.superview.rightAnchor],
         [self.gridViewController.view.bottomAnchor constraintEqualToAnchor:self.gridViewController.view.superview.bottomAnchor],
         
-        [self.playerViewController.view.leftAnchor constraintEqualToAnchor:self.playerViewController.view.superview.leftAnchor],
-        [self.playerViewController.view.rightAnchor constraintEqualToAnchor:self.playerViewController.view.superview.rightAnchor],
+        // The player floats clear of the window on three sides rather than sitting flush against it.
+        [self.playerViewController.view.leftAnchor constraintEqualToAnchor:self.playerViewController.view.superview.leftAnchor constant:kOuterEdgeMargin],
+        [self.playerViewController.view.rightAnchor constraintEqualToAnchor:self.playerViewController.view.superview.rightAnchor constant:-kOuterEdgeMargin],
         [self.playerViewController.view.heightAnchor constraintEqualToConstant:kCCNPlayerViewHeight],
         
         [self.searchViewController.view.leftAnchor constraintEqualToAnchor:self.searchViewController.view.superview.leftAnchor],
@@ -330,9 +331,12 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
 // The bar rises from below the window whilst the grid gives up the same amount of room at its bottom,
 // both on the one animation timeline. The grid moves by its own constraint rather than by the scroll
 // view's content insets, which NSScrollView applies in a single step whatever the caller asks for.
+//
+// Out of sight it sits its own full height below the window edge, which is further than the gap it
+// keeps when it is showing, so nothing of it is left peeking out.
 - (void)setPlayerBarVisible:(BOOL)playerBarVisible {
-    let newConstant = (playerBarVisible ? 0.0 : kCCNPlayerViewHeight);
-    let gridBottomInset = (playerBarVisible ? kCCNPlayerViewHeight : 0.0);
+    let newConstant = (playerBarVisible ? -kOuterEdgeMargin : kCCNPlayerViewHeight);
+    let gridBottomInset = (playerBarVisible ? kCCNPlayerViewHeight + kOuterEdgeMargin : 0.0);
 
     @weakify(self);
     [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
