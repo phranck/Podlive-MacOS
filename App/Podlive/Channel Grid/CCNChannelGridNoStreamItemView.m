@@ -4,12 +4,10 @@
 //
 
 #import "CCNChannelGridNoStreamItemView.h"
-#import "NSColor+Podlive.h"
 #import "NSFont+Podlive.h"
 #import "NSImage+Tools.h"
 #import "NSImageView+Podlive.h"
 #import "NSTextField+Tools.h"
-#import "NSView+Podlive.h"
 
 static const NSEdgeInsets kContainerEdgeInsets = {8.0, 8.0, 0.0, 8.0};
 static const CGFloat kIconEdgeLength = 56.0;
@@ -37,11 +35,11 @@ static const CGFloat kIconEdgeLength = 56.0;
 }
 
 - (void)setupUI {
+    // Nothing but a box to hold the icon and the label against the window's own background. The
+    // placeholder stands where podcasts would be, so a panel of its own would read as an element
+    // rather than as the absence of one.
     let container = NSView.new;
     container.translatesAutoresizingMaskIntoConstraints = NO;
-    container.wantsLayer = YES;
-    container.layer.cornerRadius = kCCNCornerRadius;
-    container.backgroundColor = NSColor.lightGrayColor;
     self.container = container;
     [self addSubview:self.container];
 
@@ -96,8 +94,8 @@ static const CGFloat kIconEdgeLength = 56.0;
 
 // MARK: - NSView
 
+// Text and icon follow the control text colour, which changes with the appearance.
 - (void)drawRect:(NSRect)dirtyRect {
-    self.container.backgroundColor = [NSColor.gridItemDetailColor colorWithAlphaComponent:0.5];
     self.textField.textColor = NSColor.controlTextColor;
     self.icon.image = [self.iconSourceImage imageTintedWithColor:NSColor.controlTextColor];
 }

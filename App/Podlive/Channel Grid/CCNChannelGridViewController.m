@@ -32,9 +32,11 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
 @interface CCNChannelGridViewController () <NSCollectionViewDelegate, NSCollectionViewDataSource, CCNChannelGridItemDelegate, CCNChannelGridItemDetailViewDelegate> {
     CGFloat _titlebarHeight;
     CGFloat _additionalTopInset;
+    CGFloat _additionalBottomInset;
 }
 @property (nonatomic, strong) NSScrollView *scrollView;
 @property (nonatomic, strong) NSLayoutConstraint *scrollViewTopConstraint;
+@property (nonatomic, strong) NSLayoutConstraint *scrollViewBottomConstraint;
 @property (nonatomic, strong) NSCollectionView *collectionView;
 
 @property (nonatomic, readonly) NSArray<CCNChannel *> *liveChannels;
@@ -96,7 +98,7 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
     }
 
     _titlebarHeight = titlebarHeight;
-    [self updateScrollViewTopConstraintAnimated:NO];
+    [self setConstraint:self.scrollViewTopConstraint toConstant:(_titlebarHeight + _additionalTopInset) animated:NO];
 }
 
 - (void)setAdditionalTopInset:(CGFloat)inset animated:(BOOL)animated {
@@ -105,19 +107,29 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
     }
 
     _additionalTopInset = inset;
-    [self updateScrollViewTopConstraintAnimated:animated];
+    [self setConstraint:self.scrollViewTopConstraint toConstant:(_titlebarHeight + _additionalTopInset) animated:animated];
+}
+
+- (void)setAdditionalBottomInset:(CGFloat)inset animated:(BOOL)animated {
+    if (_additionalBottomInset == inset) {
+        return;
+    }
+
+    _additionalBottomInset = inset;
+
+    // The constraint ties the two bottom edges together, so lifting the grid off the bottom is a
+    // negative constant.
+    [self setConstraint:self.scrollViewBottomConstraint toConstant:-_additionalBottomInset animated:animated];
 }
 
 // Going through the animator proxy joins whatever NSAnimationContext group the caller has open, so
-// the grid and the search bar move on one timeline instead of two.
-- (void)updateScrollViewTopConstraintAnimated:(BOOL)animated {
-    let topInset = _titlebarHeight + _additionalTopInset;
-
+// the grid moves on the same timeline as whatever is claiming the space rather than on its own.
+- (void)setConstraint:(NSLayoutConstraint *)constraint toConstant:(CGFloat)constant animated:(BOOL)animated {
     if (animated) {
-        self.scrollViewTopConstraint.animator.constant = topInset;
+        constraint.animator.constant = constant;
     }
     else {
-        self.scrollViewTopConstraint.constant = topInset;
+        constraint.constant = constant;
     }
 }
 
@@ -172,11 +184,12 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
 }
 
 - (void)setupConstraints {
-    self.scrollViewTopConstraint = [self.scrollView.topAnchor constraintEqualToAnchor:self.scrollView.superview.topAnchor];
+    self.scrollViewTopConstraint    = [self.scrollView.topAnchor constraintEqualToAnchor:self.scrollView.superview.topAnchor];
+    self.scrollViewBottomConstraint = [self.scrollView.bottomAnchor constraintEqualToAnchor:self.scrollView.superview.bottomAnchor];
 
     [NSLayoutConstraint activateConstraints:@[
         self.scrollViewTopConstraint,
-        [self.scrollView.bottomAnchor constraintEqualToAnchor:self.scrollView.superview.bottomAnchor],
+        self.scrollViewBottomConstraint,
         [self.scrollView.leftAnchor constraintEqualToAnchor:self.scrollView.superview.leftAnchor],
         [self.scrollView.rightAnchor constraintEqualToAnchor:self.scrollView.superview.rightAnchor],
     ]];

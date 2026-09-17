@@ -320,9 +320,19 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
 }
 
 - (void)handlePlayerDidStartPlayingNotification:(NSNotification *)note {
-    let newConstant = (self.playerViewBottomConstraint.constant > 0 ? 0 : kCCNPlayerViewHeight);
-    var contentInsets = self.gridViewController.scrollView.contentInsets;
-    contentInsets.bottom = kCCNPlayerViewHeight;
+    [self setPlayerBarVisible:YES];
+}
+
+- (void)handlePlayerDidStopPlayingNotification:(NSNotification *)note {
+    [self setPlayerBarVisible:NO];
+}
+
+// The bar rises from below the window whilst the grid gives up the same amount of room at its bottom,
+// both on the one animation timeline. The grid moves by its own constraint rather than by the scroll
+// view's content insets, which NSScrollView applies in a single step whatever the caller asks for.
+- (void)setPlayerBarVisible:(BOOL)playerBarVisible {
+    let newConstant = (playerBarVisible ? 0.0 : kCCNPlayerViewHeight);
+    let gridBottomInset = (playerBarVisible ? kCCNPlayerViewHeight : 0.0);
 
     @weakify(self);
     [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
@@ -331,23 +341,7 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
 
         @strongify(self);
         self.playerViewBottomConstraint.animator.constant = newConstant;
-        self.gridViewController.scrollView.animator.contentInsets = contentInsets;
-
-    } completionHandler:nil];
-}
-
-- (void)handlePlayerDidStopPlayingNotification:(NSNotification *)note {
-    var contentInsets = self.gridViewController.scrollView.contentInsets;
-    contentInsets.bottom = 0;
-
-    @weakify(self);
-    [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
-        context.duration = 0.25;
-        context.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
-
-        @strongify(self);
-        self.playerViewBottomConstraint.animator.constant = kCCNPlayerViewHeight;
-        self.gridViewController.scrollView.animator.contentInsets = contentInsets;
+        [self.gridViewController setAdditionalBottomInset:gridBottomInset animated:YES];
 
     } completionHandler:nil];
 }
