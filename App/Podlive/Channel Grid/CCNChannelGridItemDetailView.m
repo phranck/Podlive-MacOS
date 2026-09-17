@@ -27,6 +27,7 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
 @interface CCNChannelGridItemDetailView ()
 @property (nonatomic, strong) NSView *container;
 @property (nonatomic, readonly) NSEdgeInsets containerEdgeInset;
+@property (nonatomic, readonly) CGFloat containerHeight;
 @property (nonatomic, readonly) NSSize arrowSize;
 
 @property (nonatomic, strong) NSImageView *coverart;
@@ -97,6 +98,11 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
 
 - (void)setupUI {
     @weakify(self);
+
+    // The layout animates this view's height between zero and kDetailViewExpandedHeight whilst its
+    // top edge stays put under the selected row. The contents keep their full height and ride the
+    // bottom edge, so everything above the top edge has to be cut off rather than drawn over the row.
+    self.layer.masksToBounds = YES;
 
     let container = NSView.new;
     container.translatesAutoresizingMaskIntoConstraints = NO;
@@ -185,8 +191,11 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
     var constraints = NSMutableArray.new;
 
     [constraints addObjectsFromArray:@[
-        [self.container.topAnchor constraintLessThanOrEqualToAnchor:self.topAnchor constant:self.arrowSize.height],
+        // Pinned to the bottom edge at its full height rather than stretched between both edges. The
+        // bottom edge is the one the animation moves, so the contents travel with it at their proper
+        // size and disappear behind the top edge instead of being squashed flat.
         [self.container.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
+        [self.container.heightAnchor constraintEqualToConstant:self.containerHeight],
         [self.container.leftAnchor constraintEqualToAnchor:self.leftAnchor],
         [self.container.rightAnchor constraintEqualToAnchor:self.rightAnchor],
 
@@ -262,8 +271,14 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
     return containerEdgeInset;
 }
 
+// What is left of the fully expanded view once the arrow has its strip at the top. The contents keep
+// this height for the whole animation, which is what lets them slide rather than compress.
+- (CGFloat)containerHeight {
+    return kDetailViewExpandedHeight - self.arrowSize.height;
+}
+
 - (CGFloat)imageEdgeLength {
-    let imageEdgeLength = kDetailViewExpandedHeight - (self.containerEdgeInset.top + self.containerEdgeInset.bottom + self.arrowSize.height);
+    let imageEdgeLength = self.containerHeight - (self.containerEdgeInset.top + self.containerEdgeInset.bottom);
     return imageEdgeLength;
 }
 
@@ -308,7 +323,11 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
 
 - (void)drawRect:(NSRect)dirtyRect {
     let itemCenterPoint = NSMakePoint(NSMinX(self.selectedItemFrame) + NSWidth(self.selectedItemFrame)/2, NSMinY(self.selectedItemFrame) + NSHeight(self.selectedItemFrame)/2);
-    let backgroundRect  = NSMakeRect(NSMinX(self.bounds), NSMinY(self.bounds), NSWidth(self.bounds)+2, NSHeight(self.bounds) - self.arrowSize.height);
+
+    // The view is shorter than the arrow for the first and last frames of the animation, and a
+    // negative height would leave the path inside out.
+    let backgroundHeight = MAX(0.0, NSHeight(self.bounds) - self.arrowSize.height);
+    let backgroundRect   = NSMakeRect(NSMinX(self.bounds), NSMinY(self.bounds), NSWidth(self.bounds)+2, backgroundHeight);
     let arrowLeftPoint  = NSMakePoint(itemCenterPoint.x - self.arrowSize.width/2, NSMaxY(backgroundRect));
     let arrowTopPoint   = NSMakePoint(itemCenterPoint.x, NSMaxY(self.bounds) - 1);
     let arrowRightPoint = NSMakePoint(itemCenterPoint.x + self.arrowSize.width/2, NSMaxY(backgroundRect));
@@ -329,10 +348,10 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
     [backgroundPath lineToPoint:NSMakePoint(NSMinX(backgroundRect), NSMinY(backgroundRect))];
     [backgroundPath closePath];
 
-    [[NSColor.gridItemDetailColor colorWithAlphaComponent:self.container.alphaValue] setFill];
+    [NSColor.gridItemDetailColor setFill];
     [backgroundPath fill];
 
-    [[NSColor.gridItemDetailTopLineColor colorWithAlphaComponent:self.container.alphaValue] setStroke];
+    [NSColor.gridItemDetailTopLineColor setStroke];
     [backgroundPath stroke];
 
 
@@ -341,7 +360,7 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
     [bottomLinePath moveToPoint:NSMakePoint(NSMinX(backgroundRect), NSMinY(backgroundRect)+bottomLinePath.lineWidth/2)];
     [bottomLinePath lineToPoint:NSMakePoint(NSMaxX(backgroundRect), NSMinY(backgroundRect)+bottomLinePath.lineWidth/2)];
 
-    [[NSColor.gridItemDetailBottomLineColor colorWithAlphaComponent:self.container.alphaValue] setStroke];
+    [NSColor.gridItemDetailBottomLineColor setStroke];
     [bottomLinePath stroke];
 }
 

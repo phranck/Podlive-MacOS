@@ -217,17 +217,15 @@ NSCollectionViewSupplementaryElementKind const CCNSelectedItemFrameKeyPath      
             self.currentStep--;
         }
 
-        // The whole layout has to be recomputed on every frame of this animation, so an invalidation
-        // context naming only the detail element does not work here: -layoutAttributesForElementsInRect:
-        // is the one place that reads selectedItemFrame off the selected item and pushes every item
-        // below it down. Skip that pass and the detail view is placed at the top of the collection
-        // view and the row never splits open.
+        // The whole layout has to be recomputed on every frame, so an invalidation context naming
+        // only the detail element does not work here: -layoutAttributesForElementsInRect: is the one
+        // place that reads selectedItemFrame off the selected item and pushes every item below it
+        // down. Skip that pass and the detail view lands at the top of the collection view and the
+        // row never splits open.
+        //
+        // A new height is all the detail view needs. It keeps its contents at full opacity and slides
+        // them behind its own top edge, which CCNChannelGridItemDetailView handles on its own.
         [self invalidateLayout];
-
-        let detailView = (CCNChannelGridItemDetailView *)[self.collectionView supplementaryViewForElementKind:CCNCollectionElementKindItemDetail atIndexPath:self.selectedIndexPath];
-        CGFloat currentHeight = [(NSNumber *)self.animatableHeightValues[self.currentStep] doubleValue];
-        CGFloat alphaValue = currentHeight  / kDetailViewExpandedHeight;
-        detailView.container.alphaValue = alphaValue;
     }
     else {
         [self _releaseDisplayLink];
