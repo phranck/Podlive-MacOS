@@ -25,6 +25,7 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
 
 
 @interface CCNChannelGridItemDetailView ()
+@property (nonatomic, strong) NSView *contentClip;
 @property (nonatomic, strong) NSView *container;
 @property (nonatomic, readonly) NSEdgeInsets containerEdgeInset;
 @property (nonatomic, readonly) CGFloat containerHeight;
@@ -92,6 +93,9 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
     [self.container removeFromSuperview];
     self.container = nil;
 
+    [self.contentClip removeFromSuperview];
+    self.contentClip = nil;
+
     self.delegate = nil;
     self.selectedItemFrame = NSZeroRect;
 }
@@ -104,10 +108,18 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
     // bottom edge, so everything above the top edge has to be cut off rather than drawn over the row.
     self.layer.masksToBounds = YES;
 
+    // Cut off at the arrow's base rather than at its tip. The strip above that line holds nothing but
+    // the arrow, so anything shown there stands outside the shape the panel draws.
+    let contentClip = NSView.new;
+    contentClip.translatesAutoresizingMaskIntoConstraints = NO;
+    contentClip.clipsToBounds = YES;
+    self.contentClip = contentClip;
+    [self addSubview:self.contentClip];
+
     let container = NSView.new;
     container.translatesAutoresizingMaskIntoConstraints = NO;
     self.container = container;
-    [self addSubview:self.container];
+    [self.contentClip addSubview:self.container];
 
 
     self.coverart = NSImageView.podliveRoundedImageView;
@@ -190,14 +202,27 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
 - (void)setupConstraints {
     var constraints = NSMutableArray.new;
 
+    // For the first frames of the animation the panel is shorter than the arrow, and the strip below
+    // it has no room at all. The height gives way before the top edge does, so it stays at nothing
+    // rather than going negative.
+    let clipTopConstraint = [self.contentClip.topAnchor constraintEqualToAnchor:self.topAnchor
+                                                                       constant:self.arrowSize.height];
+    clipTopConstraint.priority = NSLayoutPriorityRequired - 1;
+
     [constraints addObjectsFromArray:@[
+        clipTopConstraint,
+        [self.contentClip.heightAnchor constraintGreaterThanOrEqualToConstant:0.0],
+        [self.contentClip.leftAnchor constraintEqualToAnchor:self.leftAnchor],
+        [self.contentClip.rightAnchor constraintEqualToAnchor:self.rightAnchor],
+        [self.contentClip.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
+
         // Pinned to the bottom edge at its full height rather than stretched between both edges. The
         // bottom edge is the one the animation moves, so the contents travel with it at their proper
         // size and disappear behind the top edge instead of being squashed flat.
-        [self.container.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
+        [self.container.bottomAnchor constraintEqualToAnchor:self.contentClip.bottomAnchor],
         [self.container.heightAnchor constraintEqualToConstant:self.containerHeight],
-        [self.container.leftAnchor constraintEqualToAnchor:self.leftAnchor],
-        [self.container.rightAnchor constraintEqualToAnchor:self.rightAnchor],
+        [self.container.leftAnchor constraintEqualToAnchor:self.contentClip.leftAnchor],
+        [self.container.rightAnchor constraintEqualToAnchor:self.contentClip.rightAnchor],
 
         [self.coverart.centerYAnchor constraintEqualToAnchor:self.coverart.superview.centerYAnchor],
         [self.coverart.leftAnchor constraintEqualToAnchor:self.coverart.superview.leftAnchor constant:self.containerEdgeInset.left],
@@ -319,21 +344,47 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
     return _button;
 }
 
+// One weight for the whole outline, the arrow included.
+static const CGFloat kPanelBorderWidth = 0.5;
+
 // MARK: - NSView Drawing
+
+// The panel is drawn again on every frame of the opening animation, because its arrow and its border
+// both follow the height it has reached.
+- (void)setFrameSize:(NSSize)newSize {
+    [super setFrameSize:newSize];
+
+    [self setNeedsDisplay:YES];
+}
+
+// The border comes in with the panel and goes out with it. Drawn at full strength from the first
+// frame it reads as a stripe across the grid, because for those frames the panel is a few points tall
+// and the line is all there is of it.
+- (CGFloat)borderOpacity {
+    let openHeight = kDetailViewExpandedHeight - self.arrowSize.height;
+    if (openHeight <= 0.0) {
+        return 1.0;
+    }
+
+    return MIN(MAX(NSHeight(self.bounds) / openHeight, 0.0), 1.0);
+}
 
 - (void)drawRect:(NSRect)dirtyRect {
     let itemCenterPoint = NSMakePoint(NSMinX(self.selectedItemFrame) + NSWidth(self.selectedItemFrame)/2, NSMinY(self.selectedItemFrame) + NSHeight(self.selectedItemFrame)/2);
 
     // The view is shorter than the arrow for the first and last frames of the animation, and a
     // negative height would leave the path inside out.
-    let backgroundHeight = MAX(0.0, NSHeight(self.bounds) - self.arrowSize.height);
-    let backgroundRect   = NSMakeRect(NSMinX(self.bounds), NSMinY(self.bounds), NSWidth(self.bounds)+2, backgroundHeight);
+    // Half of a stroke falls outside the line it follows, and the panel is clipped to its own bounds,
+    // so the bottom edge is kept half a line width inside them. Sitting on the boundary, half the
+    // border would be cut away and the bottom would come out at half the weight of the top.
+    let backgroundHeight = MAX(0.0, NSHeight(self.bounds) - self.arrowSize.height - kPanelBorderWidth / 2);
+    let backgroundRect   = NSMakeRect(NSMinX(self.bounds), NSMinY(self.bounds) + kPanelBorderWidth / 2, NSWidth(self.bounds)+2, backgroundHeight);
     let arrowLeftPoint  = NSMakePoint(itemCenterPoint.x - self.arrowSize.width/2, NSMaxY(backgroundRect));
     let arrowTopPoint   = NSMakePoint(itemCenterPoint.x, NSMaxY(self.bounds) - 1);
     let arrowRightPoint = NSMakePoint(itemCenterPoint.x + self.arrowSize.width/2, NSMaxY(backgroundRect));
 
     let backgroundPath = NSBezierPath.bezierPath;
-    backgroundPath.lineWidth = 0.5;
+    backgroundPath.lineWidth = kPanelBorderWidth;
 
     [backgroundPath moveToPoint:NSMakePoint(NSMinX(backgroundRect), NSMaxY(backgroundRect))];
     [backgroundPath lineToPoint:arrowLeftPoint];
@@ -351,17 +402,15 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
     [NSColor.controlBackgroundColor setFill];
     [backgroundPath fill];
 
+    // The alpha is set on the context rather than on the colour, so it multiplies the weight the
+    // border colour already carries instead of replacing it.
+    CGContextSaveGState(NSGraphicsContext.currentContext.CGContext);
+    CGContextSetAlpha(NSGraphicsContext.currentContext.CGContext, self.borderOpacity);
+
     [NSColor.channelDetailBorderColor setStroke];
     [backgroundPath stroke];
 
-
-    let bottomLinePath = NSBezierPath.bezierPath;
-    bottomLinePath.lineWidth = 1;
-    [bottomLinePath moveToPoint:NSMakePoint(NSMinX(backgroundRect), NSMinY(backgroundRect)+bottomLinePath.lineWidth/2)];
-    [bottomLinePath lineToPoint:NSMakePoint(NSMaxX(backgroundRect), NSMinY(backgroundRect)+bottomLinePath.lineWidth/2)];
-
-    [NSColor.channelDetailBorderColor setStroke];
-    [bottomLinePath stroke];
+    CGContextRestoreGState(NSGraphicsContext.currentContext.CGContext);
 }
 
 @end
