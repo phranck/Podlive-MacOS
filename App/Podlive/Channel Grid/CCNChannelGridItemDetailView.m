@@ -61,11 +61,17 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
 - (void)dealloc {
     CCNLogInfo(@"dealloc");
 
+    [self unbind:CCNSelectedItemFrameKeyPath];
+
     _channel = nil;
 }
 
 - (void)prepareForReuse {
     [super prepareForReuse];
+
+    // CCNChannelGridViewController binds this view to the layout every time it hands one out, and the
+    // binding keeps the layout observing a view that is on its way back into the reuse pool.
+    [self unbind:CCNSelectedItemFrameKeyPath];
 
     [self.coverart removeFromSuperview];
     self.coverart = nil;

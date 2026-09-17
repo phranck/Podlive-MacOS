@@ -17,6 +17,7 @@ typedef void (^CCNAvatarImageHandler)(NSImage *fetchedImage);
 
 + (instancetype)sharedManager;
 - (void)startListening;
+- (void)stopListening;
 
 // MARK: - User Authentication
 

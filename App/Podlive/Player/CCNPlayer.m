@@ -15,6 +15,7 @@ const CGFloat kCCNPlayerViewHeight = 65.0;
 @property (nonatomic, strong) CCNChannel *currentChannel;
 @property (nonatomic, strong) CCNChannel *replacedChannel;
 @property (nonatomic, strong) id playingTimeObserver;
+@property (nonatomic, strong) AVPlayerItem *observedPlayerItem;
 @end
 
 @implementation CCNPlayer
@@ -24,7 +25,6 @@ const CGFloat kCCNPlayerViewHeight = 65.0;
     static id _sharedInstance;
     dispatch_once(&_onceToken, ^{
         _sharedInstance = [[self alloc] initSingleton];
-        [_sharedInstance setupNotifications];
     });
     return _sharedInstance;
 }
@@ -49,12 +49,29 @@ const CGFloat kCCNPlayerViewHeight = 65.0;
     return [NSException exceptionWithName:NSInternalInconsistencyException reason:exceptionMessage userInfo:nil];
 }
 
-- (void)setupNotifications {
+// AVPlayerItem notifications observed with a nil object arrive for every item in the process, so the
+// registration is scoped to the item that is playing and follows it whenever the item is replaced.
+// Passing nil unregisters, which is what -stop needs.
+- (void)observeNotificationsForPlayerItem:(AVPlayerItem *)playerItem {
     let nc = NSNotificationCenter.defaultCenter;
-    [nc addObserver:self selector:@selector(handlePlayerItemDidPlayToEndTimeNotification:)      name:AVPlayerItemDidPlayToEndTimeNotification object:nil];
-    [nc addObserver:self selector:@selector(handlePlayerItemFailedToPlayToEndTimeNotification:) name:AVPlayerItemFailedToPlayToEndTimeNotification object:nil];
-    [nc addObserver:self selector:@selector(handlePlayerItemTimeJumpedNotification:)            name:AVPlayerItemTimeJumpedNotification object:nil];
-    [nc addObserver:self selector:@selector(handlePlayerItemPlaybackStalledNotification:)       name:AVPlayerItemPlaybackStalledNotification object:nil];
+
+    if (self.observedPlayerItem) {
+        [nc removeObserver:self name:AVPlayerItemDidPlayToEndTimeNotification      object:self.observedPlayerItem];
+        [nc removeObserver:self name:AVPlayerItemFailedToPlayToEndTimeNotification object:self.observedPlayerItem];
+        [nc removeObserver:self name:AVPlayerItemTimeJumpedNotification            object:self.observedPlayerItem];
+        [nc removeObserver:self name:AVPlayerItemPlaybackStalledNotification       object:self.observedPlayerItem];
+    }
+
+    self.observedPlayerItem = playerItem;
+
+    if (!playerItem) {
+        return;
+    }
+
+    [nc addObserver:self selector:@selector(handlePlayerItemDidPlayToEndTimeNotification:)      name:AVPlayerItemDidPlayToEndTimeNotification      object:playerItem];
+    [nc addObserver:self selector:@selector(handlePlayerItemFailedToPlayToEndTimeNotification:) name:AVPlayerItemFailedToPlayToEndTimeNotification object:playerItem];
+    [nc addObserver:self selector:@selector(handlePlayerItemTimeJumpedNotification:)            name:AVPlayerItemTimeJumpedNotification            object:playerItem];
+    [nc addObserver:self selector:@selector(handlePlayerItemPlaybackStalledNotification:)       name:AVPlayerItemPlaybackStalledNotification       object:playerItem];
 }
 
 - (void)handlePlayerItemDidPlayToEndTimeNotification:(NSNotification *)note {
@@ -105,6 +122,7 @@ const CGFloat kCCNPlayerViewHeight = 65.0;
 
         self.currentChannel = channel;
         playerItem = [AVPlayerItem playerItemWithURL:self.currentChannel.streamURL];
+        [self observeNotificationsForPlayerItem:playerItem];
 
         [self.player pause];
         [self.player replaceCurrentItemWithPlayerItem:playerItem];
@@ -117,6 +135,7 @@ const CGFloat kCCNPlayerViewHeight = 65.0;
         case CCNPlayerStatusUndefined: {
             self.currentChannel = channel;
             playerItem = [AVPlayerItem playerItemWithURL:self.currentChannel.streamURL];
+            [self observeNotificationsForPlayerItem:playerItem];
             self.player = [AVPlayer playerWithPlayerItem:playerItem];
             self.player.volume = self.volume;
             [self play];
@@ -221,6 +240,7 @@ const CGFloat kCCNPlayerViewHeight = 65.0;
     [self.player removeTimeObserver:self.playingTimeObserver];
     self.playingTimeObserver = nil;
     
+    [self observeNotificationsForPlayerItem:nil];
     [self.player replaceCurrentItemWithPlayerItem:nil];
     self.player = nil;
 

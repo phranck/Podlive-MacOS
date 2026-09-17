@@ -65,7 +65,8 @@
 }
 
 - (void)applicationWillTerminate:(NSNotification *)aNotification {
-    
+    [CCNUserManager.sharedManager stopListening];
+
     let isAnonymousUser = [PFAnonymousUtils isLinkedWithUser:PFUser.currentUser];
     if (isAnonymousUser) {
         // if the user isn't logged in (anonymous) we have to keep the

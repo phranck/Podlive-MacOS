@@ -16,6 +16,7 @@
 
 @interface CCNAuthViewController ()
 @property (nonatomic, readonly) BOOL hasValidLoginData;
+@property (nonatomic, strong) id textDidChangeObserver;
 @end
 
 @implementation CCNAuthViewController
@@ -32,12 +33,20 @@
     [self.view setNextResponder:self];
 
     @weakify(self);
-    [NSNotificationCenter.defaultCenter addObserverForName:NSTextDidChangeNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
+    self.textDidChangeObserver = [NSNotificationCenter.defaultCenter addObserverForName:NSTextDidChangeNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
         @strongify(self);
         self.contentView.actionButton.enabled = self.hasValidLoginData;
     }];
 
     [super viewDidLoad];
+}
+
+- (void)dealloc {
+    // A block observer is keyed by its token, so -removeObserver: on the controller does not reach it.
+    // Login, signup and password reset each create their own controller, so one stays behind per visit.
+    if (self.textDidChangeObserver) {
+        [NSNotificationCenter.defaultCenter removeObserver:self.textDidChangeObserver];
+    }
 }
 
 - (void)viewWillAppear {
@@ -57,6 +66,7 @@
             self.contentView.switchButton.title          = NSLocalizedString(@"Signup →", @"Button Title");
 
             self.contentView.actionButton.actionHandler = ^(NSButton *actionButton) {
+                @strongify(self);
                 [self performLogin:actionButton];
             };
 
@@ -93,6 +103,7 @@
             };
 
             self.contentView.actionButton.actionHandler = ^(NSButton *actionButton) {
+                @strongify(self);
                 [self performSignup:actionButton];
             };
             break;

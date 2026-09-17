@@ -60,6 +60,7 @@
 
 - (void)dealloc {
     CCNLogInfo(@"dealloc");
+    [NSNotificationCenter.defaultCenter removeObserver:self];
     self.channel = nil;
     [self.contentView.imageContainer removeTrackingArea:self.tracker];
 }

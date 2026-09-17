@@ -66,6 +66,17 @@
     }];
 }
 
+// The manager is a singleton, so nothing ever deallocates it and the token has to be given back
+// explicitly. CCNApplicationDelegate calls this on termination.
+- (void)stopListening {
+    if (!self.notificationObserver) {
+        return;
+    }
+
+    [NSNotificationCenter.defaultCenter removeObserver:self.notificationObserver];
+    self.notificationObserver = nil;
+}
+
 // MARK: - Auth Management
 
 - (void)updateUserWithCompletion:(CCNEmptyHandler)completion {

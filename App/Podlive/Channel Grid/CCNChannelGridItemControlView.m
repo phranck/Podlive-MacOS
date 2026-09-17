@@ -36,6 +36,12 @@ static const CGFloat kOverlayHeight = 55.0;
     return self;
 }
 
+- (void)dealloc {
+    // A control view is built on mouse enter and torn down on mouse exit, so every hover over the
+    // grid would otherwise add another set of registrations that outlives the view.
+    [NSNotificationCenter.defaultCenter removeObserver:self];
+}
+
 - (void)setupUI {
     let playPauseButton = [CCNPlayerPlayPauseButton buttonWithSize:NSMakeSize(52.0, 52.0) actionHandler:nil];
     playPauseButton.borderWidth = 1.0;

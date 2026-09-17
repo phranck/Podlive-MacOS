@@ -13,6 +13,7 @@ static const CGFloat kCCNPlayerVolumeSliderIconEdgeLength = 18.0;
 @interface CCNPlayerVolumeControl ()
 @property (nonatomic, strong) NSImageView *volumeLowIcon;
 @property (nonatomic, strong) NSImageView *volumeHighIcon;
+@property (nonatomic, strong) id volumeSliderObserver;
 @end
 
 @implementation CCNPlayerVolumeControl
@@ -29,6 +30,12 @@ static const CGFloat kCCNPlayerVolumeSliderIconEdgeLength = 18.0;
     [self setupNotifications];
 
     return self;
+}
+
+- (void)dealloc {
+    if (self.volumeSliderObserver) {
+        [NSNotificationCenter.defaultCenter removeObserver:self.volumeSliderObserver];
+    }
 }
 
 - (void)setupUI {
@@ -63,7 +70,7 @@ static const CGFloat kCCNPlayerVolumeSliderIconEdgeLength = 18.0;
     let volumeHighIcon = self.volumeHighIcon.image;
 
     @weakify(self);
-    [nc addObserverForName:CCNPlayerVolumeSliderActionNotification object:nil queue:mainQueue usingBlock:^(NSNotification *note) {
+    self.volumeSliderObserver = [nc addObserverForName:CCNPlayerVolumeSliderActionNotification object:nil queue:mainQueue usingBlock:^(NSNotification *note) {
         @strongify(self);
         let slider = (CCNPlayerVolumeSlider *)note.object;
 

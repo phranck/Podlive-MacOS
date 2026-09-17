@@ -77,6 +77,12 @@ typedef void(^CCNLoginLogoutButtonAction)(__kindof NSButton *actionButton);
     [self.segmentedControl setEnabled:currentUserHasSubscribedChannels forSegment:CCNChannelFilterCriteriaSubscribed];
 }
 
+- (void)dealloc {
+    // -populateMainWindow in CCNApplicationDelegate builds a fresh controller whenever the main
+    // window is gone, so the registrations of the previous one must go with it.
+    [NSNotificationCenter.defaultCenter removeObserver:self];
+}
+
 // MARK: - Setup
 
 - (void)setupUI {
@@ -451,8 +457,10 @@ typedef void(^CCNLoginLogoutButtonAction)(__kindof NSButton *actionButton);
 // MARK: - CCNUserInfoViewDelegate
 
 - (void)userInfoViewControllerWantsLogoutAction {
+    @weakify(self);
     [CCNUserManager.sharedManager logOutInBackgroundWithCompletion:^(NSError *error) {
         dispatch_async(dispatch_get_main_queue(), ^{
+            @strongify(self);
             [self closeUserInfoPopover];
         });
     }];
@@ -464,10 +472,13 @@ typedef void(^CCNLoginLogoutButtonAction)(__kindof NSButton *actionButton);
                                           informativeText:nil
                                         actionButtonTitle:NSString.remove];
 
+    @weakify(self);
+
     switch (result) {
         // Cancel
         case NSAlertFirstButtonReturn: {
             dispatch_async(dispatch_get_main_queue(), ^{
+                @strongify(self);
                 [self closeUserInfoPopover];
             });
             break;
@@ -476,7 +487,9 @@ typedef void(^CCNLoginLogoutButtonAction)(__kindof NSButton *actionButton);
         // Delete Account
         case NSAlertSecondButtonReturn: {
             dispatch_async(dispatch_get_main_queue(), ^{
+                @strongify(self);
                 [CCNUserManager.sharedManager deleteAccountWithCompletion:^(Boolean deleteExecuted) {
+                    @strongify(self);
                     [self closeUserInfoPopover];
                 }];
             });

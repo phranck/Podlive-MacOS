@@ -30,7 +30,9 @@
     }
     
     dispatch_async(imageCache.cacheQueue, ^{
-        let session = [NSURLSession sessionWithConfiguration:[NSURLSessionConfiguration defaultSessionConfiguration]];
+        // A session per image is never invalidated and keeps its operation queue and delegate alive,
+        // so every cover art in the grid would leave one behind.
+        let session = NSURLSession.sharedSession;
         let task = [session dataTaskWithRequest:[NSURLRequest requestWithURL:imageURL] completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
             let fetchedImage = [[NSImage alloc] initWithData:data];
             if (fetchedImage) {
