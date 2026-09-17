@@ -29,7 +29,10 @@ static NSString *const kItemDetailViewIdentifier     = @"itemDetailViewIdentifie
 typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *> *itemsToDelete, NSSet<NSIndexPath *> *itemsToInsert);
 
 
-@interface CCNChannelGridViewController () <NSCollectionViewDelegate, NSCollectionViewDataSource, CCNChannelGridItemDelegate, CCNChannelGridItemDetailViewDelegate>
+@interface CCNChannelGridViewController () <NSCollectionViewDelegate, NSCollectionViewDataSource, CCNChannelGridItemDelegate, CCNChannelGridItemDetailViewDelegate> {
+    CGFloat _titlebarHeight;
+    CGFloat _additionalTopInset;
+}
 @property (nonatomic, strong) NSScrollView *scrollView;
 @property (nonatomic, strong) NSLayoutConstraint *scrollViewTopConstraint;
 @property (nonatomic, strong) NSCollectionView *collectionView;
@@ -80,11 +83,42 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
     [super viewDidLoad];
 }
 
+// The title bar height is not final on the first pass: it arrives as zero, then 32, then 52 as the
+// toolbar settles, so it is read on every layout rather than once. Assigning only on a change matters
+// as much as reading it, because whilst the search bar slides in the animator owns this constant and
+// an assignment here would cut the animation short every frame.
 - (void)viewDidLayout {
     [super viewDidLayout];
 
-    // The window draws its content behind the title bar, so the grid keeps clear of it by hand.
-    self.scrollViewTopConstraint.constant = self.view.window.titlebarHeight;
+    let titlebarHeight = self.view.window.titlebarHeight;
+    if (titlebarHeight == _titlebarHeight) {
+        return;
+    }
+
+    _titlebarHeight = titlebarHeight;
+    [self updateScrollViewTopConstraintAnimated:NO];
+}
+
+- (void)setAdditionalTopInset:(CGFloat)inset animated:(BOOL)animated {
+    if (_additionalTopInset == inset) {
+        return;
+    }
+
+    _additionalTopInset = inset;
+    [self updateScrollViewTopConstraintAnimated:animated];
+}
+
+// Going through the animator proxy joins whatever NSAnimationContext group the caller has open, so
+// the grid and the search bar move on one timeline instead of two.
+- (void)updateScrollViewTopConstraintAnimated:(BOOL)animated {
+    let topInset = _titlebarHeight + _additionalTopInset;
+
+    if (animated) {
+        self.scrollViewTopConstraint.animator.constant = topInset;
+    }
+    else {
+        self.scrollViewTopConstraint.constant = topInset;
+    }
 }
 
 - (void)dealloc {
