@@ -168,6 +168,26 @@ CCN_SINGLETON(sharedManager)
     return NO;
 }
 
+- (void)loadChannelWithId:(NSString *)channelId completion:(CCNChannelHandler)completion {
+    let loadedChannel = [self loadedChannelWithId:channelId];
+    if (loadedChannel) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            completion(loadedChannel);
+        });
+        return;
+    }
+
+    @weakify(self);
+    [self updateWithCompletion:^{
+        @strongify(self);
+        let fetchedChannel = [self loadedChannelWithId:channelId];
+
+        dispatch_async(dispatch_get_main_queue(), ^{
+            completion(fetchedChannel);
+        });
+    }];
+}
+
 - (CCNChannel *_Nullable)channelWithId:(NSString *_Nonnull)channelId {
     let _channels = self.channelsForCurrentFilterCriteria.allValues;
     let _flattenedChannels = NSMutableArray.new;

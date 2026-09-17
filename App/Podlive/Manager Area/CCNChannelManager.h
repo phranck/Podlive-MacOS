@@ -8,6 +8,7 @@ NS_ASSUME_NONNULL_BEGIN
 @class CCNChannel;
 
 typedef void(^CCNEmptyHandler)(void);
+typedef void(^CCNChannelHandler)(CCNChannel *_Nullable channel);
 
 typedef NS_ENUM(NSInteger, CCNChannelListSection) {
     CCNChannelSectionLive = 0,
@@ -49,6 +50,18 @@ typedef NS_ENUM(NSInteger, CCNChannelFilterCriteria) {
 - (void)updateWithCompletion:(CCNEmptyHandler)completion;
 - (NSDictionary<NSNumber *,NSArray<CCNChannel *> *> *_Nullable)channelsForCurrentFilterCriteria;
 - (CCNChannel *_Nullable)channelWithId:(NSString *_Nonnull)channelId;
+
+/**
+ Hands over the channel `channelId` names, fetching the list first when nothing is loaded yet.
+
+ Where -channelWithId: answers from what the toolbar segment and the search field currently leave
+ visible, this one looks past both and waits for a fetch where it has to. Somebody clicking a
+ notification is the case that needs both: the app may have only just launched.
+
+ @param channelId  The channel to look up.
+ @param completion Called on the main queue, with nil when no channel carries that identifier.
+ */
+- (void)loadChannelWithId:(NSString *_Nonnull)channelId completion:(CCNChannelHandler _Nonnull)completion;
 
 @end
 

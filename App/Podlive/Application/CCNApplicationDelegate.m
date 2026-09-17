@@ -3,9 +3,12 @@
 //  Copyright © 2017 cocoa:naut. All rights reserved.
 //
 
+@import UserNotifications;
+
 #import "CCNApplicationDelegate.h"
 #import "CCNApplicationViewController.h"
 #import "CCNNotificationCoordinator.h"
+#import "CCNChannel.h"
 
 #import "NSApplication+MainMenu.h"
 #import "NSViewController+Podlive.h"
@@ -14,7 +17,7 @@
 // How long the app waits for Parse to finish its closing saves before it quits regardless.
 static const NSTimeInterval kTerminationTimeout = 3.0;
 
-@interface CCNApplicationDelegate ()
+@interface CCNApplicationDelegate () <UNUserNotificationCenterDelegate>
 @property (nonatomic, strong) NSWindow *window;
 @property (nonatomic, strong) CCNApplicationViewController *appViewController;
 @end
@@ -131,6 +134,55 @@ static const NSTimeInterval kTerminationTimeout = 3.0;
     [notificationCoordinator handleRemoteNotification];
 }
 
+// MARK: - UNUserNotificationCenterDelegate
+
+// macOS keeps a notification to itself whilst the app it belongs to is in front. A podcast going live
+// is worth seeing either way, because the window is often behind something else rather than closed.
+- (void)userNotificationCenter:(UNUserNotificationCenter *)center
+       willPresentNotification:(UNNotification *)notification
+         withCompletionHandler:(void (^)(UNNotificationPresentationOptions options))completionHandler {
+    completionHandler(UNNotificationPresentationOptionBanner |
+                      UNNotificationPresentationOptionList |
+                      UNNotificationPresentationOptionSound);
+}
+
+- (void)userNotificationCenter:(UNUserNotificationCenter *)center
+didReceiveNotificationResponse:(UNNotificationResponse *)response
+         withCompletionHandler:(void (^)(void))completionHandler {
+    // Dismissing a notification is not a request to listen to anything.
+    if ([response.actionIdentifier isEqualToString:UNNotificationDefaultActionIdentifier]) {
+        [self playChannelNamedInNotificationUserInfo:response.notification.request.content.userInfo];
+    }
+
+    completionHandler();
+}
+
+// Clicking the notification is a request to listen, so the window comes up and the podcast starts on
+// its own. The click may be what launched the app, in which case no channel is loaded yet and the
+// manager fetches the list before it can answer.
+- (void)playChannelNamedInNotificationUserInfo:(NSDictionary<NSString *, id> *)userInfo {
+    let payload = (NSDictionary<NSString *, id> *)userInfo[kRemoteNotificationPayloadKey];
+    let channelId = (NSString *)payload[kUserInfoChannelIdKey];
+    if (![channelId isKindOfClass:NSString.class]) {
+        CCNLogError(@"notification carries no channel id: %@", userInfo);
+        return;
+    }
+
+    [NSApp activate];
+    [self populateMainWindow];
+
+    [CCNChannelManager.sharedManager loadChannelWithId:channelId completion:^(CCNChannel *channel) {
+        if (!channel) {
+            CCNLogError(@"notification names a channel that is not in the list: %@", channelId);
+            return;
+        }
+
+        [CCNPlayer.sharedInstance setupPlayerWithChannel:channel];
+    }];
+}
+
+// MARK: - NSApplicationDelegate
+
 - (BOOL)applicationShouldHandleReopen:(NSApplication *)sender hasVisibleWindows:(BOOL)flag {
     if (!flag){
         [[self window] makeKeyAndOrderFront:self];
@@ -163,8 +215,29 @@ static const NSTimeInterval kTerminationTimeout = 3.0;
     };
 }
 
+// The server sends a visible push to everybody following a channel the moment it goes to preshow or
+// live. macOS shows none of it until the app has asked for permission through UNUserNotificationCenter:
+// the types handed to -registerForRemoteNotificationTypes: are ignored, the device token still arrives,
+// and every alert is then dropped without a word.
 - (void)setupNotifications {
-    [NSApp registerForRemoteNotificationTypes:(NSRemoteNotificationTypeAlert | NSRemoteNotificationTypeSound)];
+    let notificationCenter = UNUserNotificationCenter.currentNotificationCenter;
+
+    // Set before the request, because a notification somebody clicked to launch the app is delivered as
+    // soon as there is a delegate to take it.
+    notificationCenter.delegate = self;
+
+    [notificationCenter requestAuthorizationWithOptions:(UNAuthorizationOptionAlert | UNAuthorizationOptionSound)
+                                      completionHandler:^(BOOL granted, NSError *error) {
+        if (error) {
+            CCNLogError(@"could not ask for notification authorization: %@", error.localizedDescription);
+        }
+
+        // Registering regardless of the answer: the device token is what ties this installation to the
+        // server, and somebody who refuses now may allow it later in System Settings.
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [NSApp registerForRemoteNotifications];
+        });
+    }];
 }
 
 // MARK: - Custom Accessors
