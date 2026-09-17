@@ -114,6 +114,11 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
     scrollView.hasVerticalScroller = YES;
     scrollView.hasHorizontalScroller = NO;
     scrollView.automaticallyAdjustsContentInsets = NO;
+
+    // The grid pulls away from its ends and springs back, including when there are too few podcasts to
+    // fill the window. Left on its own, AppKit only allows that once the content is taller than the
+    // view, so a short list would stop dead at both ends whilst a long one gave way.
+    scrollView.verticalScrollElasticity = NSScrollElasticityAllowed;
     self.scrollView = scrollView;
 
 
