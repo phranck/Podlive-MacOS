@@ -43,6 +43,16 @@
         [_window center];
     }
 
+    let toolbar = [[NSToolbar alloc] initWithIdentifier:@"mainToolBar"];
+    toolbar.displayMode = NSToolbarDisplayModeIconOnly;
+    toolbar.delegate = contentViewController;
+    toolbar.allowsUserCustomization = NO;
+    toolbar.centeredItemIdentifiers = [NSSet setWithObject:kCCNChannelFilterIdentifier];
+
+    // Title and toolbar share one row, which is what keeps the title bar shallow.
+    _window.toolbarStyle = NSWindowToolbarStyleUnified;
+    _window.toolbar = toolbar;
+
     [_window makeKeyAndOrderFront:nil];
 
     return _window;

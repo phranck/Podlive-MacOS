@@ -41,13 +41,10 @@ static const CGFloat kToolbarAvatarEdgeLength = 30.0;
 // AppKit has no control that draws a pill behind a symbol with its label centred underneath: a
 // segmented control has no labels below, and a toolbar item group places its labels against the group
 // rather than under each symbol, which leaves them visibly off to one side. So this draws it.
-// The title bar is 32 points tall, so the pill, the gap and the label together have to fit inside that
-// or the label is cut off at the bottom.
-static const CGFloat kFilterControlHeight   = 32.0;
-static const CGFloat kFilterSymbolPointSize = 13.0;
-static const CGFloat kFilterPillWidth       = 52.0;
-static const CGFloat kFilterPillHeight      = 19.0;
-static const CGFloat kFilterLabelSpacing    = 0.0;
+static const CGFloat kFilterSymbolPointSize = 17.0;
+static const CGFloat kFilterPillWidth       = 56.0;
+static const CGFloat kFilterPillHeight      = 24.0;
+static const CGFloat kFilterLabelSpacing    = 2.0;
 static const CGFloat kFilterSegmentSpacing  = 6.0;
 
 @interface CCNChannelFilterSegment : NSObject
@@ -70,15 +67,25 @@ static const CGFloat kFilterSegmentSpacing  = 6.0;
 @implementation CCNChannelFilterControl
 
 - (instancetype)initWithSegments:(NSArray<CCNChannelFilterSegment *> *)segments {
-    let width = (segments.count * kFilterPillWidth) + ((segments.count - 1) * kFilterSegmentSpacing);
-
-    self = [super initWithFrame:NSMakeRect(0, 0, width, kFilterControlHeight)];
+    self = [super initWithFrame:NSZeroRect];
     if (!self) return nil;
 
     _segments = [segments copy];
     _selectedCriteria = CCNChannelFilterCriteriaAvailable;
 
     return self;
+}
+
+// Without this the control has no size of its own: a toolbar lays its item out by constraints, and a
+// view that states no size collapses to nothing and draws nothing.
+- (NSSize)intrinsicContentSize {
+    let width = (self.segments.count * kFilterPillWidth) + ((self.segments.count - 1) * kFilterSegmentSpacing);
+
+    return NSMakeSize(width, kFilterPillHeight + kFilterLabelSpacing + [self labelHeight]);
+}
+
+- (CGFloat)labelHeight {
+    return ceil([NSFont systemFontOfSize:NSFont.smallSystemFontSize].boundingRectForFont.size.height);
 }
 
 - (void)setSelectedCriteria:(CCNChannelFilterCriteria)selectedCriteria {
@@ -92,10 +99,8 @@ static const CGFloat kFilterSegmentSpacing  = 6.0;
 
 // Every segment is the same width, so the two sit evenly whatever their labels say.
 - (NSRect)pillRectForSegmentAtIndex:(NSInteger)index {
-    let labelHeight = ceil([NSFont systemFontOfSize:NSFont.smallSystemFontSize].boundingRectForFont.size.height);
-    let contentHeight = kFilterPillHeight + kFilterLabelSpacing + labelHeight;
+    let contentHeight = kFilterPillHeight + kFilterLabelSpacing + [self labelHeight];
     let contentTop = NSMidY(self.bounds) + contentHeight / 2;
-
     let originX = index * (kFilterPillWidth + kFilterSegmentSpacing);
 
     return NSMakeRect(originX, contentTop - kFilterPillHeight, kFilterPillWidth, kFilterPillHeight);
@@ -162,18 +167,19 @@ static const CGFloat kFilterSegmentSpacing  = 6.0;
 @end
 
 
-@interface CCNApplicationViewController () <NSPopoverDelegate, NSMenuItemValidation, CCNUserInfoViewDelegate, CCNSearchViewControllerDelegate>
+@interface CCNApplicationViewController () <NSPopoverDelegate, NSToolbarDelegate, NSMenuItemValidation, CCNUserInfoViewDelegate, CCNSearchViewControllerDelegate>
 @property (nonatomic, strong) CCNPlayerViewController *playerViewController;
 @property (nonatomic, strong) NSLayoutConstraint *playerViewBottomConstraint;
 @property (nonatomic, strong) CCNChannelGridViewController *gridViewController;
 
+@property (nonatomic, readonly) NSArray<NSString *> *defaultToolbarItemIdentifiers;
+@property (nonatomic, readonly) NSArray<NSString *> *selectableToolbarItemIdentifiers;
 @property (nonatomic, readonly) CCNPreferencesWindowController *preferences;
 
 @property (nonatomic, readonly) CCNLoginLogoutButton *authenticateButton;
 @property (nonatomic, readonly) CCNLoginLogoutButtonAction authenticateButtonLoggedOutStateAction;
 @property (nonatomic, readonly) CCNLoginLogoutButtonAction authenticateButtonLoggedInStateAction;
 @property (nonatomic, strong) CCNChannelFilterControl *channelFilterControl;
-@property (nonatomic, strong) NSTitlebarAccessoryViewController *titlebarViewController;
 
 @property (nonatomic, strong) NSPopover *userInfoPopover;
 @property (nonatomic, strong) CCNUserInfoViewController *userInfoViewController;
@@ -229,42 +235,9 @@ static const CGFloat kFilterSegmentSpacing  = 6.0;
     self.frostedHeaderBottomConstraint = [self.frostedHeader.bottomAnchor constraintEqualToAnchor:contentLayoutGuide.topAnchor];
     self.frostedHeaderBottomConstraint.active = YES;
 
-    [self attachTitlebarToWindow:window];
-}
-
-// The window's title bar is a view of ours rather than a toolbar. A top accessory replaces the title
-// bar outright, which is what lets the filter sit in the middle and the avatar at the end, both centred
-// on the same line, instead of being placed inside whatever height a toolbar item is granted.
-- (void)attachTitlebarToWindow:(NSWindow *)window {
-    if (self.titlebarViewController) {
-        return;
-    }
-
-    let titlebarView = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, NSWidth(window.frame), kCCNTitlebarHeight)];
-    titlebarView.autoresizingMask = NSViewWidthSizable;
-
-    [titlebarView addSubview:self.channelFilterControl];
-    [titlebarView addSubview:self.authenticateButton];
-
-    self.channelFilterControl.translatesAutoresizingMaskIntoConstraints = NO;
-    self.authenticateButton.translatesAutoresizingMaskIntoConstraints = NO;
-
-    [NSLayoutConstraint activateConstraints:@[
-        [self.channelFilterControl.centerXAnchor constraintEqualToAnchor:titlebarView.centerXAnchor],
-        [self.channelFilterControl.centerYAnchor constraintEqualToAnchor:titlebarView.centerYAnchor],
-
-        [self.authenticateButton.centerYAnchor constraintEqualToAnchor:titlebarView.centerYAnchor],
-        [self.authenticateButton.rightAnchor constraintEqualToAnchor:titlebarView.rightAnchor constant:-kOuterEdgeMargin],
-        [self.authenticateButton.widthAnchor constraintEqualToConstant:kToolbarAvatarEdgeLength],
-        [self.authenticateButton.heightAnchor constraintEqualToAnchor:self.authenticateButton.widthAnchor],
-    ]];
-
-    let titlebarViewController = NSTitlebarAccessoryViewController.new;
-    titlebarViewController.view = titlebarView;
-    titlebarViewController.layoutAttribute = NSLayoutAttributeTop;
-    self.titlebarViewController = titlebarViewController;
-
-    [window addTitlebarAccessoryViewController:titlebarViewController];
+    // The toolbar only exists once the controller is in a window, so which filter is marked is set here
+    // rather than whilst the items are built.
+    [self showChannelFilterCriteriaAsSelected:CCNChannelManager.sharedManager.channelFilterCriteria];
 }
 
 // The header is as tall as the title bar because it is pinned to the guide that marks it, and the grid
@@ -406,7 +379,20 @@ static const CGFloat kFilterSegmentSpacing  = 6.0;
     self.channelFilterControl.selectedCriteria = criteria;
 }
 
+- (NSArray<NSString *> *)defaultToolbarItemIdentifiers {
+    return @[
+        NSToolbarFlexibleSpaceItemIdentifier,
+        kCCNChannelFilterIdentifier,
+        NSToolbarFlexibleSpaceItemIdentifier,
+        kCCNToolbarLoginButtonIdentifier,
+    ];
+}
 
+- (NSArray<NSString *> *)selectableToolbarItemIdentifiers {
+    return @[
+        kCCNChannelFilterIdentifier,
+    ];
+}
 
 - (CCNPreferencesWindowController *)preferences {
     static dispatch_once_t _onceToken;
@@ -695,6 +681,33 @@ static const CGFloat kFilterSegmentSpacing  = 6.0;
 - (void)closeUserInfoPopover {
     [self.userInfoPopover close];
     self.userInfoPopover = nil;
+}
+
+// MARK: - NSToolbarDelegate
+
+- (NSArray<NSString *> *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar {
+    return self.defaultToolbarItemIdentifiers;
+}
+
+- (NSArray<NSString *> *)toolbarAllowedItemIdentifiers:(NSToolbar *)toolbar {
+    return self.defaultToolbarItemIdentifiers;
+}
+
+- (NSArray<NSString *> *)toolbarSelectableItemIdentifiers:(NSToolbar *)toolbar {
+    return self.selectableToolbarItemIdentifiers;
+}
+
+- (NSToolbarItem *)toolbar:(NSToolbar *)toolbar itemForItemIdentifier:(NSString *)itemIdentifier willBeInsertedIntoToolbar:(BOOL)flag {
+    let toolbarItem = [[NSToolbarItem alloc] initWithItemIdentifier:itemIdentifier];
+
+    if ([itemIdentifier isEqualToString:kCCNChannelFilterIdentifier]) {
+        toolbarItem.view = self.channelFilterControl;
+    }
+    else if ([itemIdentifier isEqualToString:kCCNToolbarLoginButtonIdentifier]) {
+        toolbarItem.view = self.authenticateButton;
+    }
+
+    return toolbarItem;
 }
 
 // MARK: - NSPopoverDelegate
