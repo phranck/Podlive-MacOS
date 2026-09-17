@@ -21,7 +21,8 @@ static const NSStringCompareOptions kSearchCompareOptions = (NSCaseInsensitiveSe
 
 
 @interface CCNChannelManager ()
-@property (nonatomic, readonly) PFQuery *query;
+@property (nonatomic, assign, getter=isFetching) BOOL fetching;
+@property (nonatomic, strong) NSMutableArray<CCNChannelManagerFetchObjectsCompletion> *pendingFetchCompletions;
 
 @property (nullable, nonatomic, strong) NSArray<CCNChannel *> *liveChannels;
 @property (nullable, nonatomic, strong) NSArray<CCNChannel *> *offlineChannels;
@@ -36,6 +37,7 @@ CCN_SINGLETON(sharedManager)
     if (!self) return nil;
 
     _channelFilterCriteria = NSUserDefaults.standardUserDefaults.channelFilterCriteria;
+    _pendingFetchCompletions = NSMutableArray.new;
 
     return self;
 }
@@ -207,20 +209,6 @@ CCN_SINGLETON(sharedManager)
 
 // MARK: - Custom Accessors
 
-- (PFQuery *)query {
-    static PFQuery *_query = nil;
-    static dispatch_once_t onceToken;
-    dispatch_once(&onceToken, ^{
-        _query = [PFQuery queryWithClassName:kCCNChannelClassName];
-        [_query whereKey:CCNChannelFieldIsEnabled equalTo:@(YES)];
-        [_query orderByDescending:@"followerCount"];
-        [_query addAscendingOrder:CCNChannelFieldName];
-        _query.cachePolicy = kPFCachePolicyNetworkOnly;
-        _query.limit = 1000;
-    });
-    return _query;
-}
-
 - (void)setChannelFilterCriteria:(CCNChannelFilterCriteria)channelFilterCriteria {
     _channelFilterCriteria = channelFilterCriteria;
     NSUserDefaults.standardUserDefaults.channelFilterCriteria = _channelFilterCriteria;
@@ -244,41 +232,84 @@ CCN_SINGLETON(sharedManager)
 
 // MARK: - Private Helper
 
+- (PFQuery *)newChannelQuery {
+    let query = [PFQuery queryWithClassName:kCCNChannelClassName];
+    [query whereKey:CCNChannelFieldIsEnabled equalTo:@(YES)];
+    [query orderByDescending:@"followerCount"];
+    [query addAscendingOrder:CCNChannelFieldName];
+    query.cachePolicy = kPFCachePolicyNetworkOnly;
+    query.limit = 1000;
+
+    return query;
+}
+
+// Several things ask for the list at the same moment on a cold start: the grid building itself, the
+// first live update arriving, and a clicked notification looking a podcast up. They share one request,
+// and every one of them is answered when it returns, because a caller whose completion never runs sits
+// there holding an empty list with nothing to say why.
 - (void)_fetchChannelsWithCompletion:(CCNChannelManagerFetchObjectsCompletion)completion {
-    let serialQueue = dispatch_queue_create("com.cocoanaut.serial-queue", DISPATCH_QUEUE_SERIAL);
-    var liveChannels = NSMutableArray.new;
-    var offlineChannels = NSMutableArray.new;
+    @synchronized (self) {
+        if (completion) {
+            [self.pendingFetchCompletions addObject:[completion copy]];
+        }
+
+        if (self.isFetching) {
+            return;
+        }
+
+        self.fetching = YES;
+    }
+
+    // Parse answers on the main thread, and turning several hundred objects into channels there stalls
+    // the interface, so the work moves off it and the completions are called where the callers already
+    // expect them.
+    let parsingQueue = dispatch_queue_create("com.cocoanaut.channel-parsing", DISPATCH_QUEUE_SERIAL);
 
     @weakify(self);
-
-    [self.query cancel];
-    [self.query findObjectsInBackgroundWithBlock:^(NSArray *objects, NSError *error) {
-        dispatch_async(serialQueue, ^{
+    [[self newChannelQuery] findObjectsInBackgroundWithBlock:^(NSArray *objects, NSError *error) {
+        dispatch_async(parsingQueue, ^{
             @strongify(self);
-
-            for (PFObject *theObject in objects) {
-                let theChannel = [CCNChannel channelWithObject:theObject];
-                [NSImage cacheImageInBackgroundWithURL:theChannel.coverartThumbnail200URL];
-
-                if (theChannel.isLive) {
-                    [liveChannels addObject:theChannel];
-                }
-                else {
-                    [offlineChannels addObject:theChannel];
-                }
-            }
-
-            CCNLog(@"liveChannels: %@", liveChannels);
-            CCNLog(@"offlineChannels: %@", offlineChannels);
-
-            self.liveChannels    = [NSArray arrayWithArray:liveChannels];
-            self.offlineChannels = [NSArray arrayWithArray:offlineChannels];
-            
-            if (completion) {
-                completion(nil, nil);
-            }
+            [self takeFetchedObjects:objects error:error];
         });
     }];
+}
+
+- (void)takeFetchedObjects:(NSArray *)objects error:(NSError *)error {
+    let liveChannels = NSMutableArray.new;
+    let offlineChannels = NSMutableArray.new;
+
+    for (PFObject *theObject in objects) {
+        let theChannel = [CCNChannel channelWithObject:theObject];
+        [NSImage cacheImageInBackgroundWithURL:theChannel.coverartThumbnail200URL];
+
+        if (theChannel.isLive) {
+            [liveChannels addObject:theChannel];
+        }
+        else {
+            [offlineChannels addObject:theChannel];
+        }
+    }
+
+    // A failed request leaves the previous lists standing, because an empty grid says "there are no
+    // podcasts" where the truth is that the network did not answer.
+    if (!error) {
+        self.liveChannels    = [NSArray arrayWithArray:liveChannels];
+        self.offlineChannels = [NSArray arrayWithArray:offlineChannels];
+    }
+    else {
+        CCNLogError(@"could not fetch the channel list: %@", error.localizedDescription);
+    }
+
+    NSArray<CCNChannelManagerFetchObjectsCompletion> *waitingCompletions = nil;
+    @synchronized (self) {
+        waitingCompletions = [self.pendingFetchCompletions copy];
+        [self.pendingFetchCompletions removeAllObjects];
+        self.fetching = NO;
+    }
+
+    for (CCNChannelManagerFetchObjectsCompletion theCompletion in waitingCompletions) {
+        theCompletion(objects, error);
+    }
 }
 
 @end
