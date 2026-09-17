@@ -250,6 +250,23 @@ CCN_SINGLETON(sharedInstance)
     self.currentChannel = nil;
 }
 
+- (void)togglePlayback {
+    switch (self.status) {
+        case CCNPlayerStatusPaused:
+        case CCNPlayerStatusEnded:
+            [self resume];
+            break;
+
+        case CCNPlayerStatusPlaying:
+        case CCNPlayerStatusWaiting:
+            [self pause];
+            break;
+
+        case CCNPlayerStatusUndefined:
+            break;
+    }
+}
+
 // MARK: - Custom Accessors
 
 // AVPlayerTimeControlStatus and CCNPlayerStatus agree on their first three raw values and diverge

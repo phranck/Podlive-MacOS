@@ -64,12 +64,7 @@
 
     self.contentView.playPauseButton.actionHandler = ^(__kindof CCNBaseButton *actionButton) {
         @strongify(self);
-        if (self.player.status == CCNPlayerStatusPaused || self.player.status == CCNPlayerStatusEnded) {
-            [self.player resume];
-        }
-        else {
-            [self.player pause];
-        }
+        [self.player togglePlayback];
     };
 
 

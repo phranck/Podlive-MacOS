@@ -41,6 +41,14 @@ typedef NS_ENUM(NSInteger, CCNPlayerStatus) {
 - (void)pause;
 - (void)stop;
 
+/**
+ Pauses what is playing, or picks it up again where it was paused or ended.
+
+ Does nothing whilst no channel is loaded. The play/pause button and the space bar both come through
+ here, so the two can never disagree about what the key does.
+ */
+- (void)togglePlayback;
+
 @end
 
 FOUNDATION_EXTERN const CGFloat kCCNPlayerViewHeight;

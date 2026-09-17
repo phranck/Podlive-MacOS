@@ -55,6 +55,8 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
 
 @property (nonatomic, strong) CCNSearchViewController *searchViewController;
 @property (nonatomic, strong) NSLayoutConstraint *searchViewTopConstraint;
+
+@property (nullable, nonatomic, strong) id playbackKeyMonitor;
 @end
 
 @implementation CCNApplicationViewController
@@ -71,6 +73,7 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
     [self setupUI];
     [self setupConstraints];
     [self setupNotifications];
+    [self setupPlaybackKey];
 }
 
 - (void)viewWillAppear {
@@ -84,6 +87,10 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
     // -populateMainWindow in CCNApplicationDelegate builds a fresh controller whenever the main
     // window is gone, so the registrations of the previous one must go with it.
     [NSNotificationCenter.defaultCenter removeObserver:self];
+
+    if (self.playbackKeyMonitor) {
+        [NSEvent removeMonitor:self.playbackKeyMonitor];
+    }
 }
 
 // MARK: - Setup
@@ -344,6 +351,44 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
         [self.gridViewController setAdditionalBottomInset:gridBottomInset animated:YES];
 
     } completionHandler:nil];
+}
+
+// MARK: - Playback Key
+
+// Space toggles playback. It is watched for here rather than given to a menu item, because a menu
+// key equivalent without a modifier is claimed before the first responder ever sees the key, and the
+// search field would stop accepting a space at all.
+- (void)setupPlaybackKey {
+    @weakify(self);
+    self.playbackKeyMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown handler:^NSEvent *(NSEvent *event) {
+        @strongify(self);
+        if (![self shouldTogglePlaybackForKeyEvent:event]) {
+            return event;
+        }
+
+        [CCNPlayer.sharedInstance togglePlayback];
+        return nil;
+    }];
+}
+
+- (BOOL)shouldTogglePlaybackForKeyEvent:(NSEvent *)event {
+    if (event.window != self.view.window) {
+        return NO;
+    }
+
+    let modifiers = (event.modifierFlags & NSEventModifierFlagDeviceIndependentFlagsMask);
+    if (modifiers != 0 || ![event.charactersIgnoringModifiers isEqualToString:@" "]) {
+        return NO;
+    }
+
+    // Whilst somebody is typing, a space is a space. The field editor is an NSText, which is what the
+    // search field puts in the responder chain whilst it has focus.
+    if ([self.view.window.firstResponder isKindOfClass:NSText.class]) {
+        return NO;
+    }
+
+    // Nothing loaded means nothing to toggle, and the key belongs to whoever else wants it.
+    return (CCNPlayer.sharedInstance.status != CCNPlayerStatusUndefined);
 }
 
 // MARK: - Search
