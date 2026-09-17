@@ -24,8 +24,18 @@ static const CGFloat kPlayerTrackAlpha = 0.25;
 
 // MARK: - Subscriptions
 
+// Podlive's own purple, not the system's. It marks a subscribed podcast, so it is a decision of the
+// app rather than something to follow the platform on. The lighter variant is for the dark appearance,
+// where the darker one disappears into the background.
 + (NSColor *)subscriptionColor {
-    return NSColor.systemPurpleColor;
+    return [NSColor colorWithName:@"PodliveSubscription" dynamicProvider:^NSColor *(NSAppearance *appearance) {
+        let aquaPurple = [NSColor colorWithSRGBRed:0.541 green:0.231 blue:0.608 alpha:1.0];
+        let matchedName = [appearance bestMatchFromAppearancesWithNames:@[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]];
+
+        return ([matchedName isEqualToString:NSAppearanceNameDarkAqua]
+                ? [aquaPurple highlightWithLevel:0.2]
+                : aquaPurple);
+    }];
 }
 
 // MARK: - Player

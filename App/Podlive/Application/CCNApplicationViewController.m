@@ -48,7 +48,7 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
 @property (nonatomic, readonly) CCNLoginLogoutButton *authenticateButton;
 @property (nonatomic, readonly) CCNLoginLogoutButtonAction authenticateButtonLoggedOutStateAction;
 @property (nonatomic, readonly) CCNLoginLogoutButtonAction authenticateButtonLoggedInStateAction;
-@property (nonatomic, readonly) NSSegmentedControl *segmentedControl;
+@property (nonatomic, readonly) NSToolbarItemGroup *channelFilterGroup;
 
 @property (nonatomic, strong) NSPopover *userInfoPopover;
 @property (nonatomic, strong) CCNUserInfoViewController *userInfoViewController;
@@ -85,7 +85,7 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
     [super viewWillAppear];
 
     let currentUserHasSubscribedChannels = PFUser.currentUser.hasSubscribedChannels;
-    [self.segmentedControl setEnabled:currentUserHasSubscribedChannels forSegment:CCNChannelFilterCriteriaSubscribed];
+    [self setChannelFilterCriteria:CCNChannelFilterCriteriaSubscribed enabled:currentUserHasSubscribedChannels];
 }
 
 // -populateMainWindow in CCNApplicationDelegate can put this controller into a freshly built window,
@@ -198,17 +198,18 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
 
 // MARK: - Custom Accessors
 
-- (NSSegmentedControl *)segmentedControl {
+// A toolbar item group rather than a segmented control put into a toolbar item. AppKit then draws it
+// the way it draws every other selectable group, gives each choice its label, and folds the pair into
+// a menu when the window is too narrow for both.
+- (NSToolbarItemGroup *)channelFilterGroup {
     static dispatch_once_t _onceToken;
-    static var _segmentedControl = (NSSegmentedControl *)nil;
+    static var _channelFilterGroup = (NSToolbarItemGroup *)nil;
 
     @weakify(self);
     dispatch_once(&_onceToken, ^{
         @strongify(self);
 
-        // The two segments are system symbols, so they follow the appearance and the accent on their
-        // own and there is no bitmap to redraw for either.
-        let segmentSymbols = @[
+        let symbols = @[
             [NSImage hierarchicalSymbolNamed:@"square.grid.3x3.topleft.filled"
                                    pointSize:kCCNToolbarSymbolPointSize
                                  description:NSLocalizedString(@"All podcasts", @"Toolbar symbol")],
@@ -217,15 +218,30 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
                                  description:NSLocalizedString(@"Subscribed podcasts", @"Toolbar symbol")]
         ];
 
-        _segmentedControl = [NSSegmentedControl segmentedControlWithImages:segmentSymbols
-                                                              trackingMode:NSSegmentSwitchTrackingSelectOne
-                                                                    target:self
-                                                                    action:@selector(handleSegmentedControl:)];
-        [_segmentedControl setSelected:YES
-                            forSegment:CCNChannelManager.sharedManager.channelFilterCriteria];
+        let labels = @[
+            NSLocalizedString(@"All", @"Toolbar label, every podcast"),
+            NSLocalizedString(@"Subscribed", @"Toolbar label, the podcasts this account follows")
+        ];
+
+        _channelFilterGroup = [NSToolbarItemGroup groupWithItemIdentifier:kCCNChannelFilterSegmentControlIdentifier
+                                                                  images:symbols
+                                                           selectionMode:NSToolbarItemGroupSelectionModeSelectOne
+                                                                  labels:labels
+                                                                  target:self
+                                                                  action:@selector(handleChannelFilterGroup:)];
+        _channelFilterGroup.selectedIndex = CCNChannelManager.sharedManager.channelFilterCriteria;
     });
 
-    return _segmentedControl;
+    return _channelFilterGroup;
+}
+
+// Each choice is a subitem of the group, so one of them is switched off on its own rather than the
+// whole control.
+- (void)setChannelFilterCriteria:(CCNChannelFilterCriteria)criteria enabled:(BOOL)enabled {
+    let subitems = self.channelFilterGroup.subitems;
+    if (criteria < (CCNChannelFilterCriteria)subitems.count) {
+        subitems[criteria].enabled = enabled;
+    }
 }
 
 - (NSArray<NSString *> *)defaultToolbarItemIdentifiers {
@@ -347,16 +363,15 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
 // Signing in and signing out both put the grid back to every available podcast, because the
 // subscribed segment belongs to whoever was signed in a moment ago.
 - (void)resetSegmentedControlToAvailable {
-    [self.segmentedControl setSelected:YES forSegment:CCNChannelFilterCriteriaAvailable];
-    [self.segmentedControl setEnabled:PFUser.currentUser.hasSubscribedChannels
-                           forSegment:CCNChannelFilterCriteriaSubscribed];
-    [self handleSegmentedControl:self.segmentedControl];
+    self.channelFilterGroup.selectedIndex = CCNChannelFilterCriteriaAvailable;
+    [self setChannelFilterCriteria:CCNChannelFilterCriteriaSubscribed enabled:PFUser.currentUser.hasSubscribedChannels];
+    [self handleChannelFilterGroup:self.channelFilterGroup];
 }
 
 - (void)handleChannelSubscriptionUpdatedNotification:(NSNotification *)note {
     let hasSubscribedChannels = PFUser.currentUser.hasSubscribedChannels;
 
-    [self.segmentedControl setEnabled:hasSubscribedChannels forSegment:CCNChannelFilterCriteriaSubscribed];
+    [self setChannelFilterCriteria:CCNChannelFilterCriteriaSubscribed enabled:hasSubscribedChannels];
     NSApp.subscribedPodcastsMenuItem.enabled = hasSubscribedChannels;
 }
 
@@ -503,9 +518,9 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
 
 // MARK: - Actions
 
-- (void)handleSegmentedControl:(NSSegmentedControl *)control {
+- (void)handleChannelFilterGroup:(NSToolbarItemGroup *)group {
     let channelManager = CCNChannelManager.sharedManager;
-    let filterCriteria = (CCNChannelFilterCriteria)control.selectedSegment;
+    let filterCriteria = (CCNChannelFilterCriteria)group.selectedIndex;
     if (channelManager.channelFilterCriteria != filterCriteria) {
         channelManager.channelFilterCriteria = filterCriteria;
     }
@@ -552,8 +567,10 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
 - (NSToolbarItem *)toolbar:(NSToolbar *)toolbar itemForItemIdentifier:(NSString *)itemIdentifier willBeInsertedIntoToolbar:(BOOL)flag {
     let toolbarItem = [[NSToolbarItem alloc] initWithItemIdentifier:itemIdentifier];
 
+    // The group is a toolbar item in its own right, so it is handed back as it is rather than being
+    // wrapped in one.
     if ([itemIdentifier isEqualToString:kCCNChannelFilterSegmentControlIdentifier]) {
-        toolbarItem.view = self.segmentedControl;
+        return self.channelFilterGroup;
     }
     else if ([itemIdentifier isEqualToString:kCCNToolbarLoginButtonIdentifier]) {
         toolbarItem.view = self.authenticateButton;
@@ -630,8 +647,8 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
     if (CCNChannelManager.sharedManager.channelFilterCriteria == CCNChannelFilterCriteriaAvailable) {
         return;
     }
-    self.segmentedControl.selectedSegment = CCNChannelFilterCriteriaAvailable;
-    CCNChannelManager.sharedManager.channelFilterCriteria = self.segmentedControl.selectedSegment;
+    self.channelFilterGroup.selectedIndex = CCNChannelFilterCriteriaAvailable;
+    CCNChannelManager.sharedManager.channelFilterCriteria = CCNChannelFilterCriteriaAvailable;
 }
 
 - (void)showSubscribedPodcasts {
@@ -639,8 +656,8 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
         if (CCNChannelManager.sharedManager.channelFilterCriteria == CCNChannelFilterCriteriaSubscribed) {
             return;
         }
-        self.segmentedControl.selectedSegment = CCNChannelFilterCriteriaSubscribed;
-        CCNChannelManager.sharedManager.channelFilterCriteria = self.segmentedControl.selectedSegment;
+        self.channelFilterGroup.selectedIndex = CCNChannelFilterCriteriaSubscribed;
+        CCNChannelManager.sharedManager.channelFilterCriteria = CCNChannelFilterCriteriaSubscribed;
     }
 }
 

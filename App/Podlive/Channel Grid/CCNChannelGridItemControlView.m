@@ -57,16 +57,14 @@ static const CGFloat kOverlayHeight = 55.0;
                                                  pointSize:kCCNSubscribeSymbolPointSize
                                                description:NSLocalizedString(@"Subscribe to this podcast", @"Grid item overlay symbol")];
 
+    // The symbol on its own, with nothing drawn behind it, so it reads as a mark on the cover rather
+    // than as a button stuck onto it.
     let subscribeButton = [NSButton buttonWithImage:subscribeSymbol actionHandler:nil];
-    subscribeButton.contentTintColor = NSColor.whiteColor;
+    subscribeButton.contentTintColor = NSColor.subscriptionColor;
     subscribeButton.translatesAutoresizingMaskIntoConstraints = NO;
     subscribeButton.alternateImage = nil;
-    subscribeButton.wantsLayer = YES;
     subscribeButton.bordered   = NO;
     subscribeButton.frame = NSMakeRect(0, 0, buttonSize.width, buttonSize.height);
-    subscribeButton.layer.cornerRadius  = buttonSize.height/2;
-    subscribeButton.layer.masksToBounds = YES;
-    subscribeButton.backgroundColor = [NSColor.subscriptionColor colorWithAlphaComponent:0.85];
     self.subscribeButton = subscribeButton;
     [self addSubview:self.subscribeButton];
 }
