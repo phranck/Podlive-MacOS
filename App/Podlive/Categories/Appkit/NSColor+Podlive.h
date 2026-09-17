@@ -27,6 +27,17 @@
 + (NSColor *)subscriptionColor;
 
 
+// MARK: - Channel detail
+
+/**
+ The line round the panel that opens under a podcast, arrow included.
+
+ Brighter than a separator, because it traces a panel that floats above the grid rather than dividing
+ two things that sit side by side.
+ */
++ (NSColor *)channelDetailBorderColor;
+
+
 // MARK: - Player
 
 /**

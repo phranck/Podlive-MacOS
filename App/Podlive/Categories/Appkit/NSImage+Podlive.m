@@ -60,6 +60,37 @@
     return [symbol imageWithSymbolConfiguration:configuration] ?: symbol;
 }
 
++ (NSImage *)outlinedSymbolNamed:(NSString *)symbolName pointSize:(CGFloat)pointSize fillColor:(NSColor *)fillColor outlineColor:(NSColor *)outlineColor outlineWidth:(CGFloat)outlineWidth description:(NSString *)description {
+    let filled = [self paletteSymbolNamed:symbolName pointSize:pointSize paletteColors:@[ fillColor ] description:description];
+    let outline = [self paletteSymbolNamed:symbolName pointSize:pointSize paletteColors:@[ outlineColor ] description:description];
+    if (!filled || !outline) {
+        return nil;
+    }
+
+    // The rim is the symbol itself, drawn in the outline colour once for each direction it has to
+    // spread into, with the filled symbol laid over the top. Eight directions is what stops the
+    // corners of the rim from being thinner than its sides.
+    let offsets = @[
+        @(0), @(45), @(90), @(135), @(180), @(225), @(270), @(315)
+    ];
+
+    let canvasSize = NSMakeSize(filled.size.width + (2 * outlineWidth), filled.size.height + (2 * outlineWidth));
+
+    return [NSImage imageWithSize:canvasSize flipped:NO drawingHandler:^BOOL(NSRect dstRect) {
+        let centredRect = NSMakeRect(outlineWidth, outlineWidth, filled.size.width, filled.size.height);
+
+        for (NSNumber *theAngle in offsets) {
+            let radians = theAngle.doubleValue * M_PI / 180.0;
+            let offsetRect = NSOffsetRect(centredRect, cos(radians) * outlineWidth, sin(radians) * outlineWidth);
+            [outline drawInRect:offsetRect];
+        }
+
+        [filled drawInRect:centredRect];
+
+        return YES;
+    }];
+}
+
 + (NSImage *)_imageWithName:(NSString *)imageName size:(NSSize)imageSize tintColor:(NSColor *)tintColor {
     NSImage *_image = [NSImage imageNamed:imageName sizedTo:imageSize];
 

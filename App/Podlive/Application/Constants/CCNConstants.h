@@ -57,6 +57,9 @@ FOUNDATION_EXPORT const CGFloat kCCNToolbarSymbolPointSize;
 // The star in a grid item's overlay, which sits in a smaller button than a toolbar item.
 FOUNDATION_EXPORT const CGFloat kCCNSubscribeSymbolPointSize;
 
+// How thick the rim round that star is.
+FOUNDATION_EXPORT const CGFloat kCCNSubscribeOutlineWidth;
+
 // Notifications
 FOUNDATION_EXPORT NSString *const CCNUserUpdatedNotification;
 FOUNDATION_EXPORT NSString *const CCNPushNotificationChannelStateUpdated;

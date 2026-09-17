@@ -54,15 +54,15 @@ static const CGFloat kOverlayHeight = 55.0;
 
     // Large enough to hold the symbol at its point size without clipping it.
     let buttonSize = NSMakeSize(48.0, 48.0);
-    // Two colours rather than one: the outer shape is white, which is the edge that separates the mark
-    // from the artwork behind it, and the star inside it carries the subscription purple.
-    let subscribeSymbol = [NSImage paletteSymbolNamed:@"star.rectangle.fill"
-                                            pointSize:kCCNSubscribeSymbolPointSize
-                                        paletteColors:@[ NSColor.subscriptionColor, NSColor.whiteColor ]
-                                          description:NSLocalizedString(@"Subscribe to this podcast", @"Grid item overlay symbol")];
+    // A rim round the star rather than a shape behind it, so it stays a mark on the cover and not a
+    // button stuck onto it, whilst still being legible on artwork of any colour.
+    let subscribeSymbol = [NSImage outlinedSymbolNamed:@"star.fill"
+                                             pointSize:kCCNSubscribeSymbolPointSize
+                                             fillColor:NSColor.subscriptionColor
+                                          outlineColor:NSColor.whiteColor
+                                          outlineWidth:kCCNSubscribeOutlineWidth
+                                           description:NSLocalizedString(@"Subscribe to this podcast", @"Grid item overlay symbol")];
 
-    // The symbol on its own, with nothing drawn behind it, so it reads as a mark on the cover rather
-    // than as a button stuck onto it.
     let subscribeButton = [NSButton buttonWithImage:subscribeSymbol actionHandler:nil];
     subscribeButton.translatesAutoresizingMaskIntoConstraints = NO;
     subscribeButton.alternateImage = nil;

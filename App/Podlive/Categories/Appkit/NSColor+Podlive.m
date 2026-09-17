@@ -56,6 +56,17 @@ static const CGFloat kSignedInBrightnessScale = 0.85;
     }];
 }
 
+// MARK: - Channel detail
+
+// The separator colour is meant for a hairline between two panes and disappears against the panel. The
+// label colour at this weight reads as an edge without becoming a frame.
+static const CGFloat kChannelDetailBorderAlpha = 0.35;
+
++ (NSColor *)channelDetailBorderColor {
+    return [NSColor.labelColor colorWithAlphaComponent:kChannelDetailBorderAlpha];
+}
+
+
 // MARK: - Player
 
 + (NSColor *)playerForegroundColor {

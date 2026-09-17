@@ -351,7 +351,7 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
     [NSColor.controlBackgroundColor setFill];
     [backgroundPath fill];
 
-    [NSColor.separatorColor setStroke];
+    [NSColor.channelDetailBorderColor setStroke];
     [backgroundPath stroke];
 
 
@@ -360,7 +360,7 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
     [bottomLinePath moveToPoint:NSMakePoint(NSMinX(backgroundRect), NSMinY(backgroundRect)+bottomLinePath.lineWidth/2)];
     [bottomLinePath lineToPoint:NSMakePoint(NSMaxX(backgroundRect), NSMinY(backgroundRect)+bottomLinePath.lineWidth/2)];
 
-    [NSColor.separatorColor setStroke];
+    [NSColor.channelDetailBorderColor setStroke];
     [bottomLinePath stroke];
 }
 

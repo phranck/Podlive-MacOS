@@ -44,6 +44,27 @@ NS_ASSUME_NONNULL_BEGIN
                            paletteColors:(NSArray<NSColor *> *)paletteColors
                              description:(NSString *)description;
 
+/**
+ A system symbol with a line drawn round its outline.
+
+ The outline is the symbol's own shape, not a box around it, so a star comes out as a star with a rim.
+ That rim is what keeps the symbol readable on artwork of any colour.
+
+ @param symbolName   The SF Symbol name.
+ @param pointSize    How large to draw it.
+ @param fillColor    The colour of the symbol itself.
+ @param outlineColor The colour of the rim.
+ @param outlineWidth How thick the rim is, in points.
+ @param description  What the symbol shows, read out by VoiceOver.
+ @return The symbol, or nil when this system carries no symbol under that name.
+ */
++ (nullable NSImage *)outlinedSymbolNamed:(NSString *)symbolName
+                                pointSize:(CGFloat)pointSize
+                                fillColor:(NSColor *)fillColor
+                             outlineColor:(NSColor *)outlineColor
+                             outlineWidth:(CGFloat)outlineWidth
+                              description:(NSString *)description;
+
 @end
 
 NS_ASSUME_NONNULL_END
