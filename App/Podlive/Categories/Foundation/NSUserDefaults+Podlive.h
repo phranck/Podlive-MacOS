@@ -7,6 +7,13 @@
 
 @property (nonatomic, assign) CCNChannelFilterCriteria channelFilterCriteria;
 
+/**
+ Whether the avatar, the podcast covers and the title bar buttons are drawn as circles or as squircles.
+
+ A new installation is circled. Setting it posts CCNDidChangeInterfaceShapeNotification.
+ */
+@property (nonatomic, assign) CCNInterfaceShape interfaceShape;
+
 @property (nonatomic, assign) CCNPlayerVolumeLevelPersistenceBehaviour volumeLevelPersistenceBehaviour;
 
 /**

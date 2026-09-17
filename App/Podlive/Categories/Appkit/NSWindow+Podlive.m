@@ -43,17 +43,6 @@
         [_window center];
     }
 
-    let toolbar = [[NSToolbar alloc] initWithIdentifier:@"mainToolBar"];
-    toolbar.displayMode = NSToolbarDisplayModeIconOnly;
-    toolbar.delegate = contentViewController;
-    toolbar.allowsUserCustomization = NO;
-    toolbar.centeredItemIdentifiers = [NSSet setWithObject:kCCNChannelFilterIdentifier];
-
-    // The toolbar gets a row of its own. In the unified style it is granted about 36 points, which is
-    // not enough for a symbol of this size with its label underneath, and the label is cut off.
-    _window.toolbarStyle = NSWindowToolbarStyleExpanded;
-    _window.toolbar = toolbar;
-
     [_window makeKeyAndOrderFront:nil];
 
     return _window;

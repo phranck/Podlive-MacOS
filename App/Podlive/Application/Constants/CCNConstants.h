@@ -5,7 +5,31 @@
 
 // Picks which half of Parse.plist the app talks to: 1 is the staging server, 0 is production.
 // Anything that ships is built with 0.
-#define TESTSERVER 0
+#define TESTSERVER 1
+
+/**
+ The shape the round things in the interface are drawn in: the avatar, the podcast covers and the
+ buttons in the title bar.
+ */
+typedef NS_ENUM(NSInteger, CCNInterfaceShape) {
+    CCNInterfaceShapeCircled = 0,
+    CCNInterfaceShapeSquircled = 1
+};
+
+/**
+ The corner radius `shape` asks for on something `edgeLength` points across.
+
+ Circled means half the edge, so a square comes out a circle. Squircled keeps a corner that reads as a
+ rounded square at any size, which is why it is a share of the edge rather than a fixed number.
+
+ @param shape      Which of the two the interface is set to.
+ @param edgeLength The shorter edge of what is being drawn.
+ @return The radius, in points.
+ */
+FOUNDATION_EXPORT CGFloat CCNCornerRadiusForShape(CCNInterfaceShape shape, CGFloat edgeLength);
+
+/// Posted when the interface shape changes, so anything drawing itself in it redraws.
+FOUNDATION_EXPORT NSString *const CCNDidChangeInterfaceShapeNotification;
 
 @interface CCNConstants : NSObject
 
@@ -26,6 +50,16 @@ FOUNDATION_EXPORT const CGFloat kInnerEdgeDoubleMargin;
 // The rounding shared by grid items, their cover art and the detail view. They sit next to each
 // other on screen, so a value that differs between them is visible as a mismatch.
 FOUNDATION_EXPORT const CGFloat kCCNCornerRadius;
+
+// The size every SF Symbol in a toolbar is drawn at, in the main window and in Preferences alike.
+FOUNDATION_EXPORT const CGFloat kCCNToolbarSymbolPointSize;
+
+// How tall the window's title bar is. It is a view of the app's own, so the height is a decision here
+// rather than something AppKit settles.
+FOUNDATION_EXPORT const CGFloat kCCNTitlebarHeight;
+
+// The star in a grid item's overlay, which sits in a smaller button than a toolbar item.
+FOUNDATION_EXPORT const CGFloat kCCNSubscribeSymbolPointSize;
 
 // Notifications
 FOUNDATION_EXPORT NSString *const CCNUserUpdatedNotification;
@@ -49,7 +83,6 @@ FOUNDATION_EXPORT NSString *const CCNParseRealtimeNotifications;
 
 
 // NSUserDefaults
-FOUNDATION_EXPORT NSString *const CCNCurrentAppearance;
 
 
 // Player
@@ -87,5 +120,5 @@ FOUNDATION_EXPORT NSString *const kUserInfoListenerCountKey;
 
 
 // main windiw toolbar item identifiers
-FOUNDATION_EXPORT NSString *const kCCNChannelFilterSegmentControlIdentifier;
+FOUNDATION_EXPORT NSString *const kCCNChannelFilterIdentifier;
 FOUNDATION_EXPORT NSString *const kCCNToolbarLoginButtonIdentifier;

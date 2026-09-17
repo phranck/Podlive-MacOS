@@ -14,6 +14,16 @@ static NSString *const CCNParseApplicationId = @"ParseApplicationId";
 static NSString *const CCNParseClientKey     = @"ParseClientKey";
 static NSString *const CCNParseServerUrl     = @"ParseServerUrl";
 
+// A squircle keeps this share of its shorter edge as its corner, which is close to what macOS uses for
+// an application icon and reads the same whatever size it is drawn at.
+static const CGFloat kSquircleRadiusRatio = 0.225;
+
+NSString *const CCNDidChangeInterfaceShapeNotification = @"CCNDidChangeInterfaceShapeNotification";
+
+CGFloat CCNCornerRadiusForShape(CCNInterfaceShape shape, CGFloat edgeLength) {
+    return (shape == CCNInterfaceShapeCircled ? edgeLength / 2 : edgeLength * kSquircleRadiusRatio);
+}
+
 @implementation CCNConstants
 
 // MARK: - Parse Data
@@ -75,6 +85,7 @@ const CGFloat kInnerEdgeMargin       = 8.0;
 const CGFloat kInnerEdgeDoubleMargin = kInnerEdgeMargin * 2;
 const CGFloat kCCNCornerRadius       = 5.0;
 const CGFloat kCCNToolbarSymbolPointSize = 16.0;
+const CGFloat kCCNTitlebarHeight         = 52.0;
 const CGFloat kCCNSubscribeSymbolPointSize = 40.0;
 
 

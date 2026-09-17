@@ -9,6 +9,7 @@ NSString *const CCNPrefPlayerVolume                        = @"PlayerVolume";
 NSString *const CCNPrefVolumePersistanceBehaviour          = @"VolumePersistanceBehaviour";
 
 NSString *const CCNPrefChannelFilterCriteria               = @"ChannelFilterCriteria";
+static NSString *const kInterfaceShapeKey                  = @"InterfaceShape";
 
 const float kDefaultPlayerVolume = 0.75;
 
@@ -31,6 +32,21 @@ static NSString *CCNPlayerVolumeKeyForChannelId(NSString *channelId) {
 - (void)setChannelFilterCriteria:(CCNChannelFilterCriteria)channelFilterCriteria {
     [self setInteger:channelFilterCriteria forKey:CCNPrefChannelFilterCriteria];
     [self synchronize];
+}
+
+- (CCNInterfaceShape)interfaceShape {
+    return [self integerForKey:kInterfaceShapeKey];
+}
+
+- (void)setInterfaceShape:(CCNInterfaceShape)interfaceShape {
+    if (interfaceShape == self.interfaceShape) {
+        return;
+    }
+
+    [self setInteger:interfaceShape forKey:kInterfaceShapeKey];
+    [self synchronize];
+
+    [NSNotificationCenter.defaultCenter postNotificationName:CCNDidChangeInterfaceShapeNotification object:nil];
 }
 
 - (float)playerVolume {
