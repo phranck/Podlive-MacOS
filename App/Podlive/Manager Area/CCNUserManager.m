@@ -14,14 +14,7 @@
 
 @implementation CCNUserManager
 
-+ (instancetype)sharedManager {
-    static dispatch_once_t _onceToken;
-    static id _sharedInstance;
-    dispatch_once(&_onceToken, ^{
-        _sharedInstance = [[self alloc] initSingleton];
-    });
-    return _sharedInstance;
-}
+CCN_SINGLETON(sharedManager)
 
 - (instancetype)initSingleton {
     self = [super init];
@@ -31,21 +24,6 @@
     _notificationObserver = nil;
 
     return self;
-}
-
-- (instancetype)init {
-    @throw [[self class] initException];
-}
-
-- (instancetype)initWithCoder:(NSCoder *)coder {
-    @throw [[self class] initException];
-}
-
-// MARK: - Init Exception
-
-+ (NSException *)initException {
-    let exceptionMessage = [NSString stringWithFormat:@"'%@' is a Singleton, and you must NOT init manually! Use +sharedInstance instead.", [self className]];
-    return [NSException exceptionWithName:NSInternalInconsistencyException reason:exceptionMessage userInfo:nil];
 }
 
 - (void)startListening {

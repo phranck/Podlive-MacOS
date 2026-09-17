@@ -7,15 +7,18 @@
 #import "NSColor+Podlive.h"
 #import "NSFont+Podlive.h"
 #import "NSImage+Tools.h"
+#import "NSImageView+Podlive.h"
+#import "NSTextField+Tools.h"
 #import "NSView+Podlive.h"
 
-static const CGFloat kViewCornerRadius = 5.0;
 static const NSEdgeInsets kContainerEdgeInsets = {8.0, 8.0, 0.0, 8.0};
+static const CGFloat kIconEdgeLength = 56.0;
 
 @interface CCNChannelGridNoStreamItemView()
 @property (nonatomic, strong) NSView *container;
 @property (nonatomic, strong) NSTextField *textField;
 @property (nonatomic, strong) NSImageView *icon;
+@property (nonatomic, strong) NSImage *iconSourceImage;
 @end
 
 @implementation CCNChannelGridNoStreamItemView
@@ -37,34 +40,26 @@ static const NSEdgeInsets kContainerEdgeInsets = {8.0, 8.0, 0.0, 8.0};
     let container = NSView.new;
     container.translatesAutoresizingMaskIntoConstraints = NO;
     container.wantsLayer = YES;
-    container.layer.cornerRadius = kViewCornerRadius;
+    container.layer.cornerRadius = kCCNCornerRadius;
     container.backgroundColor = NSColor.lightGrayColor;
     self.container = container;
     [self addSubview:self.container];
 
 
-    let icon = NSImageView.new;
-    icon.translatesAutoresizingMaskIntoConstraints = NO;
-    icon.layer.cornerRadius  = 5.0;
-    icon.layer.masksToBounds = YES;
-    icon.imageScaling = NSImageScaleProportionallyUpOrDown;
+    // +imageNamed: hands out a shared instance, so the resize below would reach every other user of
+    // that asset. The untinted copy is also what -drawRect: re-tints from, because tinting what is
+    // already on screen stacks one tint on the next.
+    NSImage *iconSourceImage = [[NSImage imageNamed:@"no-live-stream"] copy];
+    iconSourceImage.size = NSMakeSize(kIconEdgeLength, kIconEdgeLength);
+    self.iconSourceImage = iconSourceImage;
 
-    let image = [[NSImage imageNamed:@"no-live-stream"] imageTintedWithColor:NSColor.controlTextColor];
-    image.size = NSMakeSize(56.0, 56.0);
-    icon.image = image;
-    self.icon = icon;
+    self.icon = NSImageView.podliveRoundedImageView;
+    self.icon.image = [iconSourceImage imageTintedWithColor:NSColor.controlTextColor];
     [self.container addSubview:self.icon];
 
 
-    let textField = [[NSTextField alloc] initWithFrame:NSZeroRect];
-    textField.translatesAutoresizingMaskIntoConstraints = NO;
+    let textField = NSTextField.podliveLabel;
     textField.maximumNumberOfLines = 2;
-    textField.backgroundColor = NSColor.clearColor;
-    textField.wantsLayer = YES;
-    textField.selectable = NO;
-    textField.editable = NO;
-    textField.bordered = NO;
-    textField.textColor = NSColor.controlTextColor;
     textField.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:20.0];
     self.textField = textField;
     [self.container addSubview:self.textField];
@@ -104,7 +99,7 @@ static const NSEdgeInsets kContainerEdgeInsets = {8.0, 8.0, 0.0, 8.0};
 - (void)drawRect:(NSRect)dirtyRect {
     self.container.backgroundColor = [NSColor.gridItemDetailColor colorWithAlphaComponent:0.5];
     self.textField.textColor = NSColor.controlTextColor;
-    self.icon.image = [self.icon.image imageTintedWithColor:NSColor.controlTextColor];
+    self.icon.image = [self.iconSourceImage imageTintedWithColor:NSColor.controlTextColor];
 }
 
 @end

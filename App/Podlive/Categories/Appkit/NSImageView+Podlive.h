@@ -5,6 +5,27 @@
 
 @interface NSImageView (Podlive)
 
+/**
+ An image view with the rounding the grid uses, clipped to its corners and scaling its image to fit.
+
+ Used wherever cover art appears, so the rounding stays the same across the grid item, the detail
+ view and the no-stream placeholder.
+ */
++ (nonnull instancetype)podliveRoundedImageView;
+
 - (void)crossfadeToImage:(nonnull NSImage *)toImage completion:(nullable void (^)(void))completion;
+
+/**
+ Loads the image at `imageURL` into this view, showing `placeholderImage` until it arrives.
+
+ A cached image replaces the placeholder straight away. `animated` decides how the downloaded image
+ arrives: it fades the view out, swaps and fades it back in, which is what the grid wants whilst a
+ cover art is already on screen. A view that is still being built passes `NO` and swaps directly.
+
+ @param imageURL         Where to load from. A nil URL leaves the placeholder in place.
+ @param placeholderImage Shown until the download finishes.
+ @param animated         Whether the downloaded image fades in over the one already shown.
+ */
+- (void)setImageFromURL:(nullable NSURL *)imageURL placeholder:(nonnull NSImage *)placeholderImage animated:(BOOL)animated;
 
 @end

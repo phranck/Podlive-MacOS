@@ -33,6 +33,9 @@
 
 typedef void(^CCNLoginLogoutButtonAction)(__kindof NSButton *actionButton);
 
+// The toolbar avatar is a fixed size because it sits in a toolbar item that never resizes.
+static const CGFloat kToolbarAvatarEdgeLength = 25.0;
+
 @interface CCNApplicationViewController () <NSPopoverDelegate, NSToolbarDelegate, NSMenuItemValidation, CCNUserInfoViewDelegate>
 @property (nonatomic, strong) CCNPlayerViewController *playerViewController;
 @property (nonatomic, strong) NSLayoutConstraint *playerViewBottomConstraint;
@@ -233,7 +236,7 @@ typedef void(^CCNLoginLogoutButtonAction)(__kindof NSButton *actionButton);
 
     dispatch_once(&_onceToken, ^{
         let user = PFUser.currentUser;
-        let avatarImage = [[NSImage anonymousAvatarWithSize:NSMakeSize(25.0, 25.0)] imageTintedWithColor:NSColor.userLoggedOutStatusColor];
+        let avatarImage = self.loggedOutToolbarAvatar;
 
         _button = [CCNLoginLogoutButton
                    buttonWithImage:avatarImage
@@ -254,6 +257,16 @@ typedef void(^CCNLoginLogoutButtonAction)(__kindof NSButton *actionButton);
         }
     });
     return _button;
+}
+
+// The toolbar avatar is built at first draw, on login and on logout, and all three need the same
+// size. Two of them also need the muted tint that says nobody is signed in.
+- (NSImage *)toolbarAvatarPlaceholder {
+    return [NSImage anonymousAvatarWithSize:NSMakeSize(kToolbarAvatarEdgeLength, kToolbarAvatarEdgeLength)];
+}
+
+- (NSImage *)loggedOutToolbarAvatar {
+    return [self.toolbarAvatarPlaceholder imageTintedWithColor:NSColor.userLoggedOutStatusColor];
 }
 
 - (CCNLoginLogoutButtonAction)authenticateButtonLoggedOutStateAction {
@@ -284,13 +297,10 @@ typedef void(^CCNLoginLogoutButtonAction)(__kindof NSButton *actionButton);
     self.authenticateButton.loggedIn = YES;
     self.authenticateButton.actionHandler = self.authenticateButtonLoggedInStateAction;
 
-    [self.segmentedControl setSelected:YES forSegment:CCNChannelFilterCriteriaAvailable];
-    [self.segmentedControl setEnabled:PFUser.currentUser.hasSubscribedChannels
-                           forSegment:CCNChannelFilterCriteriaSubscribed];
-    [self handleSegmentedControl:self.segmentedControl];
+    [self resetSegmentedControlToAvailable];
 
     @weakify(self);
-    [CCNUserManager.sharedManager avatarImageForUser:user withPlaceholderImage:[NSImage anonymousAvatarWithSize:NSMakeSize(25.0, 25.0)] completion:^(NSImage *fetchedImage) {
+    [CCNUserManager.sharedManager avatarImageForUser:user withPlaceholderImage:self.toolbarAvatarPlaceholder completion:^(NSImage *fetchedImage) {
         @strongify(self);
         self.authenticateButton.image = fetchedImage;
     }];
@@ -303,10 +313,15 @@ typedef void(^CCNLoginLogoutButtonAction)(__kindof NSButton *actionButton);
 - (void)handleLogOutNotification:(NSNotification *)note {
     self.authenticateButton.loggedIn = NO;
     self.authenticateButton.actionHandler = self.authenticateButtonLoggedOutStateAction;
-    self.authenticateButton.image = [[NSImage anonymousAvatarWithSize:NSMakeSize(25.0, 25.0)] imageTintedWithColor:NSColor.userLoggedOutStatusColor];
+    self.authenticateButton.image = self.loggedOutToolbarAvatar;
     self.authenticateButton.image.size = self.authenticateButton.frame.size;
 
-    // reset gridViewController to show all available podcasts
+    [self resetSegmentedControlToAvailable];
+}
+
+// Signing in and signing out both put the grid back to every available podcast, because the
+// subscribed segment belongs to whoever was signed in a moment ago.
+- (void)resetSegmentedControlToAvailable {
     [self.segmentedControl setSelected:YES forSegment:CCNChannelFilterCriteriaAvailable];
     [self.segmentedControl setEnabled:PFUser.currentUser.hasSubscribedChannels
                            forSegment:CCNChannelFilterCriteriaSubscribed];

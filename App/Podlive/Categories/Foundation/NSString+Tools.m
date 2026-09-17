@@ -9,11 +9,11 @@
 
 
 NSString* HEXStringOfCArray(unsigned char *cArray, CC_LONG length) {
-    NSString *hexString = [[NSString alloc] init];
-    for (int i = 0; i < length; i++) {
-        hexString = [hexString stringByAppendingFormat:@"%02x", cArray[i]];
+    NSMutableString *hexString = [NSMutableString stringWithCapacity:length * 2];
+    for (CC_LONG index = 0; index < length; index++) {
+        [hexString appendFormat:@"%02x", cArray[index]];
     }
-    return hexString;
+    return [hexString copy];
 }
 
 // MARK: - CCNAdditions
@@ -127,11 +127,7 @@ NSString* HEXStringOfCArray(unsigned char *cArray, CC_LONG length) {
     unsigned char digest[CC_SHA1_DIGEST_LENGTH];
     NSData *stringBytes = [self dataUsingEncoding:NSUTF8StringEncoding];
     if (CC_SHA1([stringBytes bytes], (CC_LONG)[stringBytes length], digest)) {
-        NSMutableString *output = [NSMutableString stringWithCapacity:CC_SHA1_DIGEST_LENGTH * 2];
-        for (int i = 0; i < CC_SHA1_DIGEST_LENGTH; i++) {
-            [output appendFormat:@"%02x", digest[i]];
-        }
-        return output;
+        return HEXStringOfCArray(digest, CC_SHA1_DIGEST_LENGTH);
     }
     return nil;
 }

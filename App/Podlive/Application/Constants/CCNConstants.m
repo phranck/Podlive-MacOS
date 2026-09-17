@@ -19,37 +19,50 @@ static NSString *const CCNParseServerUrl     = @"ParseServerUrl";
 // MARK: - Parse Data
 
 + (NSString *)parseApplicationId {
-#if TESTSERVER
-    return [self valueForBackendType:CCNBackendTypeTest withKey:CCNParseApplicationId];
-#else
-    return [self valueForBackendType:CCNBackendTypeProduction withKey:CCNParseApplicationId];
-#endif
+    return [self currentBackendValueForKey:CCNParseApplicationId];
 }
 
 + (NSString *)parseClientKey {
-#if TESTSERVER
-    return [self valueForBackendType:CCNBackendTypeTest withKey:CCNParseClientKey];
-#else
-    return [self valueForBackendType:CCNBackendTypeProduction withKey:CCNParseClientKey];
-#endif
+    return [self currentBackendValueForKey:CCNParseClientKey];
 }
 
 + (NSString *)parseServerUrl {
+    return [self currentBackendValueForKey:CCNParseServerUrl];
+}
+
+// Which half of Parse.plist the app talks to is a build-time decision, so the switch lives here once
+// rather than in every accessor above.
++ (NSString *)currentBackendValueForKey:(NSString *)key {
 #if TESTSERVER
-    return [self valueForBackendType:CCNBackendTypeTest withKey:CCNParseServerUrl];
+    return [self valueForBackendType:CCNBackendTypeTest withKey:key];
 #else
-    return [self valueForBackendType:CCNBackendTypeProduction withKey:CCNParseServerUrl];
+    return [self valueForBackendType:CCNBackendTypeProduction withKey:key];
 #endif
 }
 
 + (NSString *)valueForBackendType:(CCNBackendType)backendType withKey:(NSString *)key {
     let parsePlist = [NSBundle.mainBundle pathForResource:@"Parse" ofType:@"plist"];
-    if (parsePlist) {
-        let parseArray = [NSArray arrayWithContentsOfFile:parsePlist];
-        return parseArray[backendType][key];
+    if (!parsePlist) {
+        CCNLogError(@"Parse.plist is missing from the bundle");
+        return nil;
     }
 
-    return nil;
+    // Parse.plist ships with the app and is the only source of the server credentials, so a wrong
+    // shape here means the app cannot talk to anything. It is worth saying so rather than raising an
+    // out-of-bounds exception at launch.
+    let parseArray = [NSArray arrayWithContentsOfFile:parsePlist];
+    if (backendType >= (CCNBackendType)parseArray.count) {
+        CCNLogError(@"Parse.plist has no entry at index %ld", (long)backendType);
+        return nil;
+    }
+
+    id backendEntry = parseArray[backendType];
+    if (![backendEntry isKindOfClass:NSDictionary.class]) {
+        CCNLogError(@"Parse.plist entry at index %ld is not a dictionary", (long)backendType);
+        return nil;
+    }
+
+    return ((NSDictionary *)backendEntry)[key];
 }
 
 @end
@@ -60,6 +73,7 @@ static NSString *const CCNParseServerUrl     = @"ParseServerUrl";
 const CGFloat kOuterEdgeMargin       = 20.0;
 const CGFloat kInnerEdgeMargin       = 8.0;
 const CGFloat kInnerEdgeDoubleMargin = kInnerEdgeMargin * 2;
+const CGFloat kCCNCornerRadius       = 5.0;
 
 
 

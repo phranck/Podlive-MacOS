@@ -5,11 +5,7 @@
 
 #import "NSBKeyframeAnimation.h"
 
-#define kFPS 60
-
-@interface NSBKeyframeAnimation () <CAAnimationDelegate> {
-    NSBKeyframeAnimationFunction f;
-}
+@interface NSBKeyframeAnimation () <CAAnimationDelegate>
 @end
 
 @implementation NSBKeyframeAnimation
@@ -22,12 +18,10 @@
 {
     if ((self = [super init]))
     {
-        f = function;
-        
         self.keyPath = keypath;
         self.duration = duration;
-        self.values = [self generateValuesFrom:startValue to:endValue];
-        
+        self.values = [NSBKeyframeAnimation valuesForFunction:function startValue:startValue endValue:endValue duration:duration];
+
         // we're already generating values at 60fps
         self.calculationMode = kCAAnimationLinear;
     }
@@ -46,29 +40,33 @@
 
 #pragma mark -
 
-- (NSArray *)generateValuesFrom:(double)startValue to:(double)endValue
++ (NSArray *)valuesForFunction:(NSBKeyframeAnimationFunction)function
+                    startValue:(double)startValue
+                      endValue:(double)endValue
+                      duration:(NSTimeInterval)duration
 {
-    NSUInteger steps = (NSUInteger)ceil(kFPS * self.duration) + 2;
-	
-	NSMutableArray *valueArray = [NSMutableArray arrayWithCapacity:steps];
-    
+    NSUInteger steps = (NSUInteger)ceil(kNSBKeyframeAnimationFPS * duration) + 2;
+
+    NSMutableArray *valueArray = [NSMutableArray arrayWithCapacity:steps];
+
     const double increment = 1.0 / (double)(steps - 1);
-    
+
     double progress = 0.0,
            v = 0.0,
            value = 0.0;
-    
-    NSUInteger i;
-    for (i = 0; i < steps; i++)
+
+    for (NSUInteger step = 0; step < steps; step++)
     {
-        v = f(self.duration * progress * 1000, 0, 1, self.duration * 1000);
+        // The easing functions work in milliseconds and normalise to a 0 to 1 range, so the caller's
+        // own start and end values are applied afterwards.
+        v = function(duration * progress * 1000, 0, 1, duration * 1000);
         value = startValue + v * (endValue - startValue);
-        
+
         [valueArray addObject:[NSNumber numberWithDouble:value]];
-        
+
         progress += increment;
     }
-    
+
     return [NSArray arrayWithArray:valueArray];
 }
 

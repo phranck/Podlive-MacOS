@@ -3,9 +3,25 @@
 //  Copyright © 2017 cocoa:naut. All rights reserved.
 //
 
+#import <QuartzCore/QuartzCore.h>
+
 #import "NSImageView+Podlive.h"
+#import "CCNImageCache.h"
+
+static const NSTimeInterval kImageFadeDuration = 0.15;
 
 @implementation NSImageView (Podlive)
+
++ (instancetype)podliveRoundedImageView {
+    let imageView = [[self alloc] initWithFrame:NSZeroRect];
+    imageView.translatesAutoresizingMaskIntoConstraints = NO;
+    imageView.wantsLayer = YES;
+    imageView.layer.cornerRadius = kCCNCornerRadius;
+    imageView.layer.masksToBounds = YES;
+    imageView.imageScaling = NSImageScaleProportionallyUpOrDown;
+
+    return imageView;
+}
 
 - (void)crossfadeToImage:(nonnull NSImage *)toImage completion:(nullable void (^)(void))completion {
     NSParameterAssert(toImage != nil);
@@ -37,6 +53,58 @@
         if (completion) {
             completion();
         }
+    }];
+}
+
+- (void)setImageFromURL:(NSURL *)imageURL placeholder:(NSImage *)placeholderImage animated:(BOOL)animated {
+    if (!imageURL) {
+        self.image = placeholderImage;
+        return;
+    }
+
+    @weakify(self);
+    [NSImage loadFromURL:imageURL
+        placeholderImage:placeholderImage
+         prefetchHandler:^(NSImage *cachedImage) {
+             @strongify(self);
+             self.image = cachedImage;
+         }
+         fetchCompletion:^(NSImage *fetchedImage, BOOL isCached) {
+             @strongify(self);
+             if (animated) {
+                 [self ccn_fadeToImage:fetchedImage];
+             }
+             else {
+                 self.image = fetchedImage;
+             }
+         }];
+}
+
+// Swapping the image in place would pop, so the view fades out, takes the new image whilst it is
+// invisible, and fades back in.
+- (void)ccn_fadeToImage:(NSImage *)image {
+    let timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+
+    @weakify(self);
+    [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
+        context.duration = kImageFadeDuration;
+        context.timingFunction = timingFunction;
+
+        @strongify(self);
+        self.animator.alphaValue = 0;
+
+    } completionHandler:^{
+        @strongify(self);
+        self.image = image;
+
+        [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
+            context.duration = kImageFadeDuration;
+            context.timingFunction = timingFunction;
+
+            @strongify(self);
+            self.animator.alphaValue = 1;
+
+        } completionHandler:nil];
     }];
 }
 

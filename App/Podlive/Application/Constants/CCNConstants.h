@@ -21,6 +21,10 @@ FOUNDATION_EXPORT const CGFloat kOuterEdgeMargin;
 FOUNDATION_EXPORT const CGFloat kInnerEdgeMargin;
 FOUNDATION_EXPORT const CGFloat kInnerEdgeDoubleMargin;
 
+// The rounding shared by grid items, their cover art and the detail view. They sit next to each
+// other on screen, so a value that differs between them is visible as a mismatch.
+FOUNDATION_EXPORT const CGFloat kCCNCornerRadius;
+
 // Notifications
 FOUNDATION_EXPORT NSString *const CCNUserUpdatedNotification;
 FOUNDATION_EXPORT NSString *const CCNPushNotificationChannelStateUpdated;

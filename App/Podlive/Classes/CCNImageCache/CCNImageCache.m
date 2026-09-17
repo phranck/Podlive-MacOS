@@ -74,36 +74,10 @@
 
 @implementation CCNImageCache
 
-+ (nonnull instancetype)sharedInstance {
-    static dispatch_once_t _onceToken;
-    static CCNImageCache *_sharedInstance;
-    dispatch_once(&_onceToken, ^{
-        _sharedInstance = [[[self class] alloc] initSingleton];
-    });
-    return _sharedInstance;
-}
+CCN_SINGLETON(sharedInstance)
 
 - (instancetype)initSingleton {
-    self = [super init];
-    if (self) {
-        // put your inits here
-    }
-    return self;
-}
-
-- (instancetype)init {
-    @throw [[self class] initException];
-}
-
-- (instancetype)initWithCoder:(NSCoder *)coder {
-    @throw [[self class] initException];
-}
-
-// MARK: - Init Exception
-
-+ (NSException *)initException {
-    NSString *exceptionMessage = [NSString stringWithFormat:@"'%@' is a Singleton, and you must NOT init manually! Use +sharedInstance instead.", [self className]];
-    return [NSException exceptionWithName:NSInternalInconsistencyException reason:exceptionMessage userInfo:nil];
+    return [super init];
 }
 
 // MARK: - API

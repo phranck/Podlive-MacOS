@@ -17,11 +17,11 @@
 #import "CCNPlayerPlayPauseButton.h"
 
 #import "NSFont+Podlive.h"
+#import "NSImageView+Podlive.h"
+#import "NSTextField+Tools.h"
 #import "NSView+Podlive.h"
 
 
-static const CGFloat kImageCornerRadius = 5.0;
-//static const CGFloat kImageContainerEdgeInset = 6.0;
 static const CGFloat kLabelTopConstraintConstant = 2.0;
 
 
@@ -40,10 +40,9 @@ static const CGFloat kLabelTopConstraintConstant = 2.0;
 
     self.wantsLayer = YES;
     self.translatesAutoresizingMaskIntoConstraints = NO;
-    self.layer.cornerRadius = kImageCornerRadius;
+    self.layer.cornerRadius = kCCNCornerRadius;
 
     [self setupUI];
-    [self setupNotifications];
 
     return self;
 }
@@ -51,7 +50,7 @@ static const CGFloat kLabelTopConstraintConstant = 2.0;
 - (void)setupUI {
     let imageContainer = NSView.new;
     imageContainer.translatesAutoresizingMaskIntoConstraints = NO;
-    imageContainer.layer.cornerRadius = kImageCornerRadius;
+    imageContainer.layer.cornerRadius = kCCNCornerRadius;
     imageContainer.shadow = nil;
     imageContainer.layer.masksToBounds = NO;
     imageContainer.backgroundColor = NSColor.clearColor;
@@ -59,39 +58,18 @@ static const CGFloat kLabelTopConstraintConstant = 2.0;
     [self addSubview:self.imageContainer];
 
 
-    let imageView = [[NSImageView alloc] initWithFrame:NSZeroRect];
-    imageView.translatesAutoresizingMaskIntoConstraints = NO;
-    imageView.wantsLayer = YES;
-    imageView.layer.cornerRadius = self.imageContainer.layer.cornerRadius;
-    imageView.layer.masksToBounds = YES;
-    imageView.layer.borderWidth = 0.0;
-    imageView.layer.borderColor = nil;
-    imageView.imageScaling = NSImageScaleProportionallyUpOrDown;
-    self.imageView = imageView;
+    self.imageView = NSImageView.podliveRoundedImageView;
     [self.imageContainer addSubview:self.imageView];
 
 
-    let textField = [[NSTextField alloc] initWithFrame:NSZeroRect];
-    textField.translatesAutoresizingMaskIntoConstraints = NO;
+    let textField = NSTextField.podliveLabel;
     textField.maximumNumberOfLines = 2;
-    textField.backgroundColor = NSColor.clearColor;
-    textField.wantsLayer = YES;
-    textField.selectable = NO;
-    textField.editable = NO;
-    textField.bordered = NO;
-    textField.textColor = NSColor.controlTextColor;
     textField.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:13.0];
     self.textField = textField;
     [self addSubview:self.textField];
 
 
-    let channelStatusLabel = [[NSTextField alloc] initWithFrame:NSZeroRect];
-    channelStatusLabel.translatesAutoresizingMaskIntoConstraints = NO;
-    channelStatusLabel.backgroundColor = NSColor.clearColor;
-    channelStatusLabel.wantsLayer = YES;
-    channelStatusLabel.selectable = NO;
-    channelStatusLabel.editable = NO;
-    channelStatusLabel.bordered = NO;
+    let channelStatusLabel = NSTextField.podliveLabel;
     channelStatusLabel.textColor = [NSColor.controlTextColor colorWithAlphaComponent:0.42];
     channelStatusLabel.alignment = NSTextAlignmentCenter;
     channelStatusLabel.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:13.0];
@@ -99,20 +77,12 @@ static const CGFloat kLabelTopConstraintConstant = 2.0;
     [self addSubview:self.channelStatusLabel];
 }
 
-- (void)setupNotifications {
-
-}
-
 // MARK: - Handle Keyboard Events
 
 - (BOOL)performKeyEquivalent:(NSEvent *)event {
     let flags = event.modifierFlags & NSEventModifierFlagDeviceIndependentFlagsMask;
     let keyCode = event.keyCode;
-    
-    if (kVK_Escape == keyCode) {
-        
-    }
-    
+
     // Search triggered: command+F
     if (NSEventModifierFlagCommand == flags && kVK_ANSI_F == keyCode) {
         [NSNotificationCenter.defaultCenter postNotificationName:CCNSearchViewShouldAppearNotification object:nil];

@@ -5,38 +5,15 @@
 
 #import "NSBKeyframeAnimation+Animations.h"
 
-#define kFPS 60
-
 @implementation NSBKeyframeAnimation (Animations)
 
-+ (NSArray *) calculatePositionValuesForFunction:(NSBAnimationType)animationType startValue:(CGFloat)startValue endValue:(CGFloat)endValue withDuration:(CGFloat)duration {
++ (NSArray *)calculatePositionValuesForFunction:(NSBAnimationType)animationType startValue:(CGFloat)startValue endValue:(CGFloat)endValue withDuration:(CGFloat)duration {
     NSBKeyframeAnimationFunction function = [NSBKeyframeAnimation animationFunctionForType:animationType];
-
-    NSUInteger steps = (NSUInteger)ceil(kFPS * duration) + 2;
-
-    NSMutableArray *valueArray = [NSMutableArray arrayWithCapacity:steps];
-
-    const double increment = 1.0 / (double)(steps - 1);
-
-    double progress = 0.0,
-    v = 0.0,
-    value = 0.0;
-
-    NSUInteger i;
-    for (i = 0; i < steps; i++) {
-        v = function(duration * progress * 1000, 0, 1, duration * 1000);
-        value = startValue + v * (endValue - startValue);
-
-        [valueArray addObject:[NSNumber numberWithDouble:value]];
-
-        progress += increment;
-    }
-
-    return [NSArray arrayWithArray:valueArray];
+    return [NSBKeyframeAnimation valuesForFunction:function startValue:startValue endValue:endValue duration:duration];
 }
 
 + (NSUInteger)numberOfStepsForDuration:(CGFloat)duration {
-    return (NSUInteger)ceil(kFPS * duration) + 2;
+    return (NSUInteger)ceil(kNSBKeyframeAnimationFPS * duration) + 2;
 }
 
 + (NSBKeyframeAnimationFunction)animationFunctionForType:(NSBAnimationType)animationType {

@@ -10,11 +10,11 @@
 #import "CCNChannelGridItem.h"
 #import "CCNChannelGridFlowLayout.h"
 #import "CCNChannel.h"
-#import "CCNImageCache.h"
 
 #import "CCNChannel+Convenience.h"
 #import "NSDictionary+Podlive.h"
 #import "NSImage+Podlive.h"
+#import "NSImageView+Podlive.h"
 #import "NSView+Podlive.h"
 
 #import "PFUser+Podlive.h"
@@ -401,38 +401,9 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
     item.channel = theChannel;
     item.delegate = self;
 
-    if (theChannel.coverartThumbnail200URL) {
-        NSTimeInterval animationDuration = 0.15;
-        let timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
-        
-        @weakify(item);
-        [NSImage loadFromURL:theChannel.coverartThumbnail200URL
-            placeholderImage:NSImage.channelPlaceholder
-             prefetchHandler:^(NSImage *cachedImage) {
-                 @strongify(item);
-                 item.imageView.image = cachedImage;
-             }
-             fetchCompletion:^(NSImage *fetchedImage, BOOL isCached) {
-                 [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
-                     @strongify(item);
-                     context.duration = animationDuration;
-                     context.timingFunction = timingFunction;
-                     item.imageView.animator.alphaValue = 0;
-
-                 } completionHandler:^{
-                     @strongify(item);
-                     item.imageView.image = fetchedImage;
-
-                     [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
-                         @strongify(item);
-                         context.duration = animationDuration;
-                         context.timingFunction = timingFunction;
-                         item.imageView.animator.alphaValue = 1;
-
-                     } completionHandler:nil];
-                 }];
-             }];
-    }
+    [item.imageView setImageFromURL:theChannel.coverartThumbnail200URL
+                        placeholder:NSImage.channelPlaceholder
+                           animated:YES];
 
     return item;
 }

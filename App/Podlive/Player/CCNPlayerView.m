@@ -194,16 +194,7 @@
 // MARK: - Helper
 
 - (NSTextField *)defaultTextField {
-    let _textField = NSTextField.new;
-    _textField.translatesAutoresizingMaskIntoConstraints = NO;
-    _textField.textColor       = NSColor.controlTextColor;
-    _textField.backgroundColor = NSColor.clearColor;
-    _textField.wantsLayer      = YES;
-    _textField.selectable      = NO;
-    _textField.bordered        = NO;
-    _textField.editable        = NO;
-
-    return _textField;
+    return NSTextField.podliveLabel;
 }
 
 - (NSString *)listenerCountTextForCount:(NSInteger)listenerCount {

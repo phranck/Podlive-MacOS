@@ -9,13 +9,14 @@
 #import "CCNChannelGridItem.h"
 #import "CCNChannel.h"
 #import "CCNChannelGridFlowLayout.h"
-#import "CCNImageCache.h"
 
 #import "NSButton+Tools.h"
 #import "NSColor+Podlive.h"
 #import "NSFont+Podlive.h"
 #import "NSImage+Podlive.h"
 #import "NSImage+Tools.h"
+#import "NSImageView+Podlive.h"
+#import "NSTextField+Tools.h"
 
 
 static const CGFloat kCCNChannelGridItemArrowHeight = 11.0;
@@ -110,26 +111,14 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
     [self addSubview:self.container];
 
 
-    let coverart = NSImageView.new;
-    coverart.translatesAutoresizingMaskIntoConstraints = NO;
-    coverart.layer.cornerRadius  = 5.0;
-    coverart.layer.masksToBounds = YES;
-    coverart.imageScaling = NSImageScaleProportionallyUpOrDown;
-    self.coverart = coverart;
+    self.coverart = NSImageView.podliveRoundedImageView;
     [self.container addSubview:self.coverart];
 
-    [NSImage loadFromURL:self.channel.coverartThumbnail200URL
-        placeholderImage:NSImage.channelPlaceholder
-         prefetchHandler:^(NSImage *cachedImage) {
-             @strongify(self);
-             self.coverart.image = cachedImage;
-         }
-         fetchCompletion:^(NSImage *fetchedImage, BOOL isCached) {
-             @strongify(self);
-             self.coverart.image = fetchedImage;
-         }];
-    
-    
+    [self.coverart setImageFromURL:self.channel.coverartThumbnail200URL
+                       placeholder:NSImage.channelPlaceholder
+                          animated:NO];
+
+
     let title = [self defaultTextField];
     title.font = [NSFont fontWithName:NSFont.podliveBoldFontName size:26.0];
     title.textColor = NSColor.gridItemDetailTextColor;
@@ -300,16 +289,11 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
 // MARK: - Helper
 
 - (NSTextField *)defaultTextField {
-    let _textField = NSTextField.new;
-    _textField.translatesAutoresizingMaskIntoConstraints = NO;
-    _textField.wantsLayer = YES;
-    _textField.textColor = NSColor.textColor;
-    _textField.backgroundColor = NSColor.clearColor;
-    _textField.bordered = NO;
-    _textField.editable = NO;
-    _textField.selectable = YES;
+    let textField = NSTextField.podliveLabel;
+    textField.textColor  = NSColor.textColor;
+    textField.selectable = YES;
 
-    return _textField;
+    return textField;
 }
 
 - (NSButton *)defaultButtonWithImageName:(NSString *)imageName {

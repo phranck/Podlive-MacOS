@@ -7,6 +7,7 @@
 
 #import "NSColor+Podlive.h"
 #import "NSImage+Podlive.h"
+#import "NSTextField+Tools.h"
 
 static const CGFloat kAvatarImageEdgeLength = 128.0;
 static const CGFloat kAvatarImageViewEdgeLength = 64.0;
@@ -154,17 +155,11 @@ static const CGFloat kAvatarImageViewEdgeLength = 64.0;
 // MARK: - Helper
 
 - (NSTextField *)defaultTextField {
-    let _textField = NSTextField.new;
-    _textField.translatesAutoresizingMaskIntoConstraints = NO;
-    _textField.font            = [NSFont systemFontOfSize:NSFont.systemFontSize];
-    _textField.textColor       = NSColor.textColor;
-    _textField.backgroundColor = NSColor.clearColor;
-    _textField.wantsLayer      = YES;
-    _textField.selectable      = NO;
-    _textField.editable        = NO;
-    _textField.bordered        = NO;
+    let textField = NSTextField.podliveLabel;
+    textField.font      = [NSFont systemFontOfSize:NSFont.systemFontSize];
+    textField.textColor = NSColor.textColor;
 
-    return _textField;
+    return textField;
 }
 
 @end
