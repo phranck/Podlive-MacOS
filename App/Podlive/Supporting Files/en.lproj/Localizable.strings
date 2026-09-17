@@ -226,19 +226,10 @@
 "Podcast Overview" = "Podcast Overview";
 
 /* Main Menu Item Title */
-"Find Next" = "Find Next";
-
-/* Main Menu Item Title */
-"Find Previous" = "Find Previous";
-
-/* Main Menu Item Title */
 "Find…" = "Find…";
 
 /* Main Menu Item Title */
 "Find" = "Find";
-
-/* Main Menu Item Title */
-"Jump to Selection" = "Jump to Selection";
 
 /* nil */
 "Paste and Match Style" = "Paste and Match Style";
@@ -257,9 +248,6 @@
 
 /* LicenseTrialView Subtitle */
 "Thank you for downloading a trial of %@. I hope you enjoy it!" = "Thank you for downloading a trial of %@. I hope you enjoy it!";
-
-/* Main Menu Item Title */
-"Use Selection for Find" = "Use Selection for Find";
 
 /* The View menu */
 "View" = "View";
@@ -346,19 +334,34 @@
 "unfortunately, no live stream..." = "unfortunately, no live stream...";
 
 /* Button Label */
-"Abort" = "Abort";
-
-/* Button Label */
-"Next" = "Next";
-
-/* Button Label */
 "OK" = "OK";
-
-/* Button Label */
-"Previous" = "Previous";
 
 /* Parse Push Notifications */
 "channel_state_title_live" = "New Live Stream";
 "channel_state_message_live" = "'%@' has started live stream.";
 "channel_state_title_preshow" = "New Preshow";
 "channel_state_message_preshow" = "'%@' has started preshow.";
+
+/* Grid Section Header, singular */
+"%@ live stream" = "%@ live stream";
+
+/* Grid Section Header, plural */
+"%@ live streams" = "%@ live streams";
+
+/* Grid Section Header, singular */
+"%@ offline stream" = "%@ offline stream";
+
+/* Grid Section Header, plural */
+"%@ offline streams" = "%@ offline streams";
+
+/* Search Field Placeholder */
+"Search podcasts" = "Search podcasts";
+
+/* Grid item overlay symbol */
+"Subscribe to this podcast" = "Add to favourites";
+
+/* Grid item overlay symbol */
+"Unsubscribe from this podcast" = "Remove from favourites";
+
+/* Grid item badge */
+"Subscribed podcast" = "Favourite";

@@ -17,6 +17,7 @@
 
 #import "NSButton+Tools.h"
 #import "NSColor+Podlive.h"
+#import "NSImage+Podlive.h"
 #import "NSFont+Podlive.h"
 #import "NSString+Podlive.h"
 #import "PFUser+Podlive.h"
@@ -43,25 +44,21 @@
 - (void)viewDidAppear {
     [super viewDidAppear];
 
-    self.tracker = [[NSTrackingArea alloc] initWithRect:self.contentView.imageContainer.bounds
-                                                options:(NSTrackingActiveInKeyWindow | NSTrackingMouseEnteredAndExited | NSTrackingAssumeInside)
-                                                  owner:self
-                                               userInfo:nil];
-    [self.contentView.imageContainer addTrackingArea:self.tracker];
+    [self installHoverTrackingArea];
     self.contentView.trackingAreaEnabled = YES;
 }
 
 - (void)viewWillDisappear {
     [super viewWillDisappear];
 
-    [self.contentView.imageContainer removeTrackingArea:self.tracker];
-
+    [self removeHoverTrackingArea];
 }
 
 - (void)dealloc {
     CCNLogInfo(@"dealloc");
+    [NSNotificationCenter.defaultCenter removeObserver:self];
     self.channel = nil;
-    [self.contentView.imageContainer removeTrackingArea:self.tracker];
+    [self removeHoverTrackingArea];
 }
 
 - (void)prepareForReuse {
@@ -71,6 +68,39 @@
     self.highlightState = NSCollectionViewItemHighlightNone;
     self.channel = nil;
     [self presentOverlay:NO];
+
+    // Live scrolling switches this off for every item on screen. An item that is recycled whilst it
+    // is off starts its next life unable to show the overlay at all.
+    self.contentView.trackingAreaEnabled = YES;
+}
+
+// MARK: - Hover Tracking
+
+// NSTrackingInVisibleRect hands the rect to AppKit, which keeps it on the view's visible area through
+// every resize, scroll and reuse. The rect argument is ignored and passing one measured at
+// -viewDidAppear froze the tracked region at whatever the container happened to be before Auto Layout
+// had run, which for a freshly dequeued item is nothing at all.
+//
+// NSTrackingAssumeInside is deliberately absent. It tells AppKit the pointer already sits inside and
+// to hold -mouseEntered: back until it has left once, and the pointer resting on the grid whilst it
+// scrolls or reloads is exactly the case where the overlay then never appeared.
+- (void)installHoverTrackingArea {
+    [self removeHoverTrackingArea];
+
+    self.tracker = [[NSTrackingArea alloc] initWithRect:NSZeroRect
+                                                options:(NSTrackingActiveInKeyWindow | NSTrackingMouseEnteredAndExited | NSTrackingInVisibleRect)
+                                                  owner:self
+                                               userInfo:nil];
+    [self.contentView.imageContainer addTrackingArea:self.tracker];
+}
+
+- (void)removeHoverTrackingArea {
+    if (!self.tracker) {
+        return;
+    }
+
+    [self.contentView.imageContainer removeTrackingArea:self.tracker];
+    self.tracker = nil;
 }
 
 // MARK: - Setup UI
@@ -113,19 +143,28 @@
 
 // MARK: - Notifications
 
+// The badge answers immediately and the label waits, because the two read different things. Whether
+// this podcast is subscribed stands in the signed-in user and is already changed by the time this
+// notification arrives, whilst how many people follow it is counted on the server and is only right
+// once the channel has been fetched back.
 - (void)handleChannelSubscriptionUpdatedNotification:(NSNotification *)note {
+    [self updateSubscriptionBadgeAnimated:YES];
+
+    @weakify(self);
     [self.channel.parseObject fetchInBackgroundWithBlock:^(PFObject *object, NSError *error) {
-        [self updateChannelNameLabel];
+        @strongify(self);
         [self updateChannelStatusLabel];
     }];
 }
 
+// Subscriptions belong to whoever is signed in, so signing in or out changes which podcasts carry the
+// badge without any of them changing.
 - (void)handleLogInSuccessNotification:(NSNotification *)note {
-    [self updateChannelNameLabel];
+    [self updateSubscriptionBadgeAnimated:YES];
 }
 
 - (void)handleLogOutNotification:(NSNotification *)note {
-    [self updateChannelNameLabel];
+    [self updateSubscriptionBadgeAnimated:YES];
 }
 
 - (void)handleScrollViewWillStartLiveScrollNotification:(NSNotification *)note {
@@ -141,7 +180,7 @@
 
 - (void)handlePushNotificationChannelStateUpdated:(NSNotification *)note {
     let userInfo = note.userInfo;
-    if ([self.channel.channelId isEqualToString:userInfo[kRemoteNotificationChannelIdKey]]) {
+    if ([self.channel.channelId isEqualToString:userInfo[kUserInfoChannelIdKey]]) {
         @weakify(self);
         [self.channel.parseObject fetchInBackgroundWithBlock:^(PFObject *object, NSError *error) {
             @strongify(self);
@@ -153,7 +192,7 @@
 
 - (void)handlePushNotificationChannelListenerCountUpdated:(NSNotification *)note {
     let userInfo = note.userInfo;
-    if ([self.channel.channelId isEqualToString:userInfo[kRemoteNotificationChannelIdKey]]) {
+    if ([self.channel.channelId isEqualToString:userInfo[kUserInfoChannelIdKey]]) {
         [self.channel.parseObject fetchInBackgroundWithBlock:^(PFObject *object, NSError *error) {
             [self updateChannelStatusLabel];
         }];
@@ -173,6 +212,8 @@
 
 - (void)setChannel:(CCNChannel *)channel {
     _channel = channel;
+    [self updateSubscriptionBadgeAnimated:NO];
+
     if (_channel) {
         [self updateChannelNameLabel];
         [self updateChannelStatusLabel];
@@ -182,8 +223,15 @@
 // MARK: - Private Helper
 
 - (void)updateChannelNameLabel {
+    self.contentView.textField.attributedStringValue = [self attributedStringForChannel:self.channel];
+}
+
+// Asked for a channel of nil as well, because a recycled item would otherwise go on showing the badge
+// of the podcast it held before until the next one arrives.
+- (void)updateSubscriptionBadgeAnimated:(BOOL)animated {
     let isSubscribed = [PFUser.currentUser isSubscribedToChannel:self.channel];
-    self.contentView.textField.attributedStringValue = [self attributedStringForChannel:self.channel subscribed:isSubscribed];
+
+    [self.contentView setSubscriptionBadgeVisible:isSubscribed animated:animated];
 }
 
 - (void)updateChannelStatusLabel {
@@ -207,7 +255,7 @@
     @weakify(self);
 
     if (mouseEnter) {
-        [self updateChannelNameLabel];
+        [self updateSubscriptionBadgeAnimated:NO];
 
         let player = CCNPlayer.sharedInstance;
         BOOL channelIsPlaying = ([player.currentChannel isEqual:self.channel] && (player.status == CCNPlayerStatusPlaying || player.status == CCNPlayerStatusWaiting));
@@ -249,11 +297,11 @@
     } completionHandler:nil];
 }
 
-- (NSAttributedString *)attributedStringForChannel:(CCNChannel *)channel subscribed:(BOOL)subscribed {
+- (NSAttributedString *)attributedStringForChannel:(CCNChannel *)channel {
     NSParameterAssert(channel);
 
     let channelNameAttributes = @{
-        NSForegroundColorAttributeName: (self.selected ? NSColor.gridItemSelectionForegroundColor: NSColor.controlTextColor),
+        NSForegroundColorAttributeName: (self.selected ? NSColor.labelColor: NSColor.controlTextColor),
         NSFontAttributeName: [NSFont fontWithName:NSFont.podliveRegularFontName size:14.0]
     };
 
@@ -264,19 +312,9 @@
         NSParagraphStyleAttributeName: style
     };
 
-    let result = NSMutableAttributedString.new;
-    if (subscribed) {
-        let starAttributes = @{
-            NSForegroundColorAttributeName: NSColor.gridItemSubscriptionBadgeColor,
-            NSFontAttributeName: [NSFont fontWithName:NSFont.podliveRegularFontName size:11.0]
-        };
-
-        let star = [[NSAttributedString alloc] initWithString:NSLocalizedString(@"★ ", nil) attributes:starAttributes];
-        [result appendAttributedString:star];
-    }
-    [result appendAttributedString:[[NSAttributedString alloc] initWithString:channel.name attributes:channelNameAttributes]];
+    let result = [[NSMutableAttributedString alloc] initWithString:channel.name attributes:channelNameAttributes];
     [result addAttributes:textAlignmentAttributes range:NSMakeRange(0, result.length)];
-    
+
     return result;
 }
 

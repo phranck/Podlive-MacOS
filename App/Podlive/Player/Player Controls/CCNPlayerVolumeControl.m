@@ -13,6 +13,9 @@ static const CGFloat kCCNPlayerVolumeSliderIconEdgeLength = 18.0;
 @interface CCNPlayerVolumeControl ()
 @property (nonatomic, strong) NSImageView *volumeLowIcon;
 @property (nonatomic, strong) NSImageView *volumeHighIcon;
+@property (nonatomic, strong) NSImage *volumeLowSourceImage;
+@property (nonatomic, strong) NSImage *volumeHighSourceImage;
+@property (nonatomic, strong) id volumeSliderObserver;
 @end
 
 @implementation CCNPlayerVolumeControl
@@ -31,21 +34,24 @@ static const CGFloat kCCNPlayerVolumeSliderIconEdgeLength = 18.0;
     return self;
 }
 
-- (void)setupUI {
-    var _image = [NSImage imageNamed:@"player-volume-low"];
-    _image.size = NSMakeSize(kCCNPlayerVolumeSliderIconEdgeLength, kCCNPlayerVolumeSliderIconEdgeLength);
-    _image = [_image imageTintedWithColor:NSColor.lightGrayColor];
+- (void)dealloc {
+    if (self.volumeSliderObserver) {
+        [NSNotificationCenter.defaultCenter removeObserver:self.volumeSliderObserver];
+    }
+}
 
-    _volumeLowIcon = [NSImageView imageViewWithImage:_image];
+- (void)setupUI {
+    let iconSize = NSMakeSize(kCCNPlayerVolumeSliderIconEdgeLength, kCCNPlayerVolumeSliderIconEdgeLength);
+    _volumeLowSourceImage  = [NSImage imageNamed:@"player-volume-low" sizedTo:iconSize];
+    _volumeHighSourceImage = [NSImage imageNamed:@"player-volume-high" sizedTo:iconSize];
+
+    _volumeLowIcon = [NSImageView imageViewWithImage:[_volumeLowSourceImage imageTintedWithColor:NSColor.lightGrayColor]];
     _volumeLowIcon.translatesAutoresizingMaskIntoConstraints = NO;
     _volumeLowIcon.wantsLayer = YES;
     _volumeLowIcon.backgroundColor = [NSColor clearColor];
     [self addSubview:_volumeLowIcon];
 
-    _image = [NSImage imageNamed:@"player-volume-high"];
-    _image.size = NSMakeSize(kCCNPlayerVolumeSliderIconEdgeLength, kCCNPlayerVolumeSliderIconEdgeLength);
-    _image = [_image imageTintedWithColor:NSColor.lightGrayColor];
-    _volumeHighIcon = [NSImageView imageViewWithImage:_image];
+    _volumeHighIcon = [NSImageView imageViewWithImage:[_volumeHighSourceImage imageTintedWithColor:NSColor.lightGrayColor]];
     _volumeHighIcon.translatesAutoresizingMaskIntoConstraints = NO;
     _volumeHighIcon.wantsLayer = YES;
     _volumeHighIcon.backgroundColor = [NSColor clearColor];
@@ -56,19 +62,25 @@ static const CGFloat kCCNPlayerVolumeSliderIconEdgeLength = 18.0;
     [self addSubview:_slider];
 }
 
+// Both the slider notification and -drawRect: need the icons in the tint that matches the current
+// volume. Tinting what is already on screen would stack one tint on the next, so both start from the
+// untinted source image.
+- (void)updateIconTintForVolume:(float)volume {
+    let foregroundColor = NSColor.playerForegroundColor;
+
+    self.volumeLowIcon.image  = [self.volumeLowSourceImage imageTintedWithColor:[foregroundColor colorWithAlphaComponent:1 - volume]];
+    self.volumeHighIcon.image = [self.volumeHighSourceImage imageTintedWithColor:[foregroundColor colorWithAlphaComponent:volume]];
+}
+
 - (void)setupNotifications {
     let nc = NSNotificationCenter.defaultCenter;
     let mainQueue = NSOperationQueue.mainQueue;
-    let volumeLowIcon = self.volumeLowIcon.image;
-    let volumeHighIcon = self.volumeHighIcon.image;
 
     @weakify(self);
-    [nc addObserverForName:CCNPlayerVolumeSliderActionNotification object:nil queue:mainQueue usingBlock:^(NSNotification *note) {
+    self.volumeSliderObserver = [nc addObserverForName:CCNPlayerVolumeSliderActionNotification object:nil queue:mainQueue usingBlock:^(NSNotification *note) {
         @strongify(self);
         let slider = (CCNPlayerVolumeSlider *)note.object;
-
-        self.volumeLowIcon.image = [volumeLowIcon imageTintedWithColor:[NSColor.playerTextColor colorWithAlphaComponent:1-slider.floatValue]];
-        self.volumeHighIcon.image = [volumeHighIcon imageTintedWithColor:[NSColor.playerTextColor colorWithAlphaComponent:slider.floatValue]];
+        [self updateIconTintForVolume:slider.floatValue];
     }];
 }
 
@@ -98,11 +110,12 @@ static const CGFloat kCCNPlayerVolumeSliderIconEdgeLength = 18.0;
 - (void)drawRect:(NSRect)dirtyRect {
     [super drawRect:dirtyRect];
 
-    self.slider.minimumTrackTintColor = NSColor.playerButtonBorderColor;
-    self.slider.maximumTrackTintColor = NSColor.playerButtonHighlightColor;
+    // The groove is the same colour faintly and the part up to the knob carries it at full strength,
+    // so the level reads at a glance and the slider still belongs to the row it sits in.
+    self.slider.trackColor = NSColor.playerTrackColor;
+    self.slider.filledTrackColor = NSColor.playerForegroundColor;
 
-    self.volumeLowIcon.image = [self.volumeLowIcon.image imageTintedWithColor:[NSColor.playerTextColor colorWithAlphaComponent:1-self.slider.floatValue]];
-    self.volumeHighIcon.image = [self.volumeHighIcon.image imageTintedWithColor:[NSColor.playerTextColor colorWithAlphaComponent:self.slider.floatValue]];
+    [self updateIconTintForVolume:self.slider.floatValue];
 }
 
 @end

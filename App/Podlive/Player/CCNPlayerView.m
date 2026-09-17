@@ -21,7 +21,15 @@
 #import "NSView+Podlive.h"
 
 
+// Dark enough to lift the bar clearly off the podcasts behind it, and tight enough to stay a shadow
+// rather than spreading into a haze. The bar sits just above the grid, so it falls close.
+static const CGFloat kShadowOpacity = 0.55;
+static const CGFloat kShadowRadius  = 7.0;
+static const CGFloat kShadowOffset  = 3.0;
+
+
 @interface CCNPlayerView ()
+@property (nonatomic) NSView *contentContainer;
 @property (nonatomic) NSImageView *coverart;
 @property (nonatomic) CCNPlayerImageView *listenerIcon;
 @property (nonatomic) CCNPlayerImageView *timeIcon;
@@ -31,6 +39,40 @@
 @property (nonatomic) CCNPlayerPlayPauseButton *playPauseButton;
 @property (nonatomic) CCNPlayerVolumeControl *volumeControl;
 @end
+
+/**
+ An image view that stays a circle.
+
+ The radius has to be set where the size is known to have settled, which is here. Set from the player's
+ own -layout it was read whilst the artwork still measured nothing, came out as zero, and stayed there,
+ because the bar around it was not laid out again afterwards.
+ */
+// Closer to the edge of the bar than anything else in it. A circle set the same distance in as a
+// rectangle reads as sitting further in, because only its nearest point comes that close, so it takes
+// a smaller gap to look like the same one.
+static const CGFloat kPlayerCoverartMargin = 4.0;
+
+
+@interface CCNRoundImageView : NSImageView
+@end
+
+@implementation CCNRoundImageView
+
+- (void)setFrameSize:(NSSize)newSize {
+    [super setFrameSize:newSize];
+
+    self.layer.cornerRadius = newSize.height / 2;
+}
+
+- (void)layout {
+    [super layout];
+
+    self.layer.cornerRadius = NSHeight(self.bounds) / 2;
+
+}
+
+@end
+
 
 @implementation CCNPlayerView
 
@@ -42,8 +84,9 @@
 
     self.translatesAutoresizingMaskIntoConstraints = NO;
     self.wantsLayer = YES;
-    [self addVibrancyBlendingMode:NSVisualEffectBlendingModeWithinWindow];
 
+    [self addContentContainer];
+    [self addFrostedBackground];
     [self setupUI];
     [self setupConstraints];
     [self setupNotifications];
@@ -51,53 +94,121 @@
     return self;
 }
 
+// A layer cannot both clip its contents and cast a shadow, so the rounding lives on the container and
+// the shadow on the bar around it. The bar's radius follows its own height rather than being set to a
+// number, which keeps it a pill whatever height it is given.
+- (void)layout {
+    [super layout];
+
+    let cornerRadius = NSHeight(self.bounds) / 2;
+    self.contentContainer.layer.cornerRadius = cornerRadius;
+
+
+    [self applyShadowForCornerRadius:cornerRadius];
+}
+
+// The bar floats over the grid, and a shadow is what says so.
+//
+// This belongs in -layout rather than in the initialiser: AppKit rebuilds the backing layer of a
+// layer-backed view as it goes, and anything written to the layer before the view reaches a window is
+// gone by the time it is drawn.
+- (void)applyShadowForCornerRadius:(CGFloat)cornerRadius {
+    self.layer.shadowColor = NSColor.shadowColor.CGColor;
+    self.layer.shadowOpacity = kShadowOpacity;
+    self.layer.shadowRadius = kShadowRadius;
+    self.layer.shadowOffset = CGSizeMake(0, -kShadowOffset);
+
+    // Naming the shape saves the shadow being traced from the layer's contents on every frame. The
+    // path comes back retained and the layer takes its own reference, so this one is handed back.
+    let shadowPath = CGPathCreateWithRoundedRect(self.bounds, cornerRadius, cornerRadius, NULL);
+    self.layer.shadowPath = shadowPath;
+    CGPathRelease(shadowPath);
+}
+
+// A layer cannot both clip its contents and cast a shadow, so everything the bar shows sits in a
+// container that does the clipping whilst the bar itself carries the shadow.
+- (void)addContentContainer {
+    let contentContainer = NSView.new;
+    contentContainer.translatesAutoresizingMaskIntoConstraints = NO;
+    contentContainer.wantsLayer = YES;
+    contentContainer.layer.masksToBounds = YES;
+    self.contentContainer = contentContainer;
+    [self addSubview:contentContainer];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [contentContainer.topAnchor constraintEqualToAnchor:self.topAnchor],
+        [contentContainer.leftAnchor constraintEqualToAnchor:self.leftAnchor],
+        [contentContainer.rightAnchor constraintEqualToAnchor:self.rightAnchor],
+        [contentContainer.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
+    ]];
+}
+
+// Frosted glass over whatever is behind it inside the window, which is the grid, so the podcasts show
+// through blurred as they pass under the player.
+- (void)addFrostedBackground {
+    let frostedBackground = NSView.frostedBackgroundView;
+    [self.contentContainer addSubview:frostedBackground positioned:NSWindowBelow relativeTo:nil];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [frostedBackground.topAnchor constraintEqualToAnchor:self.contentContainer.topAnchor],
+        [frostedBackground.leftAnchor constraintEqualToAnchor:self.contentContainer.leftAnchor],
+        [frostedBackground.rightAnchor constraintEqualToAnchor:self.contentContainer.rightAnchor],
+        [frostedBackground.bottomAnchor constraintEqualToAnchor:self.contentContainer.bottomAnchor],
+    ]];
+}
+
 - (void)setupUI {
-    _coverart = NSImageView.new;
+    _coverart = CCNRoundImageView.new;
     _coverart.wantsLayer = YES;
+
+    // The view's own property rather than the layer's masksToBounds. AppKit writes this onto the layer
+    // on every display pass, so a layer told to clip directly is told not to again a moment later, and
+    // the artwork comes out square inside a round corner.
+    _coverart.clipsToBounds = YES;
     _coverart.translatesAutoresizingMaskIntoConstraints = NO;
     _coverart.imageScaling = NSImageScaleProportionallyUpOrDown;
-    [self addSubview:_coverart];
+    [self.contentContainer addSubview:_coverart];
 
 
     _listenerIcon = [CCNPlayerImageView viewWithSize:NSMakeSize(23.0, 23.0) imageType:CCNPlayerImageTypeListener];
-    [self addSubview:_listenerIcon];
+    [self.contentContainer addSubview:_listenerIcon];
 
 
     _timeIcon = [CCNPlayerImageView viewWithSize:NSMakeSize(23.0, 23.0) imageType:CCNPlayerImageTypeTimer];
-    [self addSubview:_timeIcon];
+    [self.contentContainer addSubview:_timeIcon];
 
 
     _playPauseButton = [CCNPlayerPlayPauseButton buttonWithSize:NSMakeSize(32.0, 32.0) actionHandler:nil];
     _playPauseButton.borderWidth = 2.0;
-   [self addSubview:_playPauseButton];
+    [self.contentContainer addSubview:_playPauseButton];
 
     _stopButton = [CCNPlayerStopButton buttonWithSize:NSMakeSize(32.0, 32.0) actionHandler:nil];
     _stopButton.borderWidth = 2.0;
-    [self addSubview:_stopButton];
+    [self.contentContainer addSubview:_stopButton];
 
     _volumeControl = CCNPlayerVolumeControl.new;
-    [self addSubview:_volumeControl];
+    [self.contentContainer addSubview:_volumeControl];
 
 
     _titleTextField = [self defaultTextField];
     _titleTextField.font = [NSFont fontWithName:NSFont.podliveMediumFontName size:18.0];
     _titleTextField.cell.wraps = YES;
     _titleTextField.cell.lineBreakMode = NSLineBreakByTruncatingTail;
-    [self addSubview:_titleTextField];
+    [self.contentContainer addSubview:_titleTextField];
 
 
     _listenerTextField = [self defaultTextField];
     _listenerTextField.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:13.0];
     _listenerTextField.stringValue = @"";
     [_listenerTextField sizeToFit];
-    [self addSubview:_listenerTextField];
+    [self.contentContainer addSubview:_listenerTextField];
 
 
     _timeTextField = [self defaultTextField];
     _timeTextField.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:13.0];
     _timeTextField.stringValue = @"00:00:00";
     [_timeTextField sizeToFit];
-    [self addSubview:_timeTextField];
+    [self.contentContainer addSubview:_timeTextField];
 }
 
 - (void)setupNotifications {
@@ -112,9 +223,11 @@
 
 - (void)setupConstraints {
     [NSLayoutConstraint activateConstraints:@[
-        [self.coverart.topAnchor constraintEqualToAnchor:self.coverart.superview.topAnchor constant:1],
-        [self.coverart.leftAnchor constraintEqualToAnchor:self.coverart.superview.leftAnchor],
-        [self.coverart.bottomAnchor constraintEqualToAnchor:self.coverart.superview.bottomAnchor],
+        // Inset by the same amount on three sides, which leaves the round cover art concentric with
+        // the rounded end of the bar and an even gap between the two.
+        [self.coverart.topAnchor constraintEqualToAnchor:self.coverart.superview.topAnchor constant:kPlayerCoverartMargin],
+        [self.coverart.bottomAnchor constraintEqualToAnchor:self.coverart.superview.bottomAnchor constant:-kPlayerCoverartMargin],
+        [self.coverart.leftAnchor constraintEqualToAnchor:self.coverart.superview.leftAnchor constant:kPlayerCoverartMargin],
         [self.coverart.widthAnchor constraintEqualToAnchor:self.coverart.heightAnchor],
 
         [self.volumeControl.centerYAnchor constraintEqualToAnchor:self.stopButton.superview.centerYAnchor],
@@ -183,28 +296,18 @@
 
 - (void)handlePushNotificationChannelListenerCountUpdated:(NSNotification *)note {
     let userInfo      = note.userInfo;
-    let listenerCount = [userInfo[kRemoteNotificationListenerCountKey] integerValue];
-    let channelId     = (NSString *)userInfo[kRemoteNotificationChannelIdKey];
+    let listenerCount = [userInfo[kUserInfoListenerCountKey] integerValue];
+    let channelId     = (NSString *)userInfo[kUserInfoChannelIdKey];
 
     if ([self.channel.channelId isEqualToString:channelId] && self.channel.listenerCount != listenerCount) {
-        [self.listenerTextField setStringValue:[NSString stringWithFormat:[self listenerCountTextForCount:listenerCount], listenerCount]
-                                      animated:YES];
+        [self.listenerTextField setStringValue:[self listenerCountTextForCount:listenerCount] animated:YES];
     }
 }
 
 // MARK: - Helper
 
 - (NSTextField *)defaultTextField {
-    let _textField = NSTextField.new;
-    _textField.translatesAutoresizingMaskIntoConstraints = NO;
-    _textField.textColor       = NSColor.controlTextColor;
-    _textField.backgroundColor = NSColor.clearColor;
-    _textField.wantsLayer      = YES;
-    _textField.selectable      = NO;
-    _textField.bordered        = NO;
-    _textField.editable        = NO;
-
-    return _textField;
+    return NSTextField.podliveLabel;
 }
 
 - (NSString *)listenerCountTextForCount:(NSInteger)listenerCount {
@@ -243,19 +346,23 @@
     }];
 }
 
+// Everything in the bar takes the one foreground colour, which follows the appearance and therefore
+// has to be reapplied whenever the bar is redrawn.
 - (void)drawRect:(NSRect)dirtyRect {
-    self.timeIcon.tintColor                 = NSColor.controlTextColor;
-    self.listenerIcon.tintColor             = NSColor.controlTextColor;
+    let foregroundColor = NSColor.playerForegroundColor;
 
-    self.titleTextField.textColor           = NSColor.controlTextColor;
-    self.listenerTextField.textColor        = NSColor.controlTextColor;
-    self.timeTextField.textColor            = NSColor.controlTextColor;
+    self.timeIcon.tintColor                 = foregroundColor;
+    self.listenerIcon.tintColor             = foregroundColor;
 
-    self.playPauseButton.tintColor          = NSColor.playerButtonBorderColor;
-    self.playPauseButton.tintHighlightColor = NSColor.playerButtonHighlightColor;
+    self.titleTextField.textColor           = foregroundColor;
+    self.listenerTextField.textColor        = foregroundColor;
+    self.timeTextField.textColor            = foregroundColor;
 
-    self.stopButton.tintColor               = NSColor.playerButtonBorderColor;
-    self.stopButton.tintHighlightColor      = NSColor.playerButtonHighlightColor;
+    self.playPauseButton.tintColor          = foregroundColor;
+    self.playPauseButton.tintHighlightColor = NSColor.playerForegroundHoverColor;
+
+    self.stopButton.tintColor               = foregroundColor;
+    self.stopButton.tintHighlightColor      = NSColor.playerForegroundHoverColor;
 }
 
 @end

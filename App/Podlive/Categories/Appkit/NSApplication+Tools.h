@@ -12,18 +12,4 @@
  */
 + (NSString *)applicationName;
 
-/**
- Creates and returns a string with the value of `CFBundleShortVersionString` of the main bundle.
-
- @return The value of `CFBundleShortVersionString`.
- */
-+ (NSString *)applicationVersion;
-
-/**
- Creates and returns a string with the value of `CFBundleVersion` of the main bundle.
-
- @return The value of `CFBundleVersion`.
- */
-+ (NSString *)applicationBuildNumber;
-
 @end

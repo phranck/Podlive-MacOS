@@ -21,6 +21,7 @@
 @interface CCNPlayerViewController () <CCNPlayerDelegate>
 @property (nonatomic, readonly) CCNPlayerView *contentView;
 @property (nonatomic, strong) CCNPlayer *player;
+@property (nonatomic, strong) NSArray *notificationObservers;
 @end
 
 @implementation CCNPlayerViewController
@@ -30,7 +31,14 @@
 }
 
 - (void)dealloc {
-    [NSNotificationCenter.defaultCenter removeObserver:self];
+    let nc = NSNotificationCenter.defaultCenter;
+    [nc removeObserver:self];
+
+    // Block observers are keyed by their token rather than by the observing object, so the call
+    // above leaves them registered.
+    for (id observer in self.notificationObservers) {
+        [nc removeObserver:observer];
+    }
 }
 
 - (void)viewDidLoad {
@@ -45,24 +53,22 @@
 - (void)viewWillAppear {
     [super viewWillAppear];
 
-    [NSAppearance setApplicationAppearanceName:NSAppearance.applicationAppearanceName forWindow:self.view.window];
 }
 
 - (void)setupUI {
     let defaults = NSUserDefaults.standardUserDefaults;
     self.player.delegate = self;
 
+    @weakify(self);
+
     self.contentView.playPauseButton.actionHandler = ^(__kindof CCNBaseButton *actionButton) {
-        if (self.player.status == CCNPlayerStatusPaused || self.player.status == CCNPlayerStatusEnded) {
-            [self.player resume];
-        }
-        else {
-            [self.player pause];
-        }
+        @strongify(self);
+        [self.player togglePlayback];
     };
 
 
     self.contentView.stopButton.actionHandler = ^(__kindof CCNBaseButton *actionButton) {
+        @strongify(self);
         [self.player stop];
     };
 
@@ -70,6 +76,7 @@
     self.player.volume = defaults.playerVolume;
     self.contentView.volumeControl.slider.floatValue = self.player.volume;
     self.contentView.volumeControl.slider.actionHandler = ^(CCNPlayerVolumeSlider *slider) {
+        @strongify(self);
         self.player.volume = slider.floatValue;
 
         switch (defaults.volumeLevelPersistenceBehaviour) {
@@ -123,8 +130,10 @@
         }
     };
 
-    [notificationCenter addObserverForName:CCNPlayerDidStartPlayingNotification object:nil queue:mainQueue usingBlock:notificationHandler];
-    [notificationCenter addObserverForName:CCNPlayerDidChangedChannelNotification object:nil queue:mainQueue usingBlock:notificationHandler];
+    self.notificationObservers = @[
+        [notificationCenter addObserverForName:CCNPlayerDidStartPlayingNotification object:nil queue:mainQueue usingBlock:notificationHandler],
+        [notificationCenter addObserverForName:CCNPlayerDidChangedChannelNotification object:nil queue:mainQueue usingBlock:notificationHandler],
+    ];
 }
 
 // MARK: - Custom Accessors

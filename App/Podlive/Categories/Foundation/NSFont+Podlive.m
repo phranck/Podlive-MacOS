@@ -7,10 +7,8 @@
 
 @implementation NSFont (Podlive)
 
-+ (NSString *)podliveLightFontName      { return @"ProximaNovaSoft-Regular"; }
 + (NSString *)podliveRegularFontName    { return @"ProximaNovaSoft-Regular"; }
 + (NSString *)podliveMediumFontName     { return @"ProximaNovaSoft-Medium"; }
-+ (NSString *)podliveDemiBoldFontName   { return @"ProximaNovaSoft-SemiBold"; }
 + (NSString *)podliveBoldFontName       { return @"ProximaNovaSoft-Bold"; }
 
 @end

@@ -22,39 +22,40 @@
     _window.contentViewController = contentViewController;
     _window.delegate              = contentViewController;
     _window.titleVisibility       = NSWindowTitleHidden;
+
+    // The title bar draws no background of its own, so the frosted header in CCNApplicationViewController
+    // is what shows there. The system's own material blurs the desktop behind the window rather than the
+    // grid inside it, which is a different look from the player.
+    _window.titlebarAppearsTransparent = YES;
     _window.tabbingMode           = NSWindowTabbingModeDisallowed;
     _window.showsToolbarButton    = NO;
     _window.releasedWhenClosed    = NO;
     _window.alphaValue            = 0.0;
 
-    // handle automatic frame save
+    // The autosave name is set first so every later move and resize is written back under it.
+    // -setFrameUsingName: answers NO when nothing was saved yet, which is the only case that needs
+    // the initial frame.
     NSString *windowFrameAutosaveName = [NSString stringWithFormat:@"%@ %@", NSApplication.applicationName , @"Application Window"];
-    if ([_window.stringWithSavedFrame isEqualToString:windowFrameAutosaveName]) {
-        [_window setFrameFromString:_window.stringWithSavedFrame];
-    }
-    else {
+    [_window setFrameAutosaveName:windowFrameAutosaveName];
+
+    if (![_window setFrameUsingName:windowFrameAutosaveName]) {
         [_window setFrame:windowInitialFrame display:YES];
         [_window center];
-        [_window setFrameAutosaveName:windowFrameAutosaveName];
     }
 
     let toolbar = [[NSToolbar alloc] initWithIdentifier:@"mainToolBar"];
     toolbar.displayMode = NSToolbarDisplayModeIconOnly;
     toolbar.delegate = contentViewController;
     toolbar.allowsUserCustomization = NO;
-    toolbar.centeredItemIdentifier = kCCNChannelFilterSegmentControlIdentifier;
+    toolbar.centeredItemIdentifiers = [NSSet setWithObject:kCCNChannelFilterIdentifier];
 
+    // Title and toolbar share one row, which is what keeps the title bar shallow.
+    _window.toolbarStyle = NSWindowToolbarStyleUnified;
     _window.toolbar = toolbar;
-    _window.appearance = [NSAppearance appearanceNamed:NSAppearance.applicationAppearanceName];
 
     [_window makeKeyAndOrderFront:nil];
 
     return _window;
-}
-
-- (CGFloat)titlebarHeight {
-    CGFloat contentHeight = [self contentRectForFrameRect: self.frame].size.height;
-    return self.frame.size.height - contentHeight;
 }
 
 @end

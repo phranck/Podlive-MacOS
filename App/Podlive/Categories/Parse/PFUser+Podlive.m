@@ -8,10 +8,6 @@
 
 @implementation PFUser (Podlive)
 
-- (NSString *)userId {
-    return self.objectId;
-}
-
 - (NSArray<NSString *> *)channelIds {
     return self[kChannelsKeyPath];
 }
@@ -33,7 +29,11 @@
         CCNLogInfo(@"turn on subscription");
         [self addUniqueObject:channel.channelId forKey:kChannelsKeyPath];
     }
-    [self saveInBackground];
+    // The interface shows the subscription the moment it is toggled, so the save has to keep that
+    // promise on a connection that is slow or gone. This one is written to disk and sent when the
+    // network allows, including after the app has been quit and opened again, whereas a background
+    // save simply fails and leaves the screen saying something the server never heard.
+    [self saveEventually];
 }
 
 @end

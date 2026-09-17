@@ -7,21 +7,18 @@
 #import "CCNChannelGridFlowLayout.h"
 #import "CCNChannelGridItem.h"
 #import "CCNChannelGridItemDetailView.h"
-#import "NSBKeyframeAnimation+Animations.h"
 
 const CGFloat kGridItemWidth = 156.0;
 const CGFloat kGridItemHeight = 224.0;
 const CGFloat kGridItemPadding = 16.0;
 
 const CGFloat kSectionheaderHeight = 40.0;
-const CGFloat kSectionInsetYPadding = 8.0;
-const CGFloat kSectionInsetXPadding = 10.0;
-
 const CGFloat kLinePadding = 10.0;
 
 const CGFloat kCollapsedHeight = 0;
 const CGFloat kDetailViewExpandedHeight = 280.0;
 const CGFloat kDetailViewTopMargin = 5.0;
+
 
 NSCollectionViewSupplementaryElementKind const CCNCollectionElementKindItemDetail     = @"CCNCollectionElementKindItemDetail";
 NSCollectionViewSupplementaryElementKind const CCNSelectedItemFrameKeyPath            = @"selectedItemFrame";
@@ -34,11 +31,11 @@ NSCollectionViewSupplementaryElementKind const CCNSelectedItemFrameKeyPath      
 @property (nonatomic, assign) NSRect selectedItemFrame;
 @property (nonatomic, assign, getter=isAnimating) BOOL animating;
 @property (nonatomic, assign, getter=isPushAnimation) BOOL pushAnimation;
-@property (nonatomic, readonly) BOOL isExpanded;
-@property (nonatomic, readonly) BOOL canAnimate;
-@property (nonatomic, strong) NSArray *animatableHeightValues;
-@property (nonatomic, assign) NSUInteger currentStep;
-@property (nonnull, copy) CCNChannelGridFlowLayoutAnimationCompletion animationCompletion;
+
+/** How tall the panel stands at this moment, which is what every frame below is laid out around. */
+@property (nonatomic, assign) CGFloat detailViewHeight;
+@property (nonatomic, assign) CFTimeInterval animationBegan;
+@property (nullable, copy) CCNChannelGridFlowLayoutAnimationCompletion animationCompletion;
 @end
 
 @implementation CCNChannelGridFlowLayout
@@ -47,7 +44,15 @@ NSCollectionViewSupplementaryElementKind const CCNSelectedItemFrameKeyPath      
     self = [super init];
     if (!self) return nil;
 
-    self.sectionInset            = NSEdgeInsetsMake(kSectionInsetYPadding, kSectionInsetXPadding, kSectionInsetYPadding, kSectionInsetXPadding);
+    // The gap under the title bar at the top, and at the sides the part of the window's padding the
+    // clip does not keep. Those two add up to kCCNGridEdgePadding, so the covers stand where they
+    // always did whilst the clip sits far enough out for the badge on the last column to keep its
+    // circle. Nothing at the bottom, where the clip alone holds the full padding: a row scrolling past
+    // is cut at the clip's edge, so that edge is the gap the eye sees and no inset can stand in for it.
+    self.sectionInset            = NSEdgeInsetsMake(kCCNGridEdgePadding,
+                                                    kCCNSubscribeBadgeOverhang,
+                                                    0.0,
+                                                    kCCNSubscribeBadgeOverhang);
     self.minimumInteritemSpacing = kGridItemPadding;
     self.minimumLineSpacing      = kLinePadding;
     self.itemSize                = NSMakeSize(kGridItemWidth, kGridItemHeight);
@@ -75,7 +80,7 @@ NSCollectionViewSupplementaryElementKind const CCNSelectedItemFrameKeyPath      
     var contentSize = [super collectionViewContentSize];
 
     if (self.selectedIndexPath) {
-        contentSize.height += [self.animatableHeightValues[self.currentStep] doubleValue];
+        contentSize.height += self.detailViewHeight;
     }
 
     return contentSize;
@@ -88,7 +93,7 @@ NSCollectionViewSupplementaryElementKind const CCNSelectedItemFrameKeyPath      
     if (self.selectedIndexPath) {
         // and find the selected item
         for (NSCollectionViewLayoutAttributes *layoutAttributes in attributes) {
-            if (layoutAttributes.indexPath == self.selectedIndexPath) {
+            if ([layoutAttributes.indexPath isEqual:self.selectedIndexPath]) {
                 if (layoutAttributes.representedElementCategory == NSCollectionElementCategoryItem) {
                     self.selectedItemFrame = layoutAttributes.frame;
                 }
@@ -115,7 +120,7 @@ NSCollectionViewSupplementaryElementKind const CCNSelectedItemFrameKeyPath      
         let detailedViewRect = NSMakeRect(NSMinX(self.collectionView.frame),
                                           NSMaxY(self.selectedItemFrame) + kDetailViewTopMargin,
                                           self.collectionViewContentSize.width,
-                                          [self.animatableHeightValues[self.currentStep] doubleValue]);
+                                          self.detailViewHeight);
 
         layoutAttributes.frame = detailedViewRect;
 
@@ -144,25 +149,10 @@ NSCollectionViewSupplementaryElementKind const CCNSelectedItemFrameKeyPath      
     var attributesFrame = inAttributes.frame;
     if (self.selectedIndexPath) {
         if (NSMinY(attributesFrame) > (NSMaxY(self.selectedItemFrame))) {
-            attributesFrame.origin.y += [self.animatableHeightValues[self.currentStep] doubleValue] + kDetailViewTopMargin;
+            attributesFrame.origin.y += self.detailViewHeight + kDetailViewTopMargin;
         }
     }
     return attributesFrame;
-}
-
-// MARK: - Custom Accessors
-
-- (BOOL)isExpanded {
-    return (self.currentStep == self.animatableHeightValues.count-1);
-}
-
-- (BOOL)canAnimate {
-    if (self.pushAnimation) {
-        return (self.currentStep < self.animatableHeightValues.count-1);
-    }
-    else {
-        return (self.currentStep > 0);
-    }
 }
 
 // MARK: - Animation Handling
@@ -177,13 +167,12 @@ NSCollectionViewSupplementaryElementKind const CCNSelectedItemFrameKeyPath      
     [self _performAnimationForPush:NO];
 }
 
+// The panel opens on the spring everything arriving in this window rides, so it carries a little past
+// its height and settles back, and it shuts on the curve everything leaving falls on. Its height is
+// stepped here rather than animated, because what moves with it is the layout of every row below.
 - (void)_performAnimationForPush:(BOOL)push {
     self.pushAnimation = push;
-    self.animatableHeightValues = [NSBKeyframeAnimation calculatePositionValuesForFunction:(push ? AnimationTypeEaseOutBounce : AnimationTypeEaseInCubic)
-                                                                                startValue:kCollapsedHeight
-                                                                                  endValue:kDetailViewExpandedHeight
-                                                                              withDuration:0.45];
-    self.currentStep = (push ? 0 : self.animatableHeightValues.count-1);
+    self.animationBegan = 0.0;
 
     if (!self.animating)
         [self _createDisplayLink];
@@ -209,32 +198,46 @@ NSCollectionViewSupplementaryElementKind const CCNSelectedItemFrameKeyPath      
 // MARK: - Display Link Render Callback
 
 - (void)_handleDisplayLink:(CADisplayLink *)displayLink {
-    if (self.canAnimate) {
-        if (self.isPushAnimation) {
-            self.currentStep++;
-        }
-        else {
-            self.currentStep--;
-        }
+    if (self.animationBegan == 0.0) {
+        self.animationBegan = displayLink.timestamp;
+    }
 
-        [self invalidateLayout];
-        let detailView = (CCNChannelGridItemDetailView *)[self.collectionView supplementaryViewForElementKind:CCNCollectionElementKindItemDetail atIndexPath:self.selectedIndexPath];
-        CGFloat currentHeight = [(NSNumber *)self.animatableHeightValues[self.currentStep] doubleValue];
-        CGFloat alphaValue = currentHeight  / kDetailViewExpandedHeight;
-        detailView.container.alphaValue = alphaValue;
-        [detailView.container.subviews makeObjectsPerformSelector:@selector(alphaValue) withObject:@(alphaValue)];
+    let elapsed = displayLink.timestamp - self.animationBegan;
+    var finished = NO;
+
+    if (self.isPushAnimation) {
+        finished = (elapsed >= kCCNArrivalDuration);
+        self.detailViewHeight = (finished ? kDetailViewExpandedHeight
+                                          : kDetailViewExpandedHeight * (1.0 - CCNArrivalRemainder(elapsed)));
     }
     else {
-        [self _releaseDisplayLink];
-        if (self.animationCompletion) {
-            self.animationCompletion();
-        }
-
-        if (!self.isPushAnimation) {
-            self.selectedIndexPath = nil;
-        }
-        self.animating = NO;
+        finished = (elapsed >= kCCNDepartureDuration);
+        self.detailViewHeight = (finished ? kCollapsedHeight
+                                          : kDetailViewExpandedHeight * (1.0 - CCNDepartureProgress(elapsed)));
     }
+
+    // The whole layout has to be recomputed on every frame, so an invalidation context naming only the
+    // detail element does not work here: -layoutAttributesForElementsInRect: is the one place that
+    // reads selectedItemFrame off the selected item and pushes every item below it down. Skip that pass
+    // and the detail view lands at the top of the collection view and the row never splits open.
+    //
+    // A new height is all the detail view needs. It keeps its contents at full opacity and slides them
+    // behind its own top edge, which CCNChannelGridItemDetailView handles on its own.
+    [self invalidateLayout];
+
+    if (!finished) {
+        return;
+    }
+
+    [self _releaseDisplayLink];
+    if (self.animationCompletion) {
+        self.animationCompletion();
+    }
+
+    if (!self.isPushAnimation) {
+        self.selectedIndexPath = nil;
+    }
+    self.animating = NO;
 }
 
 @end

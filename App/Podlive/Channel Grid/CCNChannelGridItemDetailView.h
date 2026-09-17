@@ -5,7 +5,6 @@
 
 @class CCNChannel;
 @class CCNChannelGridItemDetailView;
-@class CCNChannelGridItemDetailContainerView;
 
 @protocol CCNChannelGridItemDetailViewDelegate <NSObject>
 @optional

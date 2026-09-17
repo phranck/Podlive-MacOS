@@ -7,9 +7,10 @@
 #import "CCNChannel+Convenience.h"
 #import "NSString+Tools.h"
 
-NSString *const CCNChannelFieldCoverart             = @"coverart";
+NSString *const kCCNChannelClassName                = @"Channel";
+NSString *const kCCNChannelObjectIdKey              = @"objectId";
+
 NSString *const CCNChannelFieldCoverartThumbnail200 = @"coverartThumbnail200";
-NSString *const CCNChannelFieldCoverartThumbnail800 = @"coverartThumbnail800";
 NSString *const CCNChannelFieldCreator              = @"creator";
 NSString *const CCNChannelFieldName                 = @"name";
 NSString *const CCNChannelFieldEmail                = @"email";
@@ -44,7 +45,6 @@ NSString *const CCNChannelFieldIsEnabled            = @"isEnabled";
 
 @interface CCNChannel ()
 @property (nonatomic) PFObject *parseObject;
-@property (nonatomic, readonly) NSImage *placeholderImage;
 @end
 
 @implementation CCNChannel
@@ -84,34 +84,42 @@ NSString *const CCNChannelFieldIsEnabled            = @"isEnabled";
     return NO;
 }
 
+// MARK: - Field Access
+
+// A Parse field is absent, NSNull, or a string that the backend may have left blank, so every URL
+// property goes through here rather than trusting the value it gets back.
+- (NSURL *)urlForField:(NSString *)field {
+    id value = self.parseObject[field];
+    if (![value isKindOfClass:NSString.class]) {
+        return nil;
+    }
+
+    let trimmedValue = [(NSString *)value stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    if (![trimmedValue isNotEmptyString]) {
+        return nil;
+    }
+
+    return [NSURL URLWithString:trimmedValue];
+}
+
+// Coverart fields hold a PFFileObject rather than a string, and its own url is plain http.
+- (NSURL *)fileURLForField:(NSString *)field {
+    id value = self.parseObject[field];
+    if (![value isKindOfClass:PFFileObject.class]) {
+        return nil;
+    }
+
+    return ((PFFileObject *)value).tlsURL;
+}
+
 // MARK: - Channel Properties
 
 - (NSString *)channelId {
     return self.parseObject.objectId;
 }
 
-- (NSURL *)coverartURL {
-    PFFileObject *const theFile = self.parseObject[CCNChannelFieldCoverart];
-    if (theFile) {
-        return theFile.tlsURL;
-    }
-    return nil;
-}
-
 - (NSURL *)coverartThumbnail200URL {
-    PFFileObject *const theFile = self.parseObject[CCNChannelFieldCoverartThumbnail200];
-    if (theFile) {
-        return theFile.tlsURL;
-    }
-    return nil;
-}
-
-- (NSURL *)coverartThumbnail800URL {
-    PFFileObject *const theFile = self.parseObject[CCNChannelFieldCoverartThumbnail800];
-    if (theFile) {
-        return theFile.tlsURL;
-    }
-    return nil;
+    return [self fileURLForField:CCNChannelFieldCoverartThumbnail200];
 }
 
 - (NSString *)creator {
@@ -131,8 +139,7 @@ NSString *const CCNChannelFieldIsEnabled            = @"isEnabled";
 }
 
 - (NSURL *)streamURL {
-    let streamURL = [NSURL URLWithString:self.parseObject[CCNChannelFieldStreamUrl]];
-    return streamURL;
+    return [self urlForField:CCNChannelFieldStreamUrl];
 }
 
 - (CCNChannelState)state {
@@ -144,25 +151,11 @@ NSString *const CCNChannelFieldIsEnabled            = @"isEnabled";
 }
 
 - (NSURL *)websiteURL {
-    if (self.parseObject[CCNChannelFieldWebsiteUrl] != NSNull.null) {
-        NSString *_string = [self.parseObject[CCNChannelFieldWebsiteUrl] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-        if (_string && [_string isNotEmptyString]) {
-            let websiteURL = [NSURL URLWithString:_string];
-            return websiteURL;
-        }
-    }
-    return nil;
+    return [self urlForField:CCNChannelFieldWebsiteUrl];
 }
 
 - (NSURL *)chatURL {
-    if (self.parseObject[CCNChannelFieldChatUrl] != NSNull.null) {
-        NSString *_string = [self.parseObject[CCNChannelFieldChatUrl] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-        if (_string && [_string isNotEmptyString]) {
-            let chatURL = [NSURL URLWithString:_string];
-            return chatURL;
-        }
-    }
-    return nil;
+    return [self urlForField:CCNChannelFieldChatUrl];
 }
 
 - (NSString *)twitterUsername {

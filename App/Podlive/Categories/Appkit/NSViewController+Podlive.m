@@ -13,8 +13,6 @@
     return [[[self class] alloc] initWithNibName:nil bundle:nil];
 }
 
-- (void)configureDefaults {}
-
 - (void)presentAlertWithTitle:(NSString *)alertTitle messageText:(NSString *)messageText informativeText:(NSString *)informativeText style:(NSAlertStyle)alertStyle {
     let alert = NSAlert.new;
     alert.messageText = messageText;

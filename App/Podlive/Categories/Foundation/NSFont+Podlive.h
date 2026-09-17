@@ -5,10 +5,8 @@
 
 @interface NSFont (Podlive)
 
-+ (NSString *)podliveLightFontName;
 + (NSString *)podliveRegularFontName;
 + (NSString *)podliveMediumFontName;
-+ (NSString *)podliveDemiBoldFontName;
 + (NSString *)podliveBoldFontName;
 
 @end

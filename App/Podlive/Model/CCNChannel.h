@@ -16,10 +16,9 @@ typedef NS_ENUM(NSInteger, CCNChannelState) {
     CCNChannelStateTest      = 6
 };
 
-typedef NS_ENUM(NSUInteger, CCNStreamingBackend) {
+typedef NS_ENUM(NSInteger, CCNStreamingBackend) {
     CCNStreamingBackendUndefined  = -1,
-    CCNStreamingBackendXenim      = 0,
-    CCNStreamingBackendStudioLink = 1
+    CCNStreamingBackendStudioLink = 0
 };
 
 typedef void (^CCNChannelCoverartCompletion)(NSImage *_Nonnull fetchedImage);
@@ -40,9 +39,7 @@ typedef void (^CCNChannelCoverartCompletion)(NSImage *_Nonnull fetchedImage);
 @property (nullable, nonatomic, readonly) NSString *email;
 @property (nullable, nonatomic, readonly) NSString *channelDescription;
 @property (nullable, nonatomic, readonly) NSString *twitterUsername;
-@property (nullable, nonatomic, readonly) NSURL *coverartURL;
 @property (nullable, nonatomic, readonly) NSURL *coverartThumbnail200URL;
-@property (nullable, nonatomic, readonly) NSURL *coverartThumbnail800URL;
 @property (nullable, nonatomic, readonly) NSURL *streamURL;
 @property (nullable, nonatomic, readonly) NSURL *websiteURL;
 @property (nullable, nonatomic, readonly) NSURL *chatURL;
@@ -56,16 +53,15 @@ typedef void (^CCNChannelCoverartCompletion)(NSImage *_Nonnull fetchedImage);
 @property (nullable, nonatomic, readonly) NSURL *twitterURL;
 @property (nonatomic, readonly) BOOL isLive;
 
-// MARK: - Custom Properties
-@property (nonatomic, assign) NSInteger listenerCountPeak;
-
 @end
 
 
 
-FOUNDATION_EXPORT NSString *_Nonnull const CCNChannelFieldCoverart;
+// The Parse class the channels live in, and the key its objects carry their identifier under.
+FOUNDATION_EXPORT NSString *_Nonnull const kCCNChannelClassName;
+FOUNDATION_EXPORT NSString *_Nonnull const kCCNChannelObjectIdKey;
+
 FOUNDATION_EXPORT NSString *_Nonnull const CCNChannelFieldCoverartThumbnail200;
-FOUNDATION_EXPORT NSString *_Nonnull const CCNChannelFieldCoverartThumbnail800;
 FOUNDATION_EXPORT NSString *_Nonnull const CCNChannelFieldCreator;
 FOUNDATION_EXPORT NSString *_Nonnull const CCNChannelFieldName;
 FOUNDATION_EXPORT NSString *_Nonnull const CCNChannelFieldEmail;

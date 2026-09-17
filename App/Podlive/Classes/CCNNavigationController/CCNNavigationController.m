@@ -114,7 +114,7 @@ NSString *const CCNNavigationControllerNotificationUserInfoKey = @"viewControlle
     [self _transitionFromViewController:currentVisibleController toViewController:newVisibleController animated:animated push:push];
 }
 
-- (void)pushViewController:(__weak __kindof NSViewController *)viewController animated:(BOOL)animated {
+- (void)pushViewController:(__kindof NSViewController *)viewController animated:(BOOL)animated {
     NSViewController *visibleViewController = self.visibleViewController;
     [_viewControllers addObject:viewController];
 
@@ -381,7 +381,9 @@ NSString *const CCNNavigationControllerNotificationUserInfoKey = @"viewControlle
 }
 
 - (void)setNavigationController:(CCNNavigationController *)navigationController {
-    objc_setAssociatedObject(self, @selector(navigationController), navigationController, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    // The navigation controller keeps its children in _viewControllers, so a retaining back-reference
+    // would close the cycle and neither side would ever be released.
+    objc_setAssociatedObject(self, @selector(navigationController), navigationController, OBJC_ASSOCIATION_ASSIGN);
 }
 @end
 

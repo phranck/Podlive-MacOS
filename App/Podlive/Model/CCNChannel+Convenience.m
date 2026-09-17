@@ -5,12 +5,18 @@
 
 #import "CCNChannel+Convenience.h"
 
+// Returned wherever a state or backend value falls outside its enum, so callers get a printable
+// string rather than an out-of-bounds index.
+static NSString *const kCCNUndefinedString = @"undefined";
+
 @implementation CCNChannel (Convenience)
 
+// The position in this array is the raw value of CCNChannelState, so an entry that has no enum case
+// shifts everything behind it onto the wrong state.
 + (NSArray *)channelStates {
     static NSArray *_channelStates = nil;
     if (!_channelStates) {
-        _channelStates = @[ @"preshow", @"live", @"postshow", @"offline", @"online", @"break", @"invalid", @"test" ];
+        _channelStates = @[ @"preshow", @"live", @"postshow", @"offline", @"online", @"break", @"test" ];
     }
     return _channelStates;
 }
@@ -27,6 +33,9 @@
 }
 
 + (NSString *_Nonnull)stateStringForChannelState:(CCNChannelState)state {
+    if (state < 0 || state >= (CCNChannelState)self.channelStates.count) {
+        return kCCNUndefinedString;
+    }
     return self.channelStates[state];
 }
 
@@ -38,6 +47,7 @@
     return result;
 }
 
+// As with channelStates above, the position is the raw value of CCNStreamingBackend.
 + (NSArray *)streamingBackends {
     static NSArray *_streamingBackends = nil;
     if (!_streamingBackends) {

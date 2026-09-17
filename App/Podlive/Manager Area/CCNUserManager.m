@@ -8,44 +8,21 @@
 #import "CCNImageCache.h"
 
 @interface CCNUserManager ()
-@property (assign, getter=isSaveOperationInProgress) BOOL saveOperationInProgress;
 @property id notificationObserver;
+@property (nonatomic, assign, getter=isRecoveringSession) BOOL recoveringSession;
 @end
 
 @implementation CCNUserManager
 
-+ (instancetype)sharedManager {
-    static dispatch_once_t _onceToken;
-    static id _sharedInstance;
-    dispatch_once(&_onceToken, ^{
-        _sharedInstance = [[self alloc] initSingleton];
-    });
-    return _sharedInstance;
-}
+CCN_SINGLETON(sharedManager)
 
 - (instancetype)initSingleton {
     self = [super init];
     if (!self) return nil;
 
-    _saveOperationInProgress = NO;
     _notificationObserver = nil;
 
     return self;
-}
-
-- (instancetype)init {
-    @throw [[self class] initException];
-}
-
-- (instancetype)initWithCoder:(NSCoder *)coder {
-    @throw [[self class] initException];
-}
-
-// MARK: - Init Exception
-
-+ (NSException *)initException {
-    let exceptionMessage = [NSString stringWithFormat:@"'%@' is a Singleton, and you must NOT init manually! Use +sharedInstance instead.", [self className]];
-    return [NSException exceptionWithName:NSInternalInconsistencyException reason:exceptionMessage userInfo:nil];
 }
 
 - (void)startListening {
@@ -64,6 +41,17 @@
 
         [PFInstallation.currentInstallation fetchInBackgroundWithBlock:nil];
     }];
+}
+
+// The manager is a singleton, so nothing ever deallocates it and the token has to be given back
+// explicitly. CCNApplicationDelegate calls this on termination.
+- (void)stopListening {
+    if (!self.notificationObserver) {
+        return;
+    }
+
+    [NSNotificationCenter.defaultCenter removeObserver:self.notificationObserver];
+    self.notificationObserver = nil;
 }
 
 // MARK: - Auth Management
@@ -190,18 +178,63 @@
     }];
 }
 
+// -delete is the synchronous deleter and the caller runs this on the main queue, so the interface
+// would sit still for the length of the round trip.
 - (void)deleteAccountWithCompletion:(CCNDeleteAccountResultHandler)completion {
-    if (PFUser.currentUser.delete) {
-        [self logOutInBackgroundWithCompletion:^(NSError *error) {
-            if (error != nil) {
+    [PFUser.currentUser deleteInBackgroundWithBlock:^(BOOL succeeded, NSError *error) {
+        if (!succeeded) {
+            CCNLogError(@"could not delete the current user: %@", error.localizedDescription);
+            if (completion) {
                 completion(NO);
-                return;
             }
-            completion(YES);
+            return;
+        }
+
+        [self logOutInBackgroundWithCompletion:^(NSError *logOutError) {
+            if (completion) {
+                completion(logOutError == nil);
+            }
         }];
-    } else {
-        completion(NO);
+    }];
+}
+
+// MARK: - Session Recovery
+
+- (BOOL)recoverFromInvalidSessionError:(NSError *)error {
+    if (![error.domain isEqualToString:PFParseErrorDomain] || error.code != kPFErrorInvalidSessionToken) {
+        return NO;
     }
+
+    @synchronized (self) {
+        if (self.isRecoveringSession) {
+            return YES;
+        }
+
+        self.recoveringSession = YES;
+    }
+
+    CCNLogError(@"the server no longer accepts the stored session, starting a fresh anonymous one");
+
+    // -logOutInBackground clears the rejected token from the local store. The anonymous user that
+    // replaces it is saved straight away, because everything waiting on this needs a session it can
+    // actually use.
+    [PFUser logOutInBackgroundWithBlock:^(NSError *logOutError) {
+        [PFUser enableAutomaticUser];
+
+        [PFUser.currentUser saveInBackgroundWithBlock:^(BOOL succeeded, NSError *saveError) {
+            if (!succeeded) {
+                CCNLogError(@"could not start a fresh session: %@", saveError.localizedDescription);
+            }
+
+            self.recoveringSession = NO;
+
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [NSNotificationCenter.defaultCenter postNotificationName:CCNUserSessionRecoveredNotification object:nil];
+            });
+        }];
+    }];
+
+    return YES;
 }
 
 // MARK: - User Content

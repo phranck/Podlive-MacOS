@@ -46,9 +46,7 @@ typedef NS_ENUM(NSUInteger, NSBAnimationType) {
 @interface NSBKeyframeAnimation (Animations)
 
 + (NSArray *)calculatePositionValuesForFunction:(NSBAnimationType)animationType startValue:(CGFloat)startValue endValue:(CGFloat)endValue withDuration:(CGFloat)duration;
-+ (NSUInteger)numberOfStepsForDuration:(CGFloat)duration;
 
-+ (NSString *)animatonNameForType:(NSBAnimationType)animationType;
 + (NSBKeyframeAnimationFunction)animationFunctionForType:(NSBAnimationType)animationType;
 
 @end

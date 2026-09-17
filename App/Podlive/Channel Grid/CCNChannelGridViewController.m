@@ -6,32 +6,32 @@
 #import "CCNChannelGridViewController.h"
 #import "CCNChannelGridSectionHeaderView.h"
 #import "CCNChannelGridItemDetailView.h"
-#import "CCNChannelGridNoStreamItemView.h"
 #import "CCNChannelGridItem.h"
+#import "CCNChannelGridItemView.h"
 #import "CCNChannelGridFlowLayout.h"
 #import "CCNChannel.h"
-#import "CCNImageCache.h"
 
 #import "CCNChannel+Convenience.h"
 #import "NSDictionary+Podlive.h"
 #import "NSImage+Podlive.h"
+#import "NSImageView+Podlive.h"
 #import "NSView+Podlive.h"
+#import "NSWindow+Podlive.h"
 
 #import "PFUser+Podlive.h"
 
 static NSString *const kItemIdentifier               = @"item";
 static NSString *const kDetailedItemIdentifier       = @"detailedItem";
 static NSString *const kHeaderIdentifier             = @"sectionHeader";
-static NSString *const kNoStreamItemHeaderIdentifier = @"noStreamHeader";
 static NSString *const kItemDetailViewIdentifier     = @"itemDetailViewIdentifier";
 
 typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *> *itemsToDelete, NSSet<NSIndexPath *> *itemsToInsert);
 
 
 @interface CCNChannelGridViewController () <NSCollectionViewDelegate, NSCollectionViewDataSource, CCNChannelGridItemDelegate, CCNChannelGridItemDetailViewDelegate>
+@property (nonatomic, strong) NSView *gridClipView;
 @property (nonatomic, strong) NSScrollView *scrollView;
 @property (nonatomic, strong) NSCollectionView *collectionView;
-@property (nonatomic, readonly) CCNChannelGridFlowLayout *channelGridFlowLayout;
 
 @property (nonatomic, readonly) NSArray<CCNChannel *> *liveChannels;
 @property (nonatomic, readonly) NSArray<CCNChannel *> *offlineChannels;
@@ -79,12 +79,45 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
     [super viewDidLoad];
 }
 
+// The window's corners are rounded, and the grid stops short of the bottom edge whilst reaching the
+// sides, so it is the two bottom corners of the grid that meet a curve. Rounding them by the same
+// figure the items take keeps a row being scrolled past from poking into the window's corner.
+- (void)viewDidLayout {
+    [super viewDidLayout];
+
+    // On a plain view of this controller's own rather than on the scroll view, because a scroll view
+    // manages the layers of its clip view for responsive scrolling and does not leave a rounding on
+    // them.
+    self.gridClipView.layer.cornerRadius = CCNGridClipCornerRadius(self.view.window);
+    self.gridClipView.layer.maskedCorners = (kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner);
+    self.gridClipView.layer.masksToBounds = YES;
+
+}
+
+// The scroller is inset along with the content, otherwise its knob ends up under the player where
+// nobody can reach it.
+- (void)setTopInset:(CGFloat)topInset bottomInset:(CGFloat)bottomInset {
+    let contentInsets = NSEdgeInsetsMake(topInset, 0, bottomInset, 0);
+    if (NSEdgeInsetsEqual(contentInsets, self.scrollView.contentInsets)) {
+        return;
+    }
+
+    self.scrollView.contentInsets = contentInsets;
+    self.scrollView.scrollerInsets = contentInsets;
+}
+
+- (void)dealloc {
+    [NSNotificationCenter.defaultCenter removeObserver:self];
+}
+
 // MARK: - Setup
 
 - (void)setupNotifications {
     let nc = NSNotificationCenter.defaultCenter;
     [nc addObserver:self selector:@selector(handlePushNotificationChannelStateUpdated:)         name:CCNPushNotificationChannelStateUpdated object:nil];
     [nc addObserver:self selector:@selector(handleDidChangeChannelFilterCriteriaNotification:)  name:CCNDidChangeChannelFilterCriteriaNotification object:nil];
+    [nc addObserver:self selector:@selector(handleDidChangeChannelSearchTermNotification:)      name:CCNDidChangeChannelSearchTermNotification object:nil];
+    [nc addObserver:self selector:@selector(handleUserSessionRecoveredNotification:)           name:CCNUserSessionRecoveredNotification object:nil];
 }
 
 - (void)setupUI {
@@ -98,7 +131,22 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
     scrollView.hasVerticalScroller = YES;
     scrollView.hasHorizontalScroller = NO;
     scrollView.automaticallyAdjustsContentInsets = NO;
+
+    // The grid pulls away from its ends and springs back, including when there are too few podcasts to
+    // fill the window. Left on its own, AppKit only allows that once the content is taller than the
+    // view, so a short list would stop dead at both ends whilst a long one gave way.
+    scrollView.verticalScrollElasticity = NSScrollElasticityAllowed;
     self.scrollView = scrollView;
+
+
+    let gridClipView = NSView.new;
+    gridClipView.translatesAutoresizingMaskIntoConstraints = NO;
+    gridClipView.wantsLayer = YES;
+
+    // The view's own property rather than the layer's masksToBounds. AppKit writes this onto the layer
+    // on every display pass, so a layer told to mask directly is told not to again a moment later.
+    gridClipView.clipsToBounds = YES;
+    self.gridClipView = gridClipView;
 
 
     NSCollectionView *collectionView = NSCollectionView.new;
@@ -114,22 +162,40 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
 
     [collectionView registerClass:CCNChannelGridItem.class              forItemWithIdentifier:kItemIdentifier];
     [collectionView registerClass:CCNChannelGridSectionHeaderView.class forSupplementaryViewOfKind:NSCollectionElementKindSectionHeader withIdentifier:kHeaderIdentifier];
-    [collectionView registerClass:CCNChannelGridNoStreamItemView.class  forSupplementaryViewOfKind:NSCollectionElementKindSectionHeader withIdentifier:kNoStreamItemHeaderIdentifier];
     [collectionView registerClass:CCNChannelGridItemDetailView.class    forSupplementaryViewOfKind:CCNCollectionElementKindItemDetail   withIdentifier:kItemDetailViewIdentifier];
 
     self.collectionView = collectionView;
 
 
     self.scrollView.documentView = self.collectionView;
-    [self.view addSubview:self.scrollView];
+    [self.view addSubview:self.gridClipView];
+    [self.gridClipView addSubview:self.scrollView];
 }
 
+// The scroll view fills the window edge to edge and never moves. What the title bar and the player
+// need is kept as content insets instead, in -updateContentInsets.
 - (void)setupConstraints {
     [NSLayoutConstraint activateConstraints:@[
-        [self.scrollView.topAnchor constraintEqualToAnchor:self.scrollView.superview.topAnchor constant:38],
-        [self.scrollView.bottomAnchor constraintEqualToAnchor:self.scrollView.superview.bottomAnchor],
-        [self.scrollView.leftAnchor constraintEqualToAnchor:self.scrollView.superview.leftAnchor],
-        [self.scrollView.rightAnchor constraintEqualToAnchor:self.scrollView.superview.rightAnchor],
+        [self.gridClipView.topAnchor constraintEqualToAnchor:self.gridClipView.superview.topAnchor],
+        // The same distance from the window on three sides, which is what lets the rounding below be
+        // concentric with the window's own corner. Only the top is left flush, because the grid passes
+        // behind the title bar there on purpose.
+        //
+        // It sits on the scroll view rather than on this controller's view, because that view carries
+        // the vibrant backdrop and shortening it would leave the window's own colour showing as a
+        // stripe. A section inset would not do it either: that belongs to the content, so it shows at
+        // the end of the list and nowhere else, whilst a row being scrolled past runs into the edge.
+        [self.gridClipView.bottomAnchor constraintEqualToAnchor:self.gridClipView.superview.bottomAnchor
+                                                       constant:-kCCNGridEdgePadding],
+        [self.gridClipView.leftAnchor constraintEqualToAnchor:self.gridClipView.superview.leftAnchor
+                                                     constant:kCCNGridClipInset],
+        [self.gridClipView.rightAnchor constraintEqualToAnchor:self.gridClipView.superview.rightAnchor
+                                                      constant:-kCCNGridClipInset],
+
+        [self.scrollView.topAnchor constraintEqualToAnchor:self.gridClipView.topAnchor],
+        [self.scrollView.bottomAnchor constraintEqualToAnchor:self.gridClipView.bottomAnchor],
+        [self.scrollView.leftAnchor constraintEqualToAnchor:self.gridClipView.leftAnchor],
+        [self.scrollView.rightAnchor constraintEqualToAnchor:self.gridClipView.rightAnchor],
     ]];
 }
 
@@ -206,11 +272,28 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
 
 - (void)updateHeaderViewForSection:(NSUInteger)section {
     let indexPath = [NSIndexPath indexPathForItem:0 inSection:section];
-    let view = (CCNChannelGridSectionHeaderView *)[self.collectionView supplementaryViewForElementKind:NSCollectionElementKindSectionHeader atIndexPath:indexPath];
-    if ([view isKindOfClass:CCNChannelGridSectionHeaderView.class]) {
-        view.numberOfStreams = [self numberOfStreamsInSectionForIndexPath:indexPath];
-        view.headerSection = indexPath.section;
+    let header = (CCNChannelGridSectionHeaderView *)[self.collectionView supplementaryViewForElementKind:NSCollectionElementKindSectionHeader atIndexPath:indexPath];
+    if ([header isKindOfClass:CCNChannelGridSectionHeaderView.class]) {
+        [self configureHeaderView:header forIndexPath:indexPath];
     }
+}
+
+// Both the data source and every later update come through here, so a header that is built and one
+// that is refreshed can never end up showing different things.
+- (void)configureHeaderView:(CCNChannelGridSectionHeaderView *)header forIndexPath:(NSIndexPath *)indexPath {
+    header.headerSection = indexPath.section;
+    header.numberOfStreams = [self numberOfStreamsInSectionForIndexPath:indexPath];
+    header.placeholderText = [self placeholderTextForIndexPath:indexPath];
+}
+
+- (NSString *)placeholderTextForIndexPath:(NSIndexPath *)indexPath {
+    if (![self showNoStreamHeaderForIndexPath:indexPath]) {
+        return nil;
+    }
+
+    return (CCNChannelManager.sharedManager.channelFilterCriteria == CCNChannelFilterCriteriaAvailable
+            ? NSLocalizedString(@"unfortunately, no live stream...", nil)
+            : NSLocalizedString(@"unfortunately, no favorite live stream...", nil));
 }
 
 - (NSUInteger)numberOfStreamsInSectionForIndexPath:(NSIndexPath *)indexPath {
@@ -227,7 +310,7 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
 - (void)handlePushNotificationChannelStateUpdated:(NSNotification *)note {
     let userInfo = note.userInfo;
 
-    let theChannelId = (NSString *)userInfo[kUserInfoChannelStateId];
+    let theChannelId = (NSString *)userInfo[kUserInfoChannelIdKey];
     let channelIndexPathOld = (NSIndexPath *)[self.channels indexPathForChannelWithId:theChannelId];
 
     if (!channelIndexPathOld) {
@@ -266,8 +349,14 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
                 [ctx invalidateSupplementaryElementsOfKind:CCNCollectionElementKindItemDetail atIndexPaths:indexPaths];
                 [layout invalidateLayoutWithContext:ctx];
 
-                [self.collectionView.animator moveItemAtIndexPath:channelIndexPathOld toIndexPath:channelIndexPathNew];
+                // The headers take their new contents first, so the placeholder starts fading whilst
+                // the batch update below moves the item and the layout settles the section heights.
+                // Everything below then slides rather than jumping into place.
                 [self updateHeaderViews];
+
+                [self.collectionView.animator performBatchUpdates:^{
+                    [self.collectionView moveItemAtIndexPath:channelIndexPathOld toIndexPath:channelIndexPathNew];
+                } completionHandler:nil];
             };
 
             dispatch_async(dispatch_get_main_queue(), ^{
@@ -285,6 +374,63 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
     }];
 }
 
+// The list could not be fetched whilst the session was being refused, so it is fetched again now that
+// there is one the server accepts.
+- (void)handleUserSessionRecoveredNotification:(NSNotification *)note {
+    @weakify(self);
+    [CCNChannelManager.sharedManager updateWithCompletion:^{
+        @strongify(self);
+        self.channels = CCNChannelManager.sharedManager.channelsForCurrentFilterCriteria;
+
+        dispatch_async(dispatch_get_main_queue(), ^{
+            @strongify(self);
+            [self.collectionView reloadData];
+            [self updateHeaderViews];
+        });
+    }];
+}
+
+// Every keystroke in the search field lands here, so the grid is rebuilt outright rather than through
+// the insert and delete arithmetic the segment switch uses. That arithmetic assumes the two lists
+// differ by whole entries, which stops being true once an arbitrary filter reorders what is left.
+- (void)handleDidChangeChannelSearchTermNotification:(NSNotification *)note {
+    @weakify(self);
+    let reloadHandler = ^{
+        @strongify(self);
+
+        self.channels = CCNChannelManager.sharedManager.channelsForCurrentFilterCriteria;
+        [self.collectionView reloadData];
+        [self updateHeaderViews];
+    };
+
+    [self closeOpenDetailViewThen:reloadHandler];
+}
+
+- (BOOL)collapseOpenDetailView {
+    return [self closeOpenDetailViewThen:nil];
+}
+
+// Anything that changes which channels are on screen has to close an open detail view first. It
+// belongs to an item that may be about to move or vanish, and the layout would go on animating
+// against an index path that no longer points at anything.
+//
+// Deselecting and collapsing are two separate things: the selection belongs to the collection view and
+// the expanded height to the layout, so both are told rather than one being left to follow the other.
+- (BOOL)closeOpenDetailViewThen:(void (^)(void))handler {
+    let layout = (CCNChannelGridFlowLayout *)self.collectionView.collectionViewLayout;
+    if (!layout.selectedIndexPath) {
+        if (handler) {
+            handler();
+        }
+        return NO;
+    }
+
+    [self.collectionView deselectAll:self];
+    [layout collapseDetailViewWithCompletion:handler];
+
+    return YES;
+}
+
 - (void)handleDidChangeChannelFilterCriteriaNotification:(NSNotification *)note {
     @weakify(self);
     let transitionHandler = ^{
@@ -295,13 +441,7 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
         }];
     };
 
-    let layout = (CCNChannelGridFlowLayout *)self.collectionView.collectionViewLayout;
-    if (layout.selectedIndexPath) {
-        [layout collapseDetailViewWithCompletion:transitionHandler];
-    }
-    else {
-        transitionHandler();
-    }
+    [self closeOpenDetailViewThen:transitionHandler];
 }
 
 // MARK: - Custom Accessors
@@ -312,15 +452,6 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
 
 - (NSArray<CCNChannel *> *)offlineChannels {
     return self.channels[@(CCNChannelSectionOffline)];
-}
-
-- (CCNChannelGridFlowLayout *)channelGridFlowLayout {
-    static dispatch_once_t onceToken;
-    static CCNChannelGridFlowLayout *layout = nil;
-    dispatch_once(&onceToken, ^{
-        layout = CCNChannelGridFlowLayout.new;
-    });
-    return layout;
 }
 
 // MARK: - NSCollectionViewDelegate
@@ -353,23 +484,9 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
 - (NSView *)collectionView:(NSCollectionView *)collectionView viewForSupplementaryElementOfKind:(NSString *)elementKind atIndexPath:(NSIndexPath *)indexPath {
     // Section Header
     if ([elementKind isEqualToString:NSCollectionElementKindSectionHeader]) {
-        if ([self showNoStreamHeaderForIndexPath:indexPath]) {
-            let header = (CCNChannelGridNoStreamItemView *)[collectionView makeSupplementaryViewOfKind:elementKind withIdentifier:kNoStreamItemHeaderIdentifier forIndexPath:indexPath];
-            let channelFilterCriteria = CCNChannelManager.sharedManager.channelFilterCriteria;
-            if (channelFilterCriteria == CCNChannelFilterCriteriaAvailable) {
-                header.labelText = NSLocalizedString(@"unfortunately, no live stream...", nil);
-            }
-            else {
-                header.labelText = NSLocalizedString(@"unfortunately, no favorite live stream...", nil);
-            }
-            return header;
-        }
-        else {
-            let header = (CCNChannelGridSectionHeaderView *)[collectionView makeSupplementaryViewOfKind:elementKind withIdentifier:kHeaderIdentifier forIndexPath:indexPath];
-            header.numberOfStreams = [self numberOfStreamsInSectionForIndexPath:indexPath];
-            header.headerSection = indexPath.section;
-            return header;
-        }
+        let header = (CCNChannelGridSectionHeaderView *)[collectionView makeSupplementaryViewOfKind:elementKind withIdentifier:kHeaderIdentifier forIndexPath:indexPath];
+        [self configureHeaderView:header forIndexPath:indexPath];
+        return header;
     }
 
     // Channel Detail
@@ -397,38 +514,9 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
     item.channel = theChannel;
     item.delegate = self;
 
-    if (theChannel.coverartThumbnail200URL) {
-        NSTimeInterval animationDuration = 0.15;
-        let timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
-        
-        @weakify(item);
-        [NSImage loadFromURL:theChannel.coverartThumbnail200URL
-            placeholderImage:NSImage.channelPlaceholder
-             prefetchHandler:^(NSImage *cachedImage) {
-                 @strongify(item);
-                 item.imageView.image = cachedImage;
-             }
-             fetchCompletion:^(NSImage *fetchedImage, BOOL isCached) {
-                 [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
-                     @strongify(item);
-                     context.duration = animationDuration;
-                     context.timingFunction = timingFunction;
-                     item.imageView.animator.alphaValue = 0;
-
-                 } completionHandler:^{
-                     @strongify(item);
-                     item.imageView.image = fetchedImage;
-
-                     [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
-                         @strongify(item);
-                         context.duration = animationDuration;
-                         context.timingFunction = timingFunction;
-                         item.imageView.animator.alphaValue = 1;
-
-                     } completionHandler:nil];
-                 }];
-             }];
-    }
+    [item.imageView setImageFromURL:theChannel.coverartThumbnail200URL
+                        placeholder:NSImage.channelPlaceholder
+                           animated:YES];
 
     return item;
 }
@@ -449,9 +537,7 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
 // MARK: - CCNChannelGridItemDetailViewDelegate
 
 - (void)gridItemDetailViewShouldClose:(CCNChannelGridItemDetailView *)detailView {
-    if (self.collectionView.selectionIndexPaths.count > 0) {
-        [self.collectionView deselectAll:self.collectionView.selectionIndexPaths];
-    }
+    [self collapseOpenDetailView];
 }
 
 @end

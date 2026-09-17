@@ -7,9 +7,11 @@
 
 #import "NSColor+Podlive.h"
 #import "NSImage+Podlive.h"
+#import "NSTextField+Tools.h"
 
-static const CGFloat kAvatarImageEdgeLength = 128.0;
-static const CGFloat kAvatarImageViewEdgeLength = 64.0;
+// One size for the picture and for the view that shows it. Two of them meant a 128 point image
+// drawn into a 64 point view, so only its middle was ever visible.
+static const CGFloat kAvatarEdgeLength = 64.0;
 
 @interface CCNUserInfoView ()
 @property (nonatomic, strong) NSImageView *avatar;
@@ -34,15 +36,18 @@ static const CGFloat kAvatarImageViewEdgeLength = 64.0;
 }
 
 - (void)setupUI {
-    let avatarImage = [NSImage anonymousAvatarWithSize:NSMakeSize(kAvatarImageEdgeLength, kAvatarImageEdgeLength)];
+    let avatarImage = [NSImage anonymousAvatarWithSize:NSMakeSize(kAvatarEdgeLength, kAvatarEdgeLength)];
     let avatar = [NSImageView imageViewWithImage:avatarImage];
     avatar.translatesAutoresizingMaskIntoConstraints = NO;
     avatar.wantsLayer = YES;
     avatar.imageFrameStyle = NSImageFrameNone;
-    avatar.layer.cornerRadius = kAvatarImageViewEdgeLength/2;
+    avatar.imageScaling = NSImageScaleProportionallyUpOrDown;
+    avatar.layer.cornerRadius = kAvatarEdgeLength/2;
     avatar.layer.masksToBounds = YES;
     avatar.layer.borderWidth = 2.0;
-    avatar.layer.borderColor = NSColor.userLoggedOutStatusColor.CGColor;
+    avatar.layer.borderColor = (CCNUserManager.sharedManager.userIsAuthenticated
+                                ? NSColor.userLoggedInStatusColor.CGColor
+                                : NSColor.userLoggedOutStatusColor.CGColor);
     self.avatar = avatar;
     [self addSubview:self.avatar];
 
@@ -124,7 +129,7 @@ static const CGFloat kAvatarImageViewEdgeLength = 64.0;
     [NSLayoutConstraint activateConstraints:@[
         [self.avatar.topAnchor constraintEqualToAnchor:self.avatar.superview.topAnchor constant:kOuterEdgeMargin],
         [self.avatar.centerXAnchor constraintEqualToAnchor:self.avatar.superview.centerXAnchor],
-        [self.avatar.widthAnchor constraintEqualToConstant:kAvatarImageViewEdgeLength],
+        [self.avatar.widthAnchor constraintEqualToConstant:kAvatarEdgeLength],
         [self.avatar.heightAnchor constraintEqualToAnchor:self.avatar.widthAnchor],
 
         [self.usernameLabel.topAnchor constraintEqualToAnchor:self.avatar.bottomAnchor constant:kOuterEdgeMargin],
@@ -154,17 +159,11 @@ static const CGFloat kAvatarImageViewEdgeLength = 64.0;
 // MARK: - Helper
 
 - (NSTextField *)defaultTextField {
-    let _textField = NSTextField.new;
-    _textField.translatesAutoresizingMaskIntoConstraints = NO;
-    _textField.font            = [NSFont systemFontOfSize:NSFont.systemFontSize];
-    _textField.textColor       = NSColor.textColor;
-    _textField.backgroundColor = NSColor.clearColor;
-    _textField.wantsLayer      = YES;
-    _textField.selectable      = NO;
-    _textField.editable        = NO;
-    _textField.bordered        = NO;
+    let textField = NSTextField.podliveLabel;
+    textField.font      = [NSFont systemFontOfSize:NSFont.systemFontSize];
+    textField.textColor = NSColor.textColor;
 
-    return _textField;
+    return textField;
 }
 
 @end

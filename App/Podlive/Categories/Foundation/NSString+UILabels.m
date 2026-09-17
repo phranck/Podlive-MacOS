@@ -25,47 +25,11 @@
     return _string;
 }
 
-+ (NSString *)abort {
-    static dispatch_once_t onceToken;
-    static NSString *_string = nil;
-    dispatch_once(&onceToken, ^{
-        _string = NSLocalizedString(@"Abort", @"Button Label");
-    });
-    return _string;
-}
-
-+ (NSString *)next {
-    static dispatch_once_t onceToken;
-    static NSString *_string = nil;
-    dispatch_once(&onceToken, ^{
-        _string = NSLocalizedString(@"Next", @"Button Label");
-    });
-    return _string;
-}
-
-+ (NSString *)previous {
-    static dispatch_once_t onceToken;
-    static NSString *_string = nil;
-    dispatch_once(&onceToken, ^{
-        _string = NSLocalizedString(@"Previous", @"Button Label");
-    });
-    return _string;
-}
-
 + (NSString *)remove {
     static dispatch_once_t onceToken;
     static NSString *_string = nil;
     dispatch_once(&onceToken, ^{
         _string = NSLocalizedString(@"Delete", @"Button Label");
-    });
-    return _string;
-}
-
-+ (NSString *)save {
-    static dispatch_once_t onceToken;
-    static NSString *_string = nil;
-    dispatch_once(&onceToken, ^{
-        _string = NSLocalizedString(@"Save", @"Button Label");
     });
     return _string;
 }

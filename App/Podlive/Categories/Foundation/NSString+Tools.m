@@ -9,11 +9,11 @@
 
 
 NSString* HEXStringOfCArray(unsigned char *cArray, CC_LONG length) {
-    NSString *hexString = [[NSString alloc] init];
-    for (int i = 0; i < length; i++) {
-        hexString = [hexString stringByAppendingFormat:@"%02x", cArray[i]];
+    NSMutableString *hexString = [NSMutableString stringWithCapacity:length * 2];
+    for (CC_LONG index = 0; index < length; index++) {
+        [hexString appendFormat:@"%02x", cArray[index]];
     }
-    return hexString;
+    return [hexString copy];
 }
 
 // MARK: - CCNAdditions
@@ -28,10 +28,6 @@ NSString* HEXStringOfCArray(unsigned char *cArray, CC_LONG length) {
     unsigned mask = (flag ? NSCaseInsensitiveSearch : 0);
     NSRange range = [self rangeOfString:aString options:mask];
     return (range.length > 0);
-}
-
-- (BOOL)isValidURL {
-    return ([NSURL URLWithString:self] != nil);
 }
 
 - (BOOL)isValidEmailAddress {
@@ -55,48 +51,6 @@ NSString* HEXStringOfCArray(unsigned char *cArray, CC_LONG length) {
     return ![self isEmptyString];
 }
 
-- (NSString *)removeTabsAndReturns {
-    NSScanner *scanner = [NSScanner scannerWithString:self];
-    NSCharacterSet *charSet = [NSCharacterSet characterSetWithCharactersInString:@"\n\r\t"];
-
-    NSMutableString *outputString = [NSMutableString string];
-    NSString *temp;
-    while ([scanner scanUpToCharactersFromSet:charSet intoString:&temp]) {
-        [outputString appendString:temp];
-    }
-
-    return [outputString copy];
-}
-
-- (NSString *)newlineToCR {
-    NSMutableString *str = [NSMutableString stringWithString:self];
-    [str replaceOccurrencesOfString:@"\n" withString:@"\r"
-                            options:NSLiteralSearch
-                              range:NSMakeRange(0, [str length])];
-    return [str copy];
-}
-
-- (NSArray *)componentsSeparatedByString:(NSString *)separatorString ignoringEmptyComponents:(BOOL)ignoringEmptyComponents {
-    NSArray *components = [self componentsSeparatedByString:separatorString];
-
-    if (ignoringEmptyComponents == YES) {
-        NSMutableArray *nonEmptyComponents = [NSMutableArray array];
-        for (NSString *content in components) {
-            if (content && ![[content stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] isEqualToString:@""]) {
-                [nonEmptyComponents addObject:content];
-            }
-        }
-        components = [NSArray arrayWithArray:nonEmptyComponents];
-    }
-    
-    return components;
-}
-
-- (NSString *)stringByTrimmingCharacters {
-    return [self stringByTrimmingCharactersInSet:[NSCharacterSet characterSetWithRange:NSMakeRange(0, [self length])]];
-}
-
-
 - (NSString *)sha256HEX {
     const char *cStr = [self UTF8String];
     unsigned char result[CC_SHA256_DIGEST_LENGTH];
@@ -104,34 +58,11 @@ NSString* HEXStringOfCArray(unsigned char *cArray, CC_LONG length) {
     return HEXStringOfCArray(result, CC_SHA256_DIGEST_LENGTH);
 }
 
-- (NSString*)hmacMD5WithSecret:(NSString*)aSecret {
-    const char *cAuthPassword = [aSecret cStringUsingEncoding:NSASCIIStringEncoding];
-    CC_LONG cAuthPasswordLength = (CC_LONG)strlen(cAuthPassword);
-
-    const char *cDataString = [self cStringUsingEncoding:NSASCIIStringEncoding];
-    CC_LONG cDataStringLength = (CC_LONG)strlen(cDataString);
-
-    unsigned char digest[CC_MD5_DIGEST_LENGTH];
-
-    CCHmac(kCCHmacAlgMD5,               /* kCCHmacAlgSHA1, kCCHmacAlgMD5 */
-           cAuthPassword,
-           cAuthPasswordLength,         /* length of key in bytes */
-           cDataString,
-           cDataStringLength,           /* length of data in bytes */
-           digest);
-
-    return HEXStringOfCArray(digest, CC_MD5_DIGEST_LENGTH);
-}
-
 - (NSString*)SHA1String {
     unsigned char digest[CC_SHA1_DIGEST_LENGTH];
     NSData *stringBytes = [self dataUsingEncoding:NSUTF8StringEncoding];
     if (CC_SHA1([stringBytes bytes], (CC_LONG)[stringBytes length], digest)) {
-        NSMutableString *output = [NSMutableString stringWithCapacity:CC_SHA1_DIGEST_LENGTH * 2];
-        for (int i = 0; i < CC_SHA1_DIGEST_LENGTH; i++) {
-            [output appendFormat:@"%02x", digest[i]];
-        }
-        return output;
+        return HEXStringOfCArray(digest, CC_SHA1_DIGEST_LENGTH);
     }
     return nil;
 }

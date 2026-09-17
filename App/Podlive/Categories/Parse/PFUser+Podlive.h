@@ -9,7 +9,6 @@
 
 @interface PFUser (Podlive)
 
-@property (nonnull, nonatomic, readonly) NSString *userId;
 @property (nullable, nonatomic, readonly) NSArray<NSString *> *channelIds;
 
 @property (nonatomic, readonly) BOOL hasSubscribedChannels;

@@ -4,14 +4,13 @@
 //
 
 #import "CCNPreferencesAudio.h"
-#import "CCNPreferencesWindowControllerProtocol.h"
+#import "NSImage+Podlive.h"
 
 #import "NSUserDefaults+Podlive.h"
 
-@interface CCNPreferencesAudio () <CCNPreferencesWindowControllerProtocol>
-@property (weak) IBOutlet NSTextField *volumeLabel;
-@property (weak) IBOutlet NSTextField *volumeDescriptionLabel;
-@property (weak) IBOutlet NSPopUpButton *volumePopup;
+@interface CCNPreferencesAudio ()
+@property (nonatomic, strong) NSPopUpButton *volumePopup;
+@property (nonatomic, strong) NSTextField *volumeDescriptionLabel;
 @end
 
 @implementation CCNPreferencesAudio
@@ -26,22 +25,34 @@
 }
 
 - (void)viewDidLoad {
-    [self setupUI];
-
     [super viewDidLoad];
+
+    [self setupUI];
 }
 
 - (void)setupUI {
-    self.volumeLabel.stringValue = NSLocalizedString(@"Save Volume Level", @"Volume Level Selector Label");
-
-
-    [self.volumePopup removeAllItems];
-    [self.volumePopup addItemsWithTitles:@[
+    let volumePopup = NSPopUpButton.new;
+    volumePopup.translatesAutoresizingMaskIntoConstraints = NO;
+    [volumePopup addItemsWithTitles:@[
         NSLocalizedString(@"Globally", @"Volume Level Selector Item"),
         NSLocalizedString(@"Per Podcast", @"Volume Level Selector Item")
     ]];
-    self.volumePopup.target = self;
-    self.volumePopup.action = @selector(volumePopupAction:);
+    volumePopup.target = self;
+    volumePopup.action = @selector(volumePopupAction:);
+    self.volumePopup = volumePopup;
+
+    [self.settingsGrid addRowWithViews:@[
+        [CCNPreferencesBase settingsLabelWithString:NSLocalizedString(@"Save Volume Level", @"Volume Level Selector Label")],
+        volumePopup
+    ]];
+
+
+    // The description sits under the popup rather than beside it, so the empty cell keeps it out of the
+    // label column.
+    let volumeDescriptionLabel = [CCNPreferencesBase settingsDescriptionWithString:@""];
+    self.volumeDescriptionLabel = volumeDescriptionLabel;
+
+    [self.settingsGrid addRowWithViews:@[ NSGridCell.emptyContentView, volumeDescriptionLabel ]];
 
     [self updateUI];
 }
@@ -56,8 +67,7 @@
 // MARK: - Actions
 
 - (IBAction)volumePopupAction:(NSPopUpButton *)sender {
-    let defaults = NSUserDefaults.standardUserDefaults;
-    defaults.volumeLevelPersistenceBehaviour = [sender indexOfSelectedItem];
+    NSUserDefaults.standardUserDefaults.volumeLevelPersistenceBehaviour = sender.indexOfSelectedItem;
 
     [self updateUI];
 }
@@ -65,27 +75,24 @@
 // MARK: - Helper
 
 - (NSString *)descriptionForVolumeLevelPersistenceBehaviour:(CCNPlayerVolumeLevelPersistenceBehaviour)behaviour {
-    NSString *desc = nil;
     switch (behaviour) {
         case CCNPlayerVolumeLevelPersistenceBehaviourGlobal:
-            desc = NSLocalizedString(@"The current volume level will be saved globally for all channels.", @"Prefs: Volume Level Description");
-            break;
+            return NSLocalizedString(@"The current volume level will be saved globally for all channels.", @"Prefs: Volume Level Description");
+
         case CCNPlayerVolumeLevelPersistenceBehaviourPerChannel:
-            desc = NSLocalizedString(@"The current volume level of a streaming channel will be saved separately for this channel only.\n\nSwitching to another streaming channel adjusts the volume level automatically.", @"Prefs: Volume Level Description");
-            break;
+            return NSLocalizedString(@"The current volume level of a streaming channel will be saved separately for this channel only.\n\nSwitching to another streaming channel adjusts the volume level automatically.", @"Prefs: Volume Level Description");
     }
-    return desc;
 }
 
-#pragma mark - CCNPreferencesWindowControllerDelegate
+// MARK: - CCNPreferencesWindowControllerProtocol
 
 - (NSString *)preferenceIdentifier  { return self.preferencesIdentifier; }
-- (NSString *)preferenceTitle       { return NSLocalizedString( @"Audio", @"Preferences ViewController Title"); }
+- (NSString *)preferenceTitle       { return NSLocalizedString(@"Audio", @"Preferences ViewController Title"); }
 
 - (NSImage *)preferenceIcon {
-    let image = [NSImage imageNamed:@"prefs-audio"];
-    [image setTemplate:YES];
-    return image;
+    return [NSImage hierarchicalSymbolNamed:@"speaker.wave.2"
+                                  pointSize:kCCNToolbarSymbolPointSize
+                                description:NSLocalizedString(@"Audio settings", @"Preferences toolbar symbol")];
 }
 
 @end

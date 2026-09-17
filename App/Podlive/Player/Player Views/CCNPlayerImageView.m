@@ -16,7 +16,7 @@
 }
 
 - (instancetype)initWithSize:(NSSize)viewSize {
-    return [[[self class] alloc] initWithSize:viewSize imageType:CCNPlayerImageTypeUndefined];
+    return [self initWithSize:viewSize imageType:CCNPlayerImageTypeUndefined];
 }
 
 + (instancetype)viewWithSize:(NSSize)viewSize imageType:(CCNPlayerImageType)imageType {

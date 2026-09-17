@@ -4,211 +4,81 @@
 //
 
 #import "NSColor+Podlive.h"
-#import "NSAppearance+Podlive.h"
+
+// The player bar draws in one colour throughout, and these are the two weights it uses besides full
+// strength: a control under the pointer, and the empty part of the volume slider.
+static const CGFloat kPlayerHoverAlpha = 0.6;
+static const CGFloat kPlayerTrackAlpha = 0.25;
+
+// The ring around the avatar is the system green taken down: less saturated so it sits beside a
+// photograph rather than shouting over it, and a little darker so it does not glow.
+static const CGFloat kSignedInSaturationScale = 0.55;
+static const CGFloat kSignedInBrightnessScale = 0.85;
 
 @implementation NSColor (Podlive)
 
-// MARK: - General
-+ (NSColor *)podliveBaseColor{
-    return PodliveDefaultStyleKit.podliveBaseColor;
-}
+// MARK: - Account status
 
-+ (NSColor *)trialRemainingColor {
-    return PodliveDefaultStyleKit.trialRemainingColor;
-}
-
-// MARK: - Window Toolbar
 + (NSColor *)userLoggedInStatusColor {
-    var _color = (NSColor *)nil;
-    switch (NSAppearance.applicationAppearance) {
-        case CCNApplicationAppearanceAqua: _color = PodliveDefaultStyleKit.userLoggedInStatusColor; break;
-        case CCNApplicationAppearanceDark: _color = PodliveDefaultStyleKit.userLoggedInStatusDarkColor; break;
-    }
-    return _color;
+    return [NSColor colorWithName:@"PodliveSignedIn" dynamicProvider:^NSColor *(NSAppearance *appearance) {
+        // The system green differs between the appearances, so it is read inside the one being drawn
+        // and taken down from there rather than from a fixed pair of numbers.
+        __block NSColor *mutedGreen = nil;
+        [appearance performAsCurrentDrawingAppearance:^{
+            let systemGreen = [NSColor.systemGreenColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+            mutedGreen = [NSColor colorWithHue:systemGreen.hueComponent
+                                    saturation:systemGreen.saturationComponent * kSignedInSaturationScale
+                                    brightness:systemGreen.brightnessComponent * kSignedInBrightnessScale
+                                         alpha:systemGreen.alphaComponent];
+        }];
+
+        return mutedGreen;
+    }];
 }
 
 + (NSColor *)userLoggedOutStatusColor {
-    var _color = (NSColor *)nil;
-    switch (NSAppearance.applicationAppearance) {
-        case CCNApplicationAppearanceAqua: _color = PodliveDefaultStyleKit.userLoggedOutStatusColor; break;
-        case CCNApplicationAppearanceDark: _color = PodliveDefaultStyleKit.userLoggedOutStatusDarkColor; break;
-    }
-    return _color;
+    return NSColor.tertiaryLabelColor;
 }
 
-// MARK: - Window Toolbar
+// MARK: - Subscriptions
 
-+ (NSColor *)controlLightTextColor {
-    var _color = (NSColor *)nil;
-    switch (NSAppearance.applicationAppearance) {
-        case CCNApplicationAppearanceAqua: _color = PodliveDefaultStyleKit.controlTextColor; break;
-        case CCNApplicationAppearanceDark: _color = PodliveDefaultStyleKit.controlTextDarkColor; break;
-    }
-    return _color;
+// Podlive's own purple, not the system's. It marks a subscribed podcast, so it is a decision of the
+// app rather than something to follow the platform on. The lighter variant is for the dark appearance,
+// where the darker one disappears into the background.
++ (NSColor *)subscriptionColor {
+    return [NSColor colorWithName:@"PodliveSubscription" dynamicProvider:^NSColor *(NSAppearance *appearance) {
+        let aquaPurple = [NSColor colorWithSRGBRed:0.541 green:0.231 blue:0.608 alpha:1.0];
+        let matchedName = [appearance bestMatchFromAppearancesWithNames:@[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]];
+
+        return ([matchedName isEqualToString:NSAppearanceNameDarkAqua]
+                ? [aquaPurple highlightWithLevel:0.2]
+                : aquaPurple);
+    }];
 }
 
-// MARK: - Grid Items
+// MARK: - Channel detail
 
-+ (NSColor *)gridItemSubscriptionBadgeColor {
-    var _color = (NSColor *)nil;
-    switch (NSAppearance.applicationAppearance) {
-        case CCNApplicationAppearanceAqua: _color = PodliveDefaultStyleKit.gridItemSubscriptionBadgeColor; break;
-        case CCNApplicationAppearanceDark: _color = PodliveDefaultStyleKit.gridItemSubscriptionBadgeDarkColor; break;
-    }
-    return _color;
+// The separator colour is meant for a hairline between two panes and disappears against the panel. The
+// label colour at this weight reads as an edge without becoming a frame.
+static const CGFloat kChannelDetailBorderAlpha = 0.35;
+
++ (NSColor *)channelDetailBorderColor {
+    return [NSColor.labelColor colorWithAlphaComponent:kChannelDetailBorderAlpha];
 }
 
-+ (NSColor *)gridItemSelectionForegroundColor {
-    var _color = (NSColor *)nil;
-    switch (NSAppearance.applicationAppearance) {
-        case CCNApplicationAppearanceAqua: _color = PodliveDefaultStyleKit.gridItemSelectionForegroundColor; break;
-        case CCNApplicationAppearanceDark: _color = PodliveDefaultStyleKit.gridItemSelectionForegroundDarkColor; break;
-    }
-    return _color;
-}
-
-+ (NSColor *)gridItemSelectionBackgroundColor {
-    var _color = (NSColor *)nil;
-    switch (NSAppearance.applicationAppearance) {
-        case CCNApplicationAppearanceAqua: _color = PodliveDefaultStyleKit.gridItemSelectionBackgroundColor; break;
-        case CCNApplicationAppearanceDark: _color = PodliveDefaultStyleKit.gridItemSelectionBackgroundDarkColor; break;
-    }
-    return _color;
-}
-
-+ (NSColor *)gridItemDetailMarkerColor {
-    var _color = (NSColor *)nil;
-    switch (NSAppearance.applicationAppearance) {
-        case CCNApplicationAppearanceAqua: _color = PodliveDefaultStyleKit.gridItemDetailMarkerColor; break;
-        case CCNApplicationAppearanceDark: _color = PodliveDefaultStyleKit.gridItemDetailMarkerDarkColor; break;
-    }
-    return _color;
-}
-
-// MARK: - Grid Section
-
-+ (NSColor *)gridSectionHeaderColor {
-    var _color = (NSColor *)nil;
-    switch (NSAppearance.applicationAppearance) {
-        case CCNApplicationAppearanceAqua: _color = PodliveDefaultStyleKit.gridSectionHeaderColor; break;
-        case CCNApplicationAppearanceDark: _color = PodliveDefaultStyleKit.gridSectionHeaderDarkColor; break;
-    }
-    return _color;
-}
-
-+ (NSColor *)gridSectionHeaderTextColor {
-    var _color = (NSColor *)nil;
-    switch (NSAppearance.applicationAppearance) {
-        case CCNApplicationAppearanceAqua: _color = PodliveDefaultStyleKit.gridSectionHeaderTextColor; break;
-        case CCNApplicationAppearanceDark: _color = PodliveDefaultStyleKit.gridSectionHeaderTextDarkColor; break;
-    }
-    return _color;
-}
-
-// MARK: - Grid DetailView
-
-+ (NSColor *)gridItemDetailColor {
-    var _color = (NSColor *)nil;
-    switch (NSAppearance.applicationAppearance) {
-        case CCNApplicationAppearanceAqua: _color = PodliveDefaultStyleKit.gridItemDetailColor;  break;
-        case CCNApplicationAppearanceDark: _color = PodliveDefaultStyleKit.gridItemDetailDarkColor; break;
-    }
-    return _color;
-}
-
-+ (NSColor *)gridItemDetailTextColor {
-    var _color = (NSColor *)nil;
-    switch (NSAppearance.applicationAppearance) {
-        case CCNApplicationAppearanceAqua: _color = PodliveDefaultStyleKit.gridItemDetailTextColor; break;
-        case CCNApplicationAppearanceDark: _color = PodliveDefaultStyleKit.gridItemDetailTextDarkColor; break;
-    }
-    return _color;
-}
-
-+ (NSColor *)gridItemDetailTopLineColor {
-    var _color = (NSColor *)nil;
-    switch (NSAppearance.applicationAppearance) {
-        case CCNApplicationAppearanceAqua: _color = PodliveDefaultStyleKit.gridItemDetailTopLineColor; break;
-        case CCNApplicationAppearanceDark: _color = PodliveDefaultStyleKit.gridItemDetailTopLineDarkColor; break;
-    }
-    return _color;
-}
-
-+ (NSColor *)gridItemDetailBottomLineColor {
-    var _color = (NSColor *)nil;
-    switch (NSAppearance.applicationAppearance) {
-        case CCNApplicationAppearanceAqua: _color = PodliveDefaultStyleKit.gridItemDetailBottomLineColor; break;
-        case CCNApplicationAppearanceDark: _color = PodliveDefaultStyleKit.gridItemDetailBottomLineDarkColor; break;
-    }
-    return _color;
-}
 
 // MARK: - Player
 
-+ (NSColor *)playerBackgroundColor {
-    var _color = (NSColor *)nil;
-    switch (NSAppearance.applicationAppearance) {
-        case CCNApplicationAppearanceAqua: _color = PodliveDefaultStyleKit.playerBackgroundColor; break;
-        case CCNApplicationAppearanceDark: _color = PodliveDefaultStyleKit.playerBackgroundDarkColor; break;
-    }
-    return _color;
++ (NSColor *)playerForegroundColor {
+    return NSColor.controlTextColor;
 }
 
-+ (NSColor *)playerTextColor {
-    var _color = (NSColor *)nil;
-    switch (NSAppearance.applicationAppearance) {
-        case CCNApplicationAppearanceAqua: _color = PodliveDefaultStyleKit.playerTextColor; break;
-        case CCNApplicationAppearanceDark: _color = PodliveDefaultStyleKit.playerTextDarkColor; break;
-    }
-    return _color;
++ (NSColor *)playerForegroundHoverColor {
+    return [NSColor.controlTextColor colorWithAlphaComponent:kPlayerHoverAlpha];
 }
 
-+ (NSColor *)playerLightenColor {
-    var _color = (NSColor *)nil;
-    switch (NSAppearance.applicationAppearance) {
-        case CCNApplicationAppearanceAqua: _color = PodliveDefaultStyleKit.playerLightenColor; break;
-        case CCNApplicationAppearanceDark: _color = PodliveDefaultStyleKit.playerLightenDarkColor; break;
-    }
-    return _color;
-}
-
-+ (NSColor *)playerDarkenColor {
-    var _color = (NSColor *)nil;
-    switch (NSAppearance.applicationAppearance) {
-        case CCNApplicationAppearanceAqua: _color = PodliveDefaultStyleKit.playerDarkenColor; break;
-        case CCNApplicationAppearanceDark: _color = PodliveDefaultStyleKit.playerDarkenDarkColor; break;
-    }
-    return _color;
-}
-
-
-
-// MARK: - Player Controls
-+ (NSColor *)playerButtonBackgroundColor {
-    var _color = (NSColor *)nil;
-    switch (NSAppearance.applicationAppearance) {
-        case CCNApplicationAppearanceAqua: _color = PodliveDefaultStyleKit.playerButtonBackgroundColor; break;
-        case CCNApplicationAppearanceDark: _color = PodliveDefaultStyleKit.playerButtonBackgroundDarkColor; break;
-    }
-    return _color;
-}
-
-+ (NSColor *)playerButtonBorderColor {
-    var _color = (NSColor *)nil;
-    switch (NSAppearance.applicationAppearance) {
-        case CCNApplicationAppearanceAqua: _color = PodliveDefaultStyleKit.playerButtonBorderColor; break;
-        case CCNApplicationAppearanceDark: _color = PodliveDefaultStyleKit.playerButtonBorderDarkColor; break;
-    }
-    return _color;
-}
-
-+ (NSColor *)playerButtonHighlightColor{
-    var _color = (NSColor *)nil;
-    switch (NSAppearance.applicationAppearance) {
-        case CCNApplicationAppearanceAqua: _color = PodliveDefaultStyleKit.playerButtonHighlightColor; break;
-        case CCNApplicationAppearanceDark: _color = PodliveDefaultStyleKit.playerButtonHighlightDarkColor; break;
-    }
-    return _color;
++ (NSColor *)playerTrackColor {
+    return [NSColor.controlTextColor colorWithAlphaComponent:kPlayerTrackAlpha];
 }
 
 @end

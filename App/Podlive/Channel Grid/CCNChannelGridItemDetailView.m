@@ -9,13 +9,14 @@
 #import "CCNChannelGridItem.h"
 #import "CCNChannel.h"
 #import "CCNChannelGridFlowLayout.h"
-#import "CCNImageCache.h"
 
 #import "NSButton+Tools.h"
 #import "NSColor+Podlive.h"
 #import "NSFont+Podlive.h"
 #import "NSImage+Podlive.h"
 #import "NSImage+Tools.h"
+#import "NSImageView+Podlive.h"
+#import "NSTextField+Tools.h"
 
 
 static const CGFloat kCCNChannelGridItemArrowHeight = 11.0;
@@ -24,14 +25,16 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
 
 
 @interface CCNChannelGridItemDetailView ()
+@property (nonatomic, strong) NSView *contentClip;
 @property (nonatomic, strong) NSView *container;
-@property (nonatomic, readonly) NSEdgeInsets containerEgeInset;
+@property (nonatomic, readonly) NSEdgeInsets containerEdgeInset;
+@property (nonatomic, readonly) CGFloat containerHeight;
 @property (nonatomic, readonly) NSSize arrowSize;
 
 @property (nonatomic, strong) NSImageView *coverart;
 @property (nonatomic, strong) NSTextField *title;
 @property (nonatomic, strong) NSTextField *author;
-@property (nonatomic, strong) NSTextField *channelDesription;
+@property (nonatomic, strong) NSTextField *channelDescriptionLabel;
 @property (nonatomic, strong) NSButton *websiteButton;
 @property (nonatomic, strong) NSButton *twitterButton;
 @property (nonatomic, strong) NSButton *chatButton;
@@ -39,13 +42,6 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
 @end
 
 @implementation CCNChannelGridItemDetailView
-
-- (instancetype)initWithFrame:(NSRect)frame {
-    self = [super initWithFrame:frame];
-    if (!self) return nil;
-
-    return self;
-}
 
 - (BOOL)performKeyEquivalent:(NSEvent *)event {
     if (event.keyCode == kVK_Escape) {
@@ -61,11 +57,17 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
 - (void)dealloc {
     CCNLogInfo(@"dealloc");
 
+    [self unbind:CCNSelectedItemFrameKeyPath];
+
     _channel = nil;
 }
 
 - (void)prepareForReuse {
     [super prepareForReuse];
+
+    // CCNChannelGridViewController binds this view to the layout every time it hands one out, and the
+    // binding keeps the layout observing a view that is on its way back into the reuse pool.
+    [self unbind:CCNSelectedItemFrameKeyPath];
 
     [self.coverart removeFromSuperview];
     self.coverart = nil;
@@ -76,8 +78,8 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
     [self.author removeFromSuperview];
     self.author = nil;
 
-    [self.channelDesription removeFromSuperview];
-    self.channelDesription = nil;
+    [self.channelDescriptionLabel removeFromSuperview];
+    self.channelDescriptionLabel = nil;
 
     [self.websiteButton removeFromSuperview];
     self.websiteButton = nil;
@@ -91,6 +93,9 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
     [self.container removeFromSuperview];
     self.container = nil;
 
+    [self.contentClip removeFromSuperview];
+    self.contentClip = nil;
+
     self.delegate = nil;
     self.selectedItemFrame = NSZeroRect;
 }
@@ -98,35 +103,36 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
 - (void)setupUI {
     @weakify(self);
 
+    // The layout animates this view's height between zero and kDetailViewExpandedHeight whilst its
+    // top edge stays put under the selected row. The contents keep their full height and ride the
+    // bottom edge, so everything above the top edge has to be cut off rather than drawn over the row.
+    self.layer.masksToBounds = YES;
+
+    // Cut off at the arrow's base rather than at its tip. The strip above that line holds nothing but
+    // the arrow, so anything shown there stands outside the shape the panel draws.
+    let contentClip = NSView.new;
+    contentClip.translatesAutoresizingMaskIntoConstraints = NO;
+    contentClip.clipsToBounds = YES;
+    self.contentClip = contentClip;
+    [self addSubview:self.contentClip];
+
     let container = NSView.new;
     container.translatesAutoresizingMaskIntoConstraints = NO;
     self.container = container;
-    [self addSubview:self.container];
+    [self.contentClip addSubview:self.container];
 
 
-    let coverart = NSImageView.new;
-    coverart.translatesAutoresizingMaskIntoConstraints = NO;
-    coverart.layer.cornerRadius  = 5.0;
-    coverart.layer.masksToBounds = YES;
-    coverart.imageScaling = NSImageScaleProportionallyUpOrDown;
-    self.coverart = coverart;
+    self.coverart = NSImageView.podliveRoundedImageView;
     [self.container addSubview:self.coverart];
 
-    [NSImage loadFromURL:self.channel.coverartThumbnail200URL
-        placeholderImage:NSImage.channelPlaceholder
-         prefetchHandler:^(NSImage *cachedImage) {
-             @strongify(self);
-             self.coverart.image = cachedImage;
-         }
-         fetchCompletion:^(NSImage *fetchedImage, BOOL isCached) {
-             @strongify(self);
-             self.coverart.image = fetchedImage;
-         }];
-    
-    
+    [self.coverart setImageFromURL:self.channel.coverartThumbnail200URL
+                       placeholder:NSImage.channelPlaceholder
+                          animated:NO];
+
+
     let title = [self defaultTextField];
     title.font = [NSFont fontWithName:NSFont.podliveBoldFontName size:26.0];
-    title.textColor = NSColor.gridItemDetailTextColor;
+    title.textColor = NSColor.labelColor;
     title.stringValue = self.channel.name;
     title.lineBreakMode = NSLineBreakByTruncatingMiddle;
     [title sizeToFit];
@@ -148,15 +154,15 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
 
 
     if (self.channel.channelDescription) {
-        let channelDesription = [self defaultTextField];
-        channelDesription.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:16.0];
-        channelDesription.textColor = NSColor.gridItemDetailTextColor;
-        channelDesription.stringValue = [self.channel.channelDescription copy];
-        channelDesription.usesSingleLineMode = NO;
-        channelDesription.maximumNumberOfLines = 7;
-        [channelDesription sizeToFit];
-        self.channelDesription = channelDesription;
-        [self.container addSubview:self.channelDesription];
+        let channelDescriptionLabel = [self defaultTextField];
+        channelDescriptionLabel.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:16.0];
+        channelDescriptionLabel.textColor = NSColor.labelColor;
+        channelDescriptionLabel.stringValue = [self.channel.channelDescription copy];
+        channelDescriptionLabel.usesSingleLineMode = NO;
+        channelDescriptionLabel.maximumNumberOfLines = 7;
+        [channelDescriptionLabel sizeToFit];
+        self.channelDescriptionLabel = channelDescriptionLabel;
+        [self.container addSubview:self.channelDescriptionLabel];
     }
 
 
@@ -196,14 +202,30 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
 - (void)setupConstraints {
     var constraints = NSMutableArray.new;
 
+    // For the first frames of the animation the panel is shorter than the arrow, and the strip below
+    // it has no room at all. The height gives way before the top edge does, so it stays at nothing
+    // rather than going negative.
+    let clipTopConstraint = [self.contentClip.topAnchor constraintEqualToAnchor:self.topAnchor
+                                                                       constant:self.arrowSize.height];
+    clipTopConstraint.priority = NSLayoutPriorityRequired - 1;
+
     [constraints addObjectsFromArray:@[
-        [self.container.topAnchor constraintLessThanOrEqualToAnchor:self.topAnchor constant:self.arrowSize.height],
-        [self.container.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
-        [self.container.leftAnchor constraintEqualToAnchor:self.leftAnchor],
-        [self.container.rightAnchor constraintEqualToAnchor:self.rightAnchor],
+        clipTopConstraint,
+        [self.contentClip.heightAnchor constraintGreaterThanOrEqualToConstant:0.0],
+        [self.contentClip.leftAnchor constraintEqualToAnchor:self.leftAnchor],
+        [self.contentClip.rightAnchor constraintEqualToAnchor:self.rightAnchor],
+        [self.contentClip.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
+
+        // Pinned to the bottom edge at its full height rather than stretched between both edges. The
+        // bottom edge is the one the animation moves, so the contents travel with it at their proper
+        // size and disappear behind the top edge instead of being squashed flat.
+        [self.container.bottomAnchor constraintEqualToAnchor:self.contentClip.bottomAnchor],
+        [self.container.heightAnchor constraintEqualToConstant:self.containerHeight],
+        [self.container.leftAnchor constraintEqualToAnchor:self.contentClip.leftAnchor],
+        [self.container.rightAnchor constraintEqualToAnchor:self.contentClip.rightAnchor],
 
         [self.coverart.centerYAnchor constraintEqualToAnchor:self.coverart.superview.centerYAnchor],
-        [self.coverart.leftAnchor constraintEqualToAnchor:self.coverart.superview.leftAnchor constant:self.containerEgeInset.left],
+        [self.coverart.leftAnchor constraintEqualToAnchor:self.coverart.superview.leftAnchor constant:self.containerEdgeInset.left],
         [self.coverart.heightAnchor constraintEqualToConstant:self.imageEdgeLength],
         [self.coverart.widthAnchor constraintEqualToAnchor:self.coverart.heightAnchor],
 
@@ -226,13 +248,13 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
         bottomAnchor = self.author.bottomAnchor;
     }
 
-    if (self.channelDesription) {
+    if (self.channelDescriptionLabel) {
         [constraints addObjectsFromArray:@[
-            [self.channelDesription.topAnchor constraintEqualToAnchor:bottomAnchor constant:kInnerEdgeMargin],
-            [self.channelDesription.leftAnchor constraintEqualToAnchor:leftAnchor],
-            [self.channelDesription.rightAnchor constraintEqualToAnchor:self.channelDesription.superview.rightAnchor constant:-self.containerEgeInset.right],
+            [self.channelDescriptionLabel.topAnchor constraintEqualToAnchor:bottomAnchor constant:kInnerEdgeMargin],
+            [self.channelDescriptionLabel.leftAnchor constraintEqualToAnchor:leftAnchor],
+            [self.channelDescriptionLabel.rightAnchor constraintEqualToAnchor:self.channelDescriptionLabel.superview.rightAnchor constant:-self.containerEdgeInset.right],
         ]];
-        bottomAnchor = self.channelDesription.bottomAnchor;
+        bottomAnchor = self.channelDescriptionLabel.bottomAnchor;
     }
 
     if (self.websiteButton) {
@@ -269,13 +291,19 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
 
 // MARK: - Custom Accessors
 
-- (NSEdgeInsets)containerEgeInset {
-    let containerEgeInset = NSEdgeInsetsMake(20.0, 20.0, 20.0, 20.0);
-    return containerEgeInset;
+- (NSEdgeInsets)containerEdgeInset {
+    let containerEdgeInset = NSEdgeInsetsMake(20.0, 20.0, 20.0, 20.0);
+    return containerEdgeInset;
+}
+
+// What is left of the fully expanded view once the arrow has its strip at the top. The contents keep
+// this height for the whole animation, which is what lets them slide rather than compress.
+- (CGFloat)containerHeight {
+    return kDetailViewExpandedHeight - self.arrowSize.height;
 }
 
 - (CGFloat)imageEdgeLength {
-    let imageEdgeLength = kDetailViewExpandedHeight - (self.containerEgeInset.top + self.containerEgeInset.bottom + self.arrowSize.height);
+    let imageEdgeLength = self.containerHeight - (self.containerEdgeInset.top + self.containerEdgeInset.bottom);
     return imageEdgeLength;
 }
 
@@ -294,21 +322,16 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
 // MARK: - Helper
 
 - (NSTextField *)defaultTextField {
-    let _textField = NSTextField.new;
-    _textField.translatesAutoresizingMaskIntoConstraints = NO;
-    _textField.wantsLayer = YES;
-    _textField.textColor = NSColor.textColor;
-    _textField.backgroundColor = NSColor.clearColor;
-    _textField.bordered = NO;
-    _textField.editable = NO;
-    _textField.selectable = YES;
+    let textField = NSTextField.podliveLabel;
+    textField.textColor  = NSColor.textColor;
+    textField.selectable = YES;
 
-    return _textField;
+    return textField;
 }
 
 - (NSButton *)defaultButtonWithImageName:(NSString *)imageName {
     var _image = [NSImage imageNamed:imageName];
-    _image = [_image imageTintedWithColor:NSColor.gridItemDetailTextColor];
+    _image = [_image imageTintedWithColor:NSColor.labelColor];
     _image.size = NSMakeSize(24.0, 24.0);
 
     let _button = [NSButton buttonWithImage:_image actionHandler:nil];
@@ -321,17 +344,47 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
     return _button;
 }
 
+// One weight for the whole outline, the arrow included.
+static const CGFloat kPanelBorderWidth = 0.5;
+
 // MARK: - NSView Drawing
+
+// The panel is drawn again on every frame of the opening animation, because its arrow and its border
+// both follow the height it has reached.
+- (void)setFrameSize:(NSSize)newSize {
+    [super setFrameSize:newSize];
+
+    [self setNeedsDisplay:YES];
+}
+
+// The border comes in with the panel and goes out with it. Drawn at full strength from the first
+// frame it reads as a stripe across the grid, because for those frames the panel is a few points tall
+// and the line is all there is of it.
+- (CGFloat)borderOpacity {
+    let openHeight = kDetailViewExpandedHeight - self.arrowSize.height;
+    if (openHeight <= 0.0) {
+        return 1.0;
+    }
+
+    return MIN(MAX(NSHeight(self.bounds) / openHeight, 0.0), 1.0);
+}
 
 - (void)drawRect:(NSRect)dirtyRect {
     let itemCenterPoint = NSMakePoint(NSMinX(self.selectedItemFrame) + NSWidth(self.selectedItemFrame)/2, NSMinY(self.selectedItemFrame) + NSHeight(self.selectedItemFrame)/2);
-    let backgroundRect  = NSMakeRect(NSMinX(self.bounds), NSMinY(self.bounds), NSWidth(self.bounds)+2, NSHeight(self.bounds) - self.arrowSize.height);
+
+    // The view is shorter than the arrow for the first and last frames of the animation, and a
+    // negative height would leave the path inside out.
+    // Half of a stroke falls outside the line it follows, and the panel is clipped to its own bounds,
+    // so the bottom edge is kept half a line width inside them. Sitting on the boundary, half the
+    // border would be cut away and the bottom would come out at half the weight of the top.
+    let backgroundHeight = MAX(0.0, NSHeight(self.bounds) - self.arrowSize.height - kPanelBorderWidth / 2);
+    let backgroundRect   = NSMakeRect(NSMinX(self.bounds), NSMinY(self.bounds) + kPanelBorderWidth / 2, NSWidth(self.bounds)+2, backgroundHeight);
     let arrowLeftPoint  = NSMakePoint(itemCenterPoint.x - self.arrowSize.width/2, NSMaxY(backgroundRect));
     let arrowTopPoint   = NSMakePoint(itemCenterPoint.x, NSMaxY(self.bounds) - 1);
     let arrowRightPoint = NSMakePoint(itemCenterPoint.x + self.arrowSize.width/2, NSMaxY(backgroundRect));
 
     let backgroundPath = NSBezierPath.bezierPath;
-    backgroundPath.lineWidth = 0.5;
+    backgroundPath.lineWidth = kPanelBorderWidth;
 
     [backgroundPath moveToPoint:NSMakePoint(NSMinX(backgroundRect), NSMaxY(backgroundRect))];
     [backgroundPath lineToPoint:arrowLeftPoint];
@@ -346,20 +399,18 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
     [backgroundPath lineToPoint:NSMakePoint(NSMinX(backgroundRect), NSMinY(backgroundRect))];
     [backgroundPath closePath];
 
-    [[NSColor.gridItemDetailColor colorWithAlphaComponent:self.container.alphaValue] setFill];
+    [NSColor.controlBackgroundColor setFill];
     [backgroundPath fill];
 
-    [[NSColor.gridItemDetailTopLineColor colorWithAlphaComponent:self.container.alphaValue] setStroke];
+    // The alpha is set on the context rather than on the colour, so it multiplies the weight the
+    // border colour already carries instead of replacing it.
+    CGContextSaveGState(NSGraphicsContext.currentContext.CGContext);
+    CGContextSetAlpha(NSGraphicsContext.currentContext.CGContext, self.borderOpacity);
+
+    [NSColor.channelDetailBorderColor setStroke];
     [backgroundPath stroke];
 
-
-    let bottomLinePath = NSBezierPath.bezierPath;
-    bottomLinePath.lineWidth = 1;
-    [bottomLinePath moveToPoint:NSMakePoint(NSMinX(backgroundRect), NSMinY(backgroundRect)+bottomLinePath.lineWidth/2)];
-    [bottomLinePath lineToPoint:NSMakePoint(NSMaxX(backgroundRect), NSMinY(backgroundRect)+bottomLinePath.lineWidth/2)];
-
-    [[NSColor.gridItemDetailBottomLineColor colorWithAlphaComponent:self.container.alphaValue] setStroke];
-    [bottomLinePath stroke];
+    CGContextRestoreGState(NSGraphicsContext.currentContext.CGContext);
 }
 
 @end

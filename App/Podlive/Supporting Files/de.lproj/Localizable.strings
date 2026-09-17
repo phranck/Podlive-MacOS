@@ -226,19 +226,10 @@
 "Podcast Overview" = "Podcast Übersicht";
 
 /* Main Menu Item Title */
-"Find Next" = "Nächsten finden";
-
-/* Main Menu Item Title */
-"Find Previous" = "Vorherigen finden";
-
-/* Main Menu Item Title */
 "Find…" = "Finden…";
 
 /* Main Menu Item Title */
 "Find" = "Finden";
-
-/* Main Menu Item Title */
-"Jump to Selection" = "Springe zur Auswahl";
 
 /* nil */
 "Paste and Match Style" = "Einfügen und Stil beibehalten";
@@ -254,9 +245,6 @@
 
 /* Main Menu Item Title */
 "Subscribed Podcasts" = "Podcast Favoriten";
-
-/* Main Menu Item Title */
-"Use Selection for Find" = "Auswahl finden";
 
 /* The View menu */
 "View" = "Ansicht";
@@ -320,3 +308,27 @@
 "channel_state_message_live" = "'%@' ist jetzt live.";
 "channel_state_title_preshow" = "Neue Preshow";
 "channel_state_message_preshow" = "'%@' hat die Preshow gestartet.";
+
+/* Grid Section Header, singular */
+"%@ live stream" = "%@ Live Stream";
+
+/* Grid Section Header, plural */
+"%@ live streams" = "%@ Live Streams";
+
+/* Grid Section Header, singular */
+"%@ offline stream" = "%@ Offline Stream";
+
+/* Grid Section Header, plural */
+"%@ offline streams" = "%@ Offline Streams";
+
+/* Search Field Placeholder */
+"Search podcasts" = "Podcasts durchsuchen";
+
+/* Grid item overlay symbol */
+"Subscribe to this podcast" = "Zu den Favoriten hinzufügen";
+
+/* Grid item overlay symbol */
+"Unsubscribe from this podcast" = "Aus den Favoriten entfernen";
+
+/* Grid item badge */
+"Subscribed podcast" = "Favorit";

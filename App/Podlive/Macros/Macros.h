@@ -3,10 +3,13 @@
 //  Copyright (c) 2014 cocoa:naut. All rights reserved.
 //
 
-#ifndef CCNFoundation_ConsoleLogging_h
-#define CCNFoundation_ConsoleLogging_h
+#ifndef Podlive_Macros_h
+#define Podlive_Macros_h
 
+#import <Foundation/Foundation.h>
 #import <Availability.h>
+
+// MARK: - Console Logging
 
 // paste this: CONFIGURATION_$(CONFIGURATION)
 // over      : "Apple LLVM - Preprocessing" section on project "Build Settings"
@@ -30,9 +33,8 @@
     #define CCNBoolToString(boolValue)  ((void)0)
 #endif
 
-#endif
 
-
+// MARK: - String Constants
 
 // This #define simplifies the definition of external string constants.
 #define NSSTRING_CONSTANT(var) NSString *const var = @#var
@@ -41,7 +43,41 @@
 #define NSSTRING_CONTEXT(var) static NSString *var = @#var
 
 
+// MARK: - Singletons
 
-// ObjC Typ Inference
+NS_INLINE NSException *CCNSingletonInitException(Class singletonClass, NSString *accessorName) {
+    NSString *reason = [NSString stringWithFormat:@"'%@' is a Singleton, and you must NOT init manually! Use +%@ instead.",
+                        NSStringFromClass(singletonClass), accessorName];
+    return [NSException exceptionWithName:NSInternalInconsistencyException reason:reason userInfo:nil];
+}
+
+/**
+ Writes the shared accessor named `accessorName` plus the two initialisers that turn a manual init
+ into an exception. Place it inside the `@implementation` and supply `-initSingleton`, which is where
+ the class does its own setup.
+ */
+#define CCN_SINGLETON(accessorName)                                             \
++ (instancetype)accessorName {                                                  \
+    static dispatch_once_t _onceToken;                                          \
+    static id _sharedInstance;                                                  \
+    dispatch_once(&_onceToken, ^{                                               \
+        _sharedInstance = [[self alloc] initSingleton];                         \
+    });                                                                         \
+    return _sharedInstance;                                                     \
+}                                                                               \
+                                                                                \
+- (instancetype)init {                                                          \
+    @throw CCNSingletonInitException(self.class, @#accessorName);               \
+}                                                                               \
+                                                                                \
+- (instancetype)initWithCoder:(NSCoder *)coder {                                \
+    @throw CCNSingletonInitException(self.class, @#accessorName);               \
+}
+
+
+// MARK: - Type Inference
+
 #define var __auto_type
 #define let const __auto_type
+
+#endif /* Podlive_Macros_h */

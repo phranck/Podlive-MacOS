@@ -9,7 +9,6 @@ typedef void (^CCNChannelGridFlowLayoutAnimationCompletion)(void);
 
 @property (readonly) NSRect selectedItemFrame;                                  // this property is bind to CCNChannelGridItemDetailView.selectedItemFrame and uses CCNSelectedItemFrameKeyPath constant
 @property (nonatomic, readonly) NSIndexPath *selectedIndexPath;
-@property (nonatomic, readonly) CGFloat expandedHeight;
 
 - (void)expandDetailViewAtIndexPath:(NSIndexPath *)indexPath completion:(CCNChannelGridFlowLayoutAnimationCompletion)completion;
 - (void)collapseDetailViewWithCompletion:(CCNChannelGridFlowLayoutAnimationCompletion)completion;

@@ -5,25 +5,22 @@
 
 #import "NSUserDefaults+Podlive.h"
 
-NSString *const CCNPrefFirstStart                          = @"IsFirstStart";
 NSString *const CCNPrefPlayerVolume                        = @"PlayerVolume";
 NSString *const CCNPrefVolumePersistanceBehaviour          = @"VolumePersistanceBehaviour";
 
 NSString *const CCNPrefChannelFilterCriteria               = @"ChannelFilterCriteria";
-NSString *const NSUserDefaultsChannelFilterCriteriaKeyPath = @"channelFilterCriteria";
+static NSString *const kInterfaceShapeKey                  = @"InterfaceShape";
 
 const float kDefaultPlayerVolume = 0.75;
 
+// One key per channel, all of them under the key the global volume already uses. A bare channel
+// identifier would put an opaque key at the top level of the defaults beside PlayerVolume and
+// ChannelFilterCriteria, where nothing says what it is or which code owns it.
+static NSString *CCNPlayerVolumeKeyForChannelId(NSString *channelId) {
+    return [NSString stringWithFormat:@"%@.%@", CCNPrefPlayerVolume, channelId];
+}
+
 @implementation NSUserDefaults (PodLive)
-
-- (BOOL)isFirstStart {
-    return [self boolForKey:CCNPrefFirstStart];
-}
-
-- (void)setFirstStart:(BOOL)firstStart {
-    [self setBool:firstStart forKey:CCNPrefFirstStart];
-    [self synchronize];
-}
 
 - (CCNChannelFilterCriteria)channelFilterCriteria {
     if (![self objectForKey:CCNPrefChannelFilterCriteria]) {
@@ -37,9 +34,24 @@ const float kDefaultPlayerVolume = 0.75;
     [self synchronize];
 }
 
+- (CCNInterfaceShape)interfaceShape {
+    return [self integerForKey:kInterfaceShapeKey];
+}
+
+- (void)setInterfaceShape:(CCNInterfaceShape)interfaceShape {
+    if (interfaceShape == self.interfaceShape) {
+        return;
+    }
+
+    [self setInteger:interfaceShape forKey:kInterfaceShapeKey];
+    [self synchronize];
+
+    [NSNotificationCenter.defaultCenter postNotificationName:CCNDidChangeInterfaceShapeNotification object:nil];
+}
+
 - (float)playerVolume {
     if (![self objectForKey:CCNPrefPlayerVolume]) {
-        self.playerVolume = 0.75;
+        self.playerVolume = kDefaultPlayerVolume;
     }
     return [self floatForKey:CCNPrefPlayerVolume];
 }
@@ -62,15 +74,39 @@ const float kDefaultPlayerVolume = 0.75;
 }
 
 - (void)setPlayerVolume:(float)playerVolume forChannelId:(NSString *)channelId {
-    [self setFloat:playerVolume forKey:channelId];
+    [self setFloat:playerVolume forKey:CCNPlayerVolumeKeyForChannelId(channelId)];
     [self synchronize];
 }
 
-- (float)playerVolumeForChannelId:(NSString *)channelId{
-    if (![self objectForKey:channelId]) {
+- (float)playerVolumeForChannelId:(NSString *)channelId {
+    let volumeKey = CCNPlayerVolumeKeyForChannelId(channelId);
+
+    if (![self objectForKey:volumeKey]) {
+        [self adoptVolumeStoredUnderChannelId:channelId];
+    }
+
+    if (![self objectForKey:volumeKey]) {
         [self setPlayerVolume:kDefaultPlayerVolume forChannelId:channelId];
     }
-    return [self floatForKey:channelId];
+
+    return [self floatForKey:volumeKey];
+}
+
+// An installation that has played this channel before holds its volume under the bare channel
+// identifier. That entry is moved the first time the channel is asked about again, so a level somebody
+// set is not quietly replaced by the default.
+//
+// Only a number is taken, because the bare identifier is exactly the sort of key something else could
+// own, and this is the one place that could delete it.
+- (void)adoptVolumeStoredUnderChannelId:(NSString *)channelId {
+    NSNumber *storedVolume = [self objectForKey:channelId];
+    if (![storedVolume isKindOfClass:NSNumber.class]) {
+        return;
+    }
+
+    [self setPlayerVolume:storedVolume.floatValue forChannelId:channelId];
+    [self removeObjectForKey:channelId];
+    [self synchronize];
 }
 
 @end

@@ -9,8 +9,8 @@
 NSString *const CCNPlayerVolumeSliderActionNotification = @"CCNPlayerVolumeSliderActionNotification";
 
 @interface CCNPlayerVolumeSliderCell : NSSliderCell
-@property (nonatomic, strong) NSColor *minimumTrackTintColor;
-@property (nonatomic, strong) NSColor *maximumTrackTintColor;
+@property (nonatomic, strong) NSColor *trackColor;
+@property (nonatomic, strong) NSColor *filledTrackColor;
 @end
 
 
@@ -22,13 +22,6 @@ NSString *const CCNPlayerVolumeSliderActionNotification = @"CCNPlayerVolumeSlide
 
 + (Class)cellClass {
     return [CCNPlayerVolumeSliderCell class];
-}
-
-+ (instancetype)sliderWithAction:(CCNPlayerVolumeSliderAction)actionHandler {
-    let _slider = CCNPlayerVolumeSlider.new;
-    _slider.actionHandler = actionHandler;
-    
-    return _slider;
 }
 
 - (instancetype)init {
@@ -56,20 +49,20 @@ NSString *const CCNPlayerVolumeSliderActionNotification = @"CCNPlayerVolumeSlide
     }
 }
 
-- (void)setMinimumTrackTintColor:(NSColor *)minimumTrackTintColor {
-    [(CCNPlayerVolumeSliderCell *)self.cell setMinimumTrackTintColor:minimumTrackTintColor];
+- (void)setTrackColor:(NSColor *)trackColor {
+    [(CCNPlayerVolumeSliderCell *)self.cell setTrackColor:trackColor];
 }
 
-- (NSColor *)minimumTrackTintColor {
-    return [(CCNPlayerVolumeSliderCell *)self.cell minimumTrackTintColor];
+- (NSColor *)trackColor {
+    return [(CCNPlayerVolumeSliderCell *)self.cell trackColor];
 }
 
-- (void)setMaximumTrackTintColor:(NSColor *)maximumTrackTintColor {
-    [(CCNPlayerVolumeSliderCell *)self.cell setMaximumTrackTintColor:maximumTrackTintColor];
+- (void)setFilledTrackColor:(NSColor *)filledTrackColor {
+    [(CCNPlayerVolumeSliderCell *)self.cell setFilledTrackColor:filledTrackColor];
 }
 
-- (NSColor *)maximumTrackTintColor {
-    return [(CCNPlayerVolumeSliderCell *)self.cell maximumTrackTintColor];
+- (NSColor *)filledTrackColor {
+    return [(CCNPlayerVolumeSliderCell *)self.cell filledTrackColor];
 }
 
 // MARK: - Actions
@@ -95,38 +88,34 @@ NSString *const CCNPlayerVolumeSliderActionNotification = @"CCNPlayerVolumeSlide
     self = [super init];
     if (!self) return nil;
 
-    self.minimumTrackTintColor = NSColor.playerButtonBorderColor;
-    self.maximumTrackTintColor = NSColor.controlTextColor;
+    // The same two colours the control reapplies on every redraw, so a cell drawn before that has
+    // happened cannot show a different pair.
+    self.trackColor = NSColor.playerTrackColor;
+    self.filledTrackColor = NSColor.playerForegroundColor;
 
     return self;
 }
 
+static const CGFloat kTrackHeight = 5.0;
 
+// The whole groove is drawn first and the part up to the knob over it, so the level shows as the bright
+// stretch on a dimmed track.
 - (void)drawBarInside:(NSRect)rect flipped:(BOOL)flipped {
-    rect.size.height = 5.0;
+    rect.size.height = kTrackHeight;
 
-    // Bar radius
-    let barRadius = rect.size.height / 2;
+    let trackRadius = rect.size.height / 2;
+    let level = (self.doubleValue - self.minValue) / (self.maxValue - self.minValue);
 
-    // Knob position depending on control min/max value and current control value.
-    let value = (self.doubleValue  - self.minValue) / (self.maxValue - self.minValue);
+    var filledRect = rect;
+    filledRect.size.width = level * NSWidth(rect);
 
-    // Final Left Part Width
-    let finalWidth = value * (NSWidth(self.controlView.frame) - 8);
+    let trackPath = [NSBezierPath bezierPathWithRoundedRect:rect xRadius:trackRadius yRadius:trackRadius];
+    [self.trackColor setFill];
+    [trackPath fill];
 
-    // Left Part Rect
-    var maximumTrackRect = rect;
-    maximumTrackRect.size.width = finalWidth;
-
-    // Draw Right Part
-    let minimumTrackPath = [NSBezierPath bezierPathWithRoundedRect:rect xRadius:barRadius yRadius:barRadius];
-    [self.minimumTrackTintColor setFill];
-    [minimumTrackPath fill];
-
-    // Draw Left Part
-    let maximumTrackPath = [NSBezierPath bezierPathWithRoundedRect:maximumTrackRect xRadius:barRadius yRadius:barRadius];
-    [self.maximumTrackTintColor setFill];
-    [maximumTrackPath fill];
+    let filledPath = [NSBezierPath bezierPathWithRoundedRect:filledRect xRadius:trackRadius yRadius:trackRadius];
+    [self.filledTrackColor setFill];
+    [filledPath fill];
 }
 
 @end

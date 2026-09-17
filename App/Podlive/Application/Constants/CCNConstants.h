@@ -3,7 +3,33 @@
 //  Copyright © 2017 cocoa:naut. All rights reserved.
 //
 
+// Picks which half of Parse.plist the app talks to: 1 is the staging server, 0 is production.
+// Anything that ships is built with 0.
 #define TESTSERVER 0
+
+/**
+ The shape the round things in the interface are drawn in: the avatar, the podcast covers and the
+ buttons in the title bar.
+ */
+typedef NS_ENUM(NSInteger, CCNInterfaceShape) {
+    CCNInterfaceShapeCircled = 0,
+    CCNInterfaceShapeSquircled = 1
+};
+
+/**
+ The corner radius `shape` asks for on something `edgeLength` points across.
+
+ Circled means half the edge, so a square comes out a circle. Squircled keeps a corner that reads as a
+ rounded square at any size, which is why it is a share of the edge rather than a fixed number.
+
+ @param shape      Which of the two the interface is set to.
+ @param edgeLength The shorter edge of what is being drawn.
+ @return The radius, in points.
+ */
+FOUNDATION_EXPORT CGFloat CCNCornerRadiusForShape(CCNInterfaceShape shape, CGFloat edgeLength);
+
+/// Posted when the interface shape changes, so anything drawing itself in it redraws.
+FOUNDATION_EXPORT NSString *const CCNDidChangeInterfaceShapeNotification;
 
 @interface CCNConstants : NSObject
 
@@ -21,9 +47,118 @@ FOUNDATION_EXPORT const CGFloat kOuterEdgeMargin;
 FOUNDATION_EXPORT const CGFloat kInnerEdgeMargin;
 FOUNDATION_EXPORT const CGFloat kInnerEdgeDoubleMargin;
 
+// What the grid keeps between its items and the window's edge, the same on every side.
+FOUNDATION_EXPORT const CGFloat kCCNGridEdgePadding;
+
+// The rounding for anything that is not up against the window's edge, such as the cover art inside
+// the detail panel. What sits against the edge takes CCNGridItemCornerRadius below instead.
+FOUNDATION_EXPORT const CGFloat kCCNCornerRadius;
+
+/**
+ The corner radius the system has given `window`, in points.
+
+ AppKit answers this only from macOS 27, through -effectiveCornerRadii. There is nothing to ask on the
+ versions before it, so each of those carries a figure measured on it instead.
+
+ @param window The window to ask, which may be nil before a view has one.
+ @return The radius in points.
+ */
+FOUNDATION_EXPORT CGFloat CCNWindowCornerRadius(NSWindow *window);
+
+/**
+ The rounding a grid item takes, which is the window's own corner less the distance the grid keeps
+ from it. That is what holds the gap between the two curves the same the whole way round.
+
+ @param window The window the item is in, which may be nil before it has one.
+ @return The radius in points, never below zero.
+ */
+FOUNDATION_EXPORT CGFloat CCNGridItemCornerRadius(NSWindow *window);
+
+// The size every SF Symbol in a toolbar is drawn at, in the main window and in Preferences alike.
+FOUNDATION_EXPORT const CGFloat kCCNToolbarSymbolPointSize;
+
+// The thumb in a grid item's overlay, which sits in a smaller button than a toolbar item.
+FOUNDATION_EXPORT const CGFloat kCCNSubscribeSymbolPointSize;
+
+// How thick the rim round that symbol is.
+FOUNDATION_EXPORT const CGFloat kCCNSubscribeOutlineWidth;
+
+// The same mark on the top right corner of a subscribed podcast's cover, where it has to stay small
+// enough to leave the artwork readable.
+FOUNDATION_EXPORT const CGFloat kCCNSubscribeBadgePointSize;
+
+// The ring of window backdrop around that badge, which is what cuts the cover away beneath it so the
+// mark sits in a hole rather than on top of the artwork.
+FOUNDATION_EXPORT const CGFloat kCCNSubscribeBadgeRingWidth;
+
+// How far that badge stands outside the cover on the two edges it sits on. Its middle goes on the
+// corner and it is then brought back in by its radius less one and a half ring widths, which leaves
+// this much over the artwork whatever size the badge is.
+FOUNDATION_EXPORT const CGFloat kCCNSubscribeBadgeOverhang;
+
+/**
+ How far the grid is clipped from the window's edge, which is less than the distance the covers keep.
+
+ The difference is the badge's overhang: the covers stand where kCCNGridEdgePadding puts them, and the
+ badge on the last column reaches past them into the rest. Were the grid clipped at the covers, that
+ badge would be sliced down its right side.
+ */
+FOUNDATION_EXPORT const CGFloat kCCNGridClipInset;
+
+/**
+ The rounding the grid's clip takes, which is the window's own corner less the distance that clip
+ keeps from it.
+
+ @param window The window the grid is in, which may be nil before it has one.
+ @return The radius in points, never below zero.
+ */
+FOUNDATION_EXPORT CGFloat CCNGridClipCornerRadius(NSWindow *window);
+
+
+// Motion
+//
+// Everything that arrives in this window travels on one spring, and everything that leaves falls away
+// on one curve: the player bar, the search field in the title bar, the mark on a subscribed cover and
+// the panel a podcast opens into.
+
+/** How long a departure takes. */
+FOUNDATION_EXPORT const NSTimeInterval kCCNDepartureDuration;
+
+/** How long an arrival takes, from setting off to standing still after its second bounce. */
+FOUNDATION_EXPORT const NSTimeInterval kCCNArrivalDuration;
+
+/**
+ How far an arrival still has to go at a given moment.
+
+ @param elapsed Seconds since the arrival began.
+ @return The share of the distance left to travel. Starts at 1, goes past 0 twice where it bounces, and
+         ends at 0 after kCCNArrivalDuration.
+ */
+FOUNDATION_EXPORT CGFloat CCNArrivalRemainder(NSTimeInterval elapsed);
+
+/**
+ That same curve as a list, for Core Animation, which animates keyframes but knows no curve of this
+ shape. Anything that steps its own value asks CCNArrivalRemainder instead.
+
+ @param count How many samples, evenly spaced over kCCNArrivalDuration. At least two.
+ @return One remainder per sample, the first 1 and the last 0.
+ */
+FOUNDATION_EXPORT NSArray<NSNumber *> *CCNArrivalRemainderSamples(NSUInteger count);
+
+/** The curve a departure falls on, for anything Core Animation animates by itself. */
+FOUNDATION_EXPORT CAMediaTimingFunction *CCNDepartureCurve(void);
+
+/**
+ The same curve solved here, for anything stepped by hand.
+
+ @param elapsed Seconds since the departure began.
+ @return How much of the distance has been covered, from 0 to 1.
+ */
+FOUNDATION_EXPORT CGFloat CCNDepartureProgress(NSTimeInterval elapsed);
+
+
 // Notifications
 FOUNDATION_EXPORT NSString *const CCNUserUpdatedNotification;
-FOUNDATION_EXPORT NSString *const CCNRealtimeNotifications;
 FOUNDATION_EXPORT NSString *const CCNPushNotificationChannelStateUpdated;
 FOUNDATION_EXPORT NSString *const CCNChannelSubscriptionUpdatedNotification;
 FOUNDATION_EXPORT NSString *const CCNPushNotificationChannelListenerCountUpdated;
@@ -34,24 +169,30 @@ FOUNDATION_EXPORT NSString *const CCNSignUpSuccessNotification;
 FOUNDATION_EXPORT NSString *const CCNSignUpFailureNotification;
 FOUNDATION_EXPORT NSString *const CCNLogOutNotification;
 
+// Posted once a session the server had rejected has been replaced by a working one. Anything that
+// failed whilst the old one was in place is worth trying again.
+FOUNDATION_EXPORT NSString *const CCNUserSessionRecoveredNotification;
+
 
 // Parse Notifications
 FOUNDATION_EXPORT NSString *const CCNParseRealtimeNotifications;
 
 
 // NSUserDefaults
-FOUNDATION_EXPORT NSString *const CCNCurrentAppearance;
 
 
 // Player
-FOUNDATION_EXPORT NSString *const CCNPlayerDidStartPlayingNotification;     // notification object is nil, userInfo dictionary contains the current playing channel, identified with kChannelKeyPath
-FOUNDATION_EXPORT NSString *const CCNPlayerDidChangedChannelNotification;   // notification object is nil, userInfo dictionary contains the current playing channel, identified with kChannelKeyPath
-FOUNDATION_EXPORT NSString *const CCNPlayerDidPausePlayingNotification;     // notification object is nil, userInfo dictionary contains the stopped channel, identified with kChannelKeyPath
-FOUNDATION_EXPORT NSString *const CCNPlayerDidStopPlayingNotification;      // notification object is nil, userInfo dictionary contains the stopped channel, identified with kChannelKeyPath
-FOUNDATION_EXPORT NSString *const CCNPlayerDidResumePlayingNotification;    // notification object is nil, userInfo dictionary contains the current playing channel, identified with kChannelKeyPath
+// All five carry a nil object. The channel they are about sits in the userInfo dictionary under
+// kUserInfoPlayingChannelKey, and a channel change additionally carries the one it replaced under
+// kUserInfoReplacedChannelKey.
+FOUNDATION_EXPORT NSString *const CCNPlayerDidStartPlayingNotification;
+FOUNDATION_EXPORT NSString *const CCNPlayerDidChangedChannelNotification;
+FOUNDATION_EXPORT NSString *const CCNPlayerDidPausePlayingNotification;
+FOUNDATION_EXPORT NSString *const CCNPlayerDidStopPlayingNotification;
+FOUNDATION_EXPORT NSString *const CCNPlayerDidResumePlayingNotification;
+
+// Posted when a channel cannot be played at all, with the channel under kUserInfoPlayingChannelKey.
 FOUNDATION_EXPORT NSString *const CCNPlayerErrorPlayingNotification;
-FOUNDATION_EXPORT NSString *const CCNSearchViewShouldAppearNotification;
-FOUNDATION_EXPORT NSString *const CCNSearchViewShouldDisappearNotification;
 
 typedef NS_ENUM(NSInteger, CCNPlayerVolumeLevelPersistenceBehaviour) {
     CCNPlayerVolumeLevelPersistenceBehaviourGlobal,
@@ -59,8 +200,7 @@ typedef NS_ENUM(NSInteger, CCNPlayerVolumeLevelPersistenceBehaviour) {
 };
 
 
-// KVO KeyPath's
-FOUNDATION_EXPORT NSString *const kChannelKeyPath;
+// Parse field names
 FOUNDATION_EXPORT NSString *const kChannelsKeyPath;
 FOUNDATION_EXPORT NSString *const kUserKeyPath;
 
@@ -69,11 +209,13 @@ FOUNDATION_EXPORT NSString *const kUserKeyPath;
 FOUNDATION_EXPORT NSString *const kUserInfoPlayingChannelKey;
 FOUNDATION_EXPORT NSString *const kUserInfoReplacedChannelKey;
 
-FOUNDATION_EXPORT NSString *const kUserInfoChannelStateId;
-FOUNDATION_EXPORT NSString *const kUserInfoChannelStateOld;
-FOUNDATION_EXPORT NSString *const kUserInfoChannelStateNew;
+// The identifier of the channel an update is about, and its listener count. A push payload names
+// them the same way, so a notification built from either source reads alike.
+FOUNDATION_EXPORT NSString *const kUserInfoChannelIdKey;
+FOUNDATION_EXPORT NSString *const kUserInfoListenerCountKey;
 
 
-// main windiw toolbar item identifiers
-FOUNDATION_EXPORT NSString *const kCCNChannelFilterSegmentControlIdentifier;
+// main window toolbar item identifiers
+FOUNDATION_EXPORT NSString *const kCCNChannelFilterIdentifier;
+FOUNDATION_EXPORT NSString *const kCCNToolbarSearchFieldIdentifier;
 FOUNDATION_EXPORT NSString *const kCCNToolbarLoginButtonIdentifier;
