@@ -6,7 +6,6 @@
 #import "CCNChannelGridViewController.h"
 #import "CCNChannelGridSectionHeaderView.h"
 #import "CCNChannelGridItemDetailView.h"
-#import "CCNChannelGridNoStreamItemView.h"
 #import "CCNChannelGridItem.h"
 #import "CCNChannelGridFlowLayout.h"
 #import "CCNChannel.h"
@@ -23,7 +22,6 @@
 static NSString *const kItemIdentifier               = @"item";
 static NSString *const kDetailedItemIdentifier       = @"detailedItem";
 static NSString *const kHeaderIdentifier             = @"sectionHeader";
-static NSString *const kNoStreamItemHeaderIdentifier = @"noStreamHeader";
 static NSString *const kItemDetailViewIdentifier     = @"itemDetailViewIdentifier";
 
 typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *> *itemsToDelete, NSSet<NSIndexPath *> *itemsToInsert);
@@ -183,7 +181,6 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
 
     [collectionView registerClass:CCNChannelGridItem.class              forItemWithIdentifier:kItemIdentifier];
     [collectionView registerClass:CCNChannelGridSectionHeaderView.class forSupplementaryViewOfKind:NSCollectionElementKindSectionHeader withIdentifier:kHeaderIdentifier];
-    [collectionView registerClass:CCNChannelGridNoStreamItemView.class  forSupplementaryViewOfKind:NSCollectionElementKindSectionHeader withIdentifier:kNoStreamItemHeaderIdentifier];
     [collectionView registerClass:CCNChannelGridItemDetailView.class    forSupplementaryViewOfKind:CCNCollectionElementKindItemDetail   withIdentifier:kItemDetailViewIdentifier];
 
     self.collectionView = collectionView;
@@ -277,11 +274,28 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
 
 - (void)updateHeaderViewForSection:(NSUInteger)section {
     let indexPath = [NSIndexPath indexPathForItem:0 inSection:section];
-    let view = (CCNChannelGridSectionHeaderView *)[self.collectionView supplementaryViewForElementKind:NSCollectionElementKindSectionHeader atIndexPath:indexPath];
-    if ([view isKindOfClass:CCNChannelGridSectionHeaderView.class]) {
-        view.numberOfStreams = [self numberOfStreamsInSectionForIndexPath:indexPath];
-        view.headerSection = indexPath.section;
+    let header = (CCNChannelGridSectionHeaderView *)[self.collectionView supplementaryViewForElementKind:NSCollectionElementKindSectionHeader atIndexPath:indexPath];
+    if ([header isKindOfClass:CCNChannelGridSectionHeaderView.class]) {
+        [self configureHeaderView:header forIndexPath:indexPath];
     }
+}
+
+// Both the data source and every later update come through here, so a header that is built and one
+// that is refreshed can never end up showing different things.
+- (void)configureHeaderView:(CCNChannelGridSectionHeaderView *)header forIndexPath:(NSIndexPath *)indexPath {
+    header.headerSection = indexPath.section;
+    header.numberOfStreams = [self numberOfStreamsInSectionForIndexPath:indexPath];
+    header.placeholderText = [self placeholderTextForIndexPath:indexPath];
+}
+
+- (NSString *)placeholderTextForIndexPath:(NSIndexPath *)indexPath {
+    if (![self showNoStreamHeaderForIndexPath:indexPath]) {
+        return nil;
+    }
+
+    return (CCNChannelManager.sharedManager.channelFilterCriteria == CCNChannelFilterCriteriaAvailable
+            ? NSLocalizedString(@"unfortunately, no live stream...", nil)
+            : NSLocalizedString(@"unfortunately, no favorite live stream...", nil));
 }
 
 - (NSUInteger)numberOfStreamsInSectionForIndexPath:(NSIndexPath *)indexPath {
@@ -291,24 +305,6 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
 - (BOOL)showNoStreamHeaderForIndexPath:(NSIndexPath *)indexPath {
     let numberOfStreams = [self numberOfStreamsInSectionForIndexPath:indexPath];
     return (indexPath.section == CCNChannelSectionLive && numberOfStreams == 0);
-}
-
-// The live section is headed by one of two different view classes: the placeholder whilst nothing is
-// live, and the stream count once something is. They are also different heights, 120 points against
-// 40, so when the kind has to change neither updating the view on screen nor moving an item into the
-// section is enough. Only a reload asks the data source for the other class and the layout for the
-// other height.
-- (BOOL)liveSectionNeedsDifferentHeaderKind {
-    let indexPath = [NSIndexPath indexPathForItem:0 inSection:CCNChannelSectionLive];
-    let headerView = [self.collectionView supplementaryViewForElementKind:NSCollectionElementKindSectionHeader atIndexPath:indexPath];
-
-    // Nothing on screen means nothing to correct: a header that scrolls in later is built from the
-    // current state anyway.
-    if (!headerView) {
-        return NO;
-    }
-
-    return ([self showNoStreamHeaderForIndexPath:indexPath] != [headerView isKindOfClass:CCNChannelGridNoStreamItemView.class]);
 }
 
 // MARK: - Notifications
@@ -355,16 +351,14 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
                 [ctx invalidateSupplementaryElementsOfKind:CCNCollectionElementKindItemDetail atIndexPaths:indexPaths];
                 [layout invalidateLayoutWithContext:ctx];
 
-                // The first channel to go live, and the last one to go offline, swap the live section's
-                // header for the other kind. Moving an item into a section whose header is about to be
-                // rebuilt leaves the old one standing in a slot that no longer belongs to it.
-                if ([self liveSectionNeedsDifferentHeaderKind]) {
-                    [self.collectionView reloadData];
-                    return;
-                }
-
-                [self.collectionView.animator moveItemAtIndexPath:channelIndexPathOld toIndexPath:channelIndexPathNew];
+                // The headers take their new contents first, so the placeholder starts fading whilst
+                // the batch update below moves the item and the layout settles the section heights.
+                // Everything below then slides rather than jumping into place.
                 [self updateHeaderViews];
+
+                [self.collectionView.animator performBatchUpdates:^{
+                    [self.collectionView moveItemAtIndexPath:channelIndexPathOld toIndexPath:channelIndexPathNew];
+                } completionHandler:nil];
             };
 
             dispatch_async(dispatch_get_main_queue(), ^{
@@ -466,23 +460,9 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
 - (NSView *)collectionView:(NSCollectionView *)collectionView viewForSupplementaryElementOfKind:(NSString *)elementKind atIndexPath:(NSIndexPath *)indexPath {
     // Section Header
     if ([elementKind isEqualToString:NSCollectionElementKindSectionHeader]) {
-        if ([self showNoStreamHeaderForIndexPath:indexPath]) {
-            let header = (CCNChannelGridNoStreamItemView *)[collectionView makeSupplementaryViewOfKind:elementKind withIdentifier:kNoStreamItemHeaderIdentifier forIndexPath:indexPath];
-            let channelFilterCriteria = CCNChannelManager.sharedManager.channelFilterCriteria;
-            if (channelFilterCriteria == CCNChannelFilterCriteriaAvailable) {
-                header.labelText = NSLocalizedString(@"unfortunately, no live stream...", nil);
-            }
-            else {
-                header.labelText = NSLocalizedString(@"unfortunately, no favorite live stream...", nil);
-            }
-            return header;
-        }
-        else {
-            let header = (CCNChannelGridSectionHeaderView *)[collectionView makeSupplementaryViewOfKind:elementKind withIdentifier:kHeaderIdentifier forIndexPath:indexPath];
-            header.numberOfStreams = [self numberOfStreamsInSectionForIndexPath:indexPath];
-            header.headerSection = indexPath.section;
-            return header;
-        }
+        let header = (CCNChannelGridSectionHeaderView *)[collectionView makeSupplementaryViewOfKind:elementKind withIdentifier:kHeaderIdentifier forIndexPath:indexPath];
+        [self configureHeaderView:header forIndexPath:indexPath];
+        return header;
     }
 
     // Channel Detail
