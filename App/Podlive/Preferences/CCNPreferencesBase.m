@@ -9,9 +9,9 @@
 // The room a pane keeps between its settings and the window edge.
 static const CGFloat kPaneMargin = 24.0;
 
-// Every pane is exactly this wide, so the window keeps its width whilst somebody moves between panes
-// and only its height follows whichever pane is showing.
-static const CGFloat kPaneWidth = 480.0;
+// Every pane is this wide, so the window keeps its width whilst somebody moves between panes and only
+// its height follows whichever pane is showing. Wide enough for the widest row any pane has.
+static const CGFloat kPaneWidth = 520.0;
 
 // A pane shorter than this looks like a letterbox under the toolbar. One holding a single setting is
 // the case that needs it.
@@ -66,9 +66,17 @@ static const CGFloat kSettingsLabelColumnWidth = 180.0;
         [settingsGrid.leftAnchor constraintEqualToAnchor:contentView.leftAnchor constant:kPaneMargin],
         [settingsGrid.rightAnchor constraintLessThanOrEqualToAnchor:contentView.rightAnchor constant:-kPaneMargin],
 
-        [contentView.widthAnchor constraintEqualToConstant:kPaneWidth],
         [contentView.heightAnchor constraintGreaterThanOrEqualToConstant:kMinimumPaneHeight],
     ]];
+
+    // The width is asked for rather than demanded. A pane whose row genuinely needs more room gets it
+    // and the window grows by that much, where a demand would leave Auto Layout with a system it
+    // cannot solve, a pane of no sensible size, and a window frame built from it.
+    let preferredWidth = [contentView.widthAnchor constraintEqualToConstant:kPaneWidth];
+    preferredWidth.priority = NSLayoutPriorityRequired - 1;
+    preferredWidth.active = YES;
+
+    [contentView.widthAnchor constraintGreaterThanOrEqualToConstant:kPaneWidth].active = YES;
 
     self.view = contentView;
 }
