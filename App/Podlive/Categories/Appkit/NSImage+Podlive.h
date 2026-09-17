@@ -52,7 +52,9 @@ NS_ASSUME_NONNULL_BEGIN
 
  @param symbolName   The SF Symbol name.
  @param pointSize    How large to draw it.
- @param fillColor    The colour of the symbol itself.
+ @param fillColors   One colour per layer of the symbol. A symbol of two layers, such as a glyph inside
+                     a filled circle, needs two, or both layers come out the same colour and the glyph
+                     disappears into the shape behind it.
  @param outlineColor The colour of the rim.
  @param outlineWidth How thick the rim is, in points.
  @param description  What the symbol shows, read out by VoiceOver.
@@ -60,7 +62,7 @@ NS_ASSUME_NONNULL_BEGIN
  */
 + (nullable NSImage *)outlinedSymbolNamed:(NSString *)symbolName
                                 pointSize:(CGFloat)pointSize
-                                fillColor:(NSColor *)fillColor
+                               fillColors:(NSArray<NSColor *> *)fillColors
                              outlineColor:(NSColor *)outlineColor
                              outlineWidth:(CGFloat)outlineWidth
                               description:(NSString *)description;

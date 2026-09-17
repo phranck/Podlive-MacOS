@@ -60,8 +60,8 @@
     return [symbol imageWithSymbolConfiguration:configuration] ?: symbol;
 }
 
-+ (NSImage *)outlinedSymbolNamed:(NSString *)symbolName pointSize:(CGFloat)pointSize fillColor:(NSColor *)fillColor outlineColor:(NSColor *)outlineColor outlineWidth:(CGFloat)outlineWidth description:(NSString *)description {
-    let filled = [self paletteSymbolNamed:symbolName pointSize:pointSize paletteColors:@[ fillColor ] description:description];
++ (NSImage *)outlinedSymbolNamed:(NSString *)symbolName pointSize:(CGFloat)pointSize fillColors:(NSArray<NSColor *> *)fillColors outlineColor:(NSColor *)outlineColor outlineWidth:(CGFloat)outlineWidth description:(NSString *)description {
+    let filled = [self paletteSymbolNamed:symbolName pointSize:pointSize paletteColors:fillColors description:description];
     let outline = [self paletteSymbolNamed:symbolName pointSize:pointSize paletteColors:@[ outlineColor ] description:description];
     if (!filled || !outline) {
         return nil;

@@ -101,9 +101,11 @@ static const CGFloat kOverlayHeight = 55.0;
                        ? NSLocalizedString(@"Unsubscribe from this podcast", @"Grid item overlay symbol")
                        : NSLocalizedString(@"Subscribe to this podcast", @"Grid item overlay symbol"));
 
+    // Two colours, because the symbol is a thumb inside a filled circle: the thumb takes the first and
+    // the circle the second. One colour would paint both and the thumb would vanish into the circle.
     self.subscribeButton.image = [NSImage outlinedSymbolNamed:symbolName
                                                     pointSize:kCCNSubscribeSymbolPointSize
-                                                    fillColor:NSColor.subscriptionColor
+                                                   fillColors:@[ NSColor.whiteColor, NSColor.subscriptionColor ]
                                                  outlineColor:NSColor.whiteColor
                                                  outlineWidth:kCCNSubscribeOutlineWidth
                                                   description:description];
