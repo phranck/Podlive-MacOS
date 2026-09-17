@@ -91,6 +91,7 @@ NSString *const CCNLogInFailureNotification                    = @"CCNLogInFailu
 NSString *const CCNSignUpSuccessNotification                   = @"CCNSignUpSuccessNotification";
 NSString *const CCNSignUpFailureNotification                   = @"CCNSignUpFailureNotification";
 NSString *const CCNLogOutNotification                          = @"CCNLogOutNotification";
+NSString *const CCNUserSessionRecoveredNotification          = @"CCNUserSessionRecoveredNotification";
 
 
 // Parse Notifications

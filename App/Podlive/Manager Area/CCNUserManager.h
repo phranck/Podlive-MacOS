@@ -29,6 +29,23 @@ typedef void (^CCNAvatarImageHandler)(NSImage *fetchedImage);
 - (void)resetPasswordForEmail:(NSString *)email success:(CCNResetPasswordSuccessHandler)success failure:(CCNResetPasswordFailureHandler)failure;
 - (void)deleteAccountWithCompletion:(CCNDeleteAccountResultHandler)completion;
 
+/**
+ Throws away the stored session when the server has stopped accepting it, and starts a fresh anonymous
+ one in its place.
+
+ A session the server rejects fails every single request, so without this the app sits there with no
+ podcasts and no way back. It happens after the account is deleted elsewhere, after the session is
+ revoked, and after the app is pointed at a different server from the one that issued it.
+
+ Only the first caller does the work; the rest are told it is under way, because a rejected session
+ makes every request in flight fail at once.
+
+ @param error The error a Parse request came back with, or nil.
+ @return YES when this was a rejected session, so the caller knows not to treat it as an ordinary
+         failure and to expect CCNUserSessionRecoveredNotification.
+ */
+- (BOOL)recoverFromInvalidSessionError:(NSError *)error;
+
 // MARK: - User Content
 
 - (void)avatarImageForUser:(PFUser *)inUser withPlaceholderImage:(NSImage *)placeholderImage completion:(CCNAvatarImageHandler)completion;

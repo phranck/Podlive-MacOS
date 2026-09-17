@@ -39,6 +39,10 @@ FOUNDATION_EXPORT NSString *const CCNSignUpSuccessNotification;
 FOUNDATION_EXPORT NSString *const CCNSignUpFailureNotification;
 FOUNDATION_EXPORT NSString *const CCNLogOutNotification;
 
+// Posted once a session the server had rejected has been replaced by a working one. Anything that
+// failed whilst the old one was in place is worth trying again.
+FOUNDATION_EXPORT NSString *const CCNUserSessionRecoveredNotification;
+
 
 // Parse Notifications
 FOUNDATION_EXPORT NSString *const CCNParseRealtimeNotifications;

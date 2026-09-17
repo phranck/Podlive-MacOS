@@ -9,6 +9,7 @@
 
 @interface CCNUserManager ()
 @property id notificationObserver;
+@property (nonatomic, assign, getter=isRecoveringSession) BOOL recoveringSession;
 @end
 
 @implementation CCNUserManager
@@ -195,6 +196,45 @@ CCN_SINGLETON(sharedManager)
             }
         }];
     }];
+}
+
+// MARK: - Session Recovery
+
+- (BOOL)recoverFromInvalidSessionError:(NSError *)error {
+    if (![error.domain isEqualToString:PFParseErrorDomain] || error.code != kPFErrorInvalidSessionToken) {
+        return NO;
+    }
+
+    @synchronized (self) {
+        if (self.isRecoveringSession) {
+            return YES;
+        }
+
+        self.recoveringSession = YES;
+    }
+
+    CCNLogError(@"the server no longer accepts the stored session, starting a fresh anonymous one");
+
+    // -logOutInBackground clears the rejected token from the local store. The anonymous user that
+    // replaces it is saved straight away, because everything waiting on this needs a session it can
+    // actually use.
+    [PFUser logOutInBackgroundWithBlock:^(NSError *logOutError) {
+        [PFUser enableAutomaticUser];
+
+        [PFUser.currentUser saveInBackgroundWithBlock:^(BOOL succeeded, NSError *saveError) {
+            if (!succeeded) {
+                CCNLogError(@"could not start a fresh session: %@", saveError.localizedDescription);
+            }
+
+            self.recoveringSession = NO;
+
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [NSNotificationCenter.defaultCenter postNotificationName:CCNUserSessionRecoveredNotification object:nil];
+            });
+        }];
+    }];
+
+    return YES;
 }
 
 // MARK: - User Content

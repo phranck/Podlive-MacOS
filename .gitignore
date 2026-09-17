@@ -57,14 +57,11 @@ fastlane/Preview.html
 fastlane/screenshots
 fastlane/test_output
 
-# Code Injection
-#
-# After new code Injection tools there's a generated folder /iOSInjectionProject
-# https://github.com/johnno1962/injectionforxcode
-
-iOSInjectionProject/
-
 Swift/
+
+# Never commit this. It holds the Parse application id and client key for both the staging and the
+# production backend, and this repository is public. The file is deliberately matched by name alone so
+# it stays ignored wherever it ends up.
 Parse.plist
 
 # The Parse and Bolts sources under here are tracked and carry a local patch, so this rule only keeps

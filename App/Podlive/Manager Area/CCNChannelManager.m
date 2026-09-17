@@ -298,6 +298,10 @@ CCN_SINGLETON(sharedManager)
     }
     else {
         CCNLogError(@"could not fetch the channel list: %@", error.localizedDescription);
+
+        // A session the server has stopped accepting fails this request and every other one, so it is
+        // replaced rather than reported. CCNUserSessionRecoveredNotification brings the list back.
+        [CCNUserManager.sharedManager recoverFromInvalidSessionError:error];
     }
 
     NSArray<CCNChannelManagerFetchObjectsCompletion> *waitingCompletions = nil;

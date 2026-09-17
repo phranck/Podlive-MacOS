@@ -135,6 +135,7 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
     [nc addObserver:self selector:@selector(handlePushNotificationChannelStateUpdated:)         name:CCNPushNotificationChannelStateUpdated object:nil];
     [nc addObserver:self selector:@selector(handleDidChangeChannelFilterCriteriaNotification:)  name:CCNDidChangeChannelFilterCriteriaNotification object:nil];
     [nc addObserver:self selector:@selector(handleDidChangeChannelSearchTermNotification:)      name:CCNDidChangeChannelSearchTermNotification object:nil];
+    [nc addObserver:self selector:@selector(handleUserSessionRecoveredNotification:)           name:CCNUserSessionRecoveredNotification object:nil];
 }
 
 - (void)setupUI {
@@ -355,6 +356,22 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
                     disableHandler();
                 }
             });
+        });
+    }];
+}
+
+// The list could not be fetched whilst the session was being refused, so it is fetched again now that
+// there is one the server accepts.
+- (void)handleUserSessionRecoveredNotification:(NSNotification *)note {
+    @weakify(self);
+    [CCNChannelManager.sharedManager updateWithCompletion:^{
+        @strongify(self);
+        self.channels = CCNChannelManager.sharedManager.channelsForCurrentFilterCriteria;
+
+        dispatch_async(dispatch_get_main_queue(), ^{
+            @strongify(self);
+            [self.collectionView reloadData];
+            [self updateHeaderViews];
         });
     }];
 }
