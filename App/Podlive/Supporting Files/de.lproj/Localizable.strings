@@ -297,12 +297,6 @@
 /* Preferences ViewController Title */
 "Interface" = "Interface";
 
-/* No comment provided by engineer. */
-"unfortunately, no favorite live stream..." = "Leider gibt es keinen Favoriten Live-Stream...";
-
-/* No comment provided by engineer. */
-"unfortunately, no live stream..." = "Leider gibt es keinen Live-Stream...";
-
 /* Parse Push Notifications */
 "channel_state_title_live" = "Neuer Live-Stream";
 "channel_state_message_live" = "'%@' ist jetzt live.";
@@ -316,10 +310,10 @@
 "%@ live streams" = "%@ Live Streams";
 
 /* Grid Section Header, singular */
-"%@ offline stream" = "%@ Offline Stream";
+"%@ stream" = "%@ Stream";
 
 /* Grid Section Header, plural */
-"%@ offline streams" = "%@ Offline Streams";
+"%@ streams" = "%@ Streams";
 
 /* Search Field Placeholder */
 "Search podcasts" = "Podcasts durchsuchen";
@@ -332,3 +326,18 @@
 
 /* Grid item badge */
 "Subscribed podcast" = "Favorit";
+
+/* Player symbol */
+"Playing time" = "Spielzeit";
+
+/* Player symbol */
+"Listeners" = "Hörer";
+
+/* Player button */
+"Play" = "Abspielen";
+
+/* Player button */
+"Pause" = "Pause";
+
+/* Player button */
+"Stop" = "Stopp";

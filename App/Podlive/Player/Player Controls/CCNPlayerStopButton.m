@@ -4,7 +4,6 @@
 //
 
 #import "CCNPlayerStopButton.h"
-#import "PodliveGUIKit.h"
 
 @implementation CCNPlayerStopButton
 
@@ -16,8 +15,7 @@
 }
 
 - (void)drawRect:(NSRect)dirtyRect {
-    let color = (self.isMouseHovered ? self.tintHighlightColor : self.tintColor);
-    [PodliveGUIKit drawStopButtonWithFrame:self.bounds resizing:PodliveGUIKitResizingBehaviorAspectFit color:color radius:self.cornerRadius borderWidth:self.borderWidth];
+    [self drawSymbolNamed:@"stop.circle" description:NSLocalizedString(@"Stop", @"Player button")];
 }
 
 @end

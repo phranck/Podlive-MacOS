@@ -156,6 +156,18 @@ FOUNDATION_EXPORT CAMediaTimingFunction *CCNDepartureCurve(void);
  */
 FOUNDATION_EXPORT CGFloat CCNDepartureProgress(NSTimeInterval elapsed);
 
+/**
+ A movement that sets off at once and settles into its place, solved for anything stepped by hand.
+
+ For something that closes over what has left rather than leaving itself: a grid taking back the room
+ a section gave up has arrived when it stops, so it slows into that rather than accelerating out of it.
+
+ @param elapsed  Seconds since the movement began.
+ @param duration How long it takes.
+ @return How much of the distance has been covered, from 0 to 1.
+ */
+FOUNDATION_EXPORT CGFloat CCNSettlingProgress(NSTimeInterval elapsed, NSTimeInterval duration);
+
 
 // Notifications
 FOUNDATION_EXPORT NSString *const CCNUserUpdatedNotification;

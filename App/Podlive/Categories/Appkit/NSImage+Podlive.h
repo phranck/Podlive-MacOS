@@ -46,6 +46,26 @@ NS_ASSUME_NONNULL_BEGIN
                                   description:(NSString *)description;
 
 /**
+ The same symbol drawn so that its mark stands a given height, whatever point size that takes.
+
+ Two symbols asked for the same point size do not come out the same size on screen: at 17 points
+ `clock.circle` draws 17 points of mark and `hifispeaker.2.fill` draws 19.25, so the clock reads as the
+ smaller of the two beside it. Asking for a height instead is asking for what the eye compares.
+
+ The mark is measured and the point size corrected until the two agree, which costs a rasterisation
+ per pass and is therefore for a symbol drawn beside another one rather than for every symbol.
+
+ @param inkHeight   How tall the drawn mark is to be, in points.
+ @param color       The colour its layers are shaded from.
+ @param description What the symbol shows, read out by VoiceOver.
+ @return The symbol, or nil when this system carries no symbol under that name.
+ */
++ (nullable NSImage *)hierarchicalSymbolNamed:(NSString *)symbolName
+                                    inkHeight:(CGFloat)inkHeight
+                                        color:(NSColor *)color
+                                  description:(NSString *)description;
+
+/**
  A system symbol drawn in more than one colour.
 
  The colours are handed to the symbol's layers in order, so a symbol of two layers takes the first two.

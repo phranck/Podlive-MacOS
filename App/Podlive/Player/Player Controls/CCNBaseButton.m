@@ -4,6 +4,7 @@
 //
 
 #import "CCNBaseButton.h"
+#import "NSImage+Podlive.h"
 
 @interface CCNBaseButton ()
 @property (nonatomic, strong) NSTrackingArea *trackingArea;
@@ -104,6 +105,24 @@
     else {
         [super mouseUp:event];
     }
+}
+
+// MARK: - Drawing
+
+- (void)drawSymbolNamed:(NSString *)symbolName description:(NSString *)description {
+    let symbol = [NSImage hierarchicalSymbolNamed:symbolName
+                                        pointSize:MIN(NSWidth(self.bounds), NSHeight(self.bounds))
+                                            color:(self.isMouseHovered ? self.tintHighlightColor : self.tintColor)
+                                      description:description];
+    if (!symbol) {
+        return;
+    }
+
+    // Placed by its ink rather than by the image around it, which carries padding of its own.
+    let ink = symbol.inkBounds;
+    let origin = NSMakePoint(NSMidX(self.bounds) - NSMidX(ink), NSMidY(self.bounds) - NSMidY(ink));
+
+    [symbol drawInRect:NSMakeRect(origin.x, origin.y, symbol.size.width, symbol.size.height)];
 }
 
 @end

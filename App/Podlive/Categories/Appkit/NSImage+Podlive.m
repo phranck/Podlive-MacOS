@@ -94,6 +94,33 @@
 
 // The size and the colour have to be applied together. Handing a symbol a colour configuration on its
 // own replaces everything it was configured with, and it falls back to the default size.
+// Close enough that no screen can show the difference, which is half a pixel at two times.
+static const CGFloat kInkHeightTolerance = 0.25;
+
+// Three is what the worst of them needs. A symbol's mark does not grow quite in step with its point
+// size, because the family redraws itself at certain sizes, so one correction overshoots and the next
+// closes most of what is left.
+static const NSUInteger kInkHeightPasses = 3;
+
++ (NSImage *)hierarchicalSymbolNamed:(NSString *)symbolName inkHeight:(CGFloat)inkHeight color:(NSColor *)color description:(NSString *)description {
+    // Asked for at the height as though it were the point size, then measured and asked for again at
+    // the point size that height actually takes.
+    var pointSize = inkHeight;
+    var symbol = [self hierarchicalSymbolNamed:symbolName pointSize:pointSize color:color description:description];
+
+    for (NSUInteger pass = 0; pass < kInkHeightPasses; pass++) {
+        let measured = NSHeight(symbol.inkBounds);
+        if (measured <= 0.0 || fabs(measured - inkHeight) < kInkHeightTolerance) {
+            break;
+        }
+
+        pointSize = pointSize * inkHeight / measured;
+        symbol = [self hierarchicalSymbolNamed:symbolName pointSize:pointSize color:color description:description];
+    }
+
+    return symbol;
+}
+
 + (NSImage *)hierarchicalSymbolNamed:(NSString *)symbolName pointSize:(CGFloat)pointSize color:(NSColor *)color description:(NSString *)description {
     let symbol = [NSImage imageWithSystemSymbolName:symbolName accessibilityDescription:description];
     if (!symbol) {

@@ -4,7 +4,6 @@
 //
 
 #import "CCNPlayerPlayPauseButton.h"
-#import "PodliveDefaultStyleKit.h"
 
 @implementation CCNPlayerPlayPauseButton
 
@@ -15,14 +14,14 @@
     return _button;
 }
 
+// The button offers what pressing it will do, so a playing stream shows a pause mark.
 - (void)drawRect:(NSRect)dirtyRect {
-    NSColor *color = (self.isMouseHovered ? self.tintHighlightColor : self.tintColor);
-    if (self.state == NSControlStateValueOn) {
-        [PodliveGUIKit drawPauseButtonWithFrame:self.bounds resizing:PodliveGUIKitResizingBehaviorAspectFit color:color radius:self.cornerRadius borderWidth:self.borderWidth];
-    }
-    else {
-        [PodliveGUIKit drawPlayButtonWithFrame:self.bounds resizing:PodliveGUIKitResizingBehaviorAspectFit color:color radius:self.cornerRadius borderWidth:self.borderWidth];
-    }
+    let playing = (self.state == NSControlStateValueOn);
+
+    [self drawSymbolNamed:(playing ? @"pause.circle" : @"play.circle")
+              description:(playing
+                           ? NSLocalizedString(@"Pause", @"Player button")
+                           : NSLocalizedString(@"Play", @"Player button"))];
 }
 
 @end

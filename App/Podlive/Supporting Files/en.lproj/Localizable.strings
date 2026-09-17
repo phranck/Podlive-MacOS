@@ -327,12 +327,6 @@
 /* Preferences ViewController Title */
 "Sync" = "Sync";
 
-/* No comment provided by engineer. */
-"unfortunately, no favorite live stream..." = "unfortunately, no favorite live stream...";
-
-/* No comment provided by engineer. */
-"unfortunately, no live stream..." = "unfortunately, no live stream...";
-
 /* Button Label */
 "OK" = "OK";
 
@@ -349,10 +343,10 @@
 "%@ live streams" = "%@ live streams";
 
 /* Grid Section Header, singular */
-"%@ offline stream" = "%@ offline stream";
+"%@ stream" = "%@ stream";
 
 /* Grid Section Header, plural */
-"%@ offline streams" = "%@ offline streams";
+"%@ streams" = "%@ streams";
 
 /* Search Field Placeholder */
 "Search podcasts" = "Search podcasts";
@@ -365,3 +359,18 @@
 
 /* Grid item badge */
 "Subscribed podcast" = "Favourite";
+
+/* Player symbol */
+"Playing time" = "Playing time";
+
+/* Player symbol */
+"Listeners" = "Listeners";
+
+/* Player button */
+"Play" = "Play";
+
+/* Player button */
+"Pause" = "Pause";
+
+/* Player button */
+"Stop" = "Stop";
