@@ -9,17 +9,20 @@
 // The room a pane keeps between its settings and the window edge.
 static const CGFloat kPaneMargin = 24.0;
 
-// A pane smaller than this looks like a letterbox under the toolbar, so the window never goes below it
-// whatever the pane's own contents measure. A pane with one setting in it is the case that needs them.
-static const CGFloat kMinimumPaneWidth  = 460.0;
+// Every pane is exactly this wide, so the window keeps its width whilst somebody moves between panes
+// and only its height follows whichever pane is showing.
+static const CGFloat kPaneWidth = 480.0;
+
+// A pane shorter than this looks like a letterbox under the toolbar. One holding a single setting is
+// the case that needs it.
 static const CGFloat kMinimumPaneHeight = 110.0;
 
 static const CGFloat kSettingsGridRowSpacing    = 10.0;
 static const CGFloat kSettingsGridColumnSpacing = 8.0;
 
-// Explanatory text wraps here. The window takes its width from the pane, so leaving this to the text
-// would make the window as wide as the longest sentence in it.
-static const CGFloat kSettingsDescriptionWidth = 300.0;
+// Every label fills a column of this one width, so the line where the labels end and the controls
+// begin falls in the same place in every pane.
+static const CGFloat kSettingsLabelColumnWidth = 180.0;
 
 
 @implementation CCNPreferencesBase
@@ -52,17 +55,18 @@ static const CGFloat kSettingsDescriptionWidth = 300.0;
 
     [contentView addSubview:settingsGrid];
 
-    // The margins are the least the grid keeps, and it sits in the middle of whatever is left over, so
-    // a pane holding one setting has it centred rather than pinned under the toolbar.
+    // The grid starts at the left margin so the label column begins at the same place in every pane,
+    // and it sits in the middle of whatever height is left over, so a pane holding a single setting
+    // has it centred rather than pinned under the toolbar.
     [NSLayoutConstraint activateConstraints:@[
         [settingsGrid.topAnchor constraintGreaterThanOrEqualToAnchor:contentView.topAnchor constant:kPaneMargin],
         [settingsGrid.bottomAnchor constraintLessThanOrEqualToAnchor:contentView.bottomAnchor constant:-kPaneMargin],
         [settingsGrid.centerYAnchor constraintEqualToAnchor:contentView.centerYAnchor],
 
         [settingsGrid.leftAnchor constraintEqualToAnchor:contentView.leftAnchor constant:kPaneMargin],
-        [settingsGrid.rightAnchor constraintEqualToAnchor:contentView.rightAnchor constant:-kPaneMargin],
+        [settingsGrid.rightAnchor constraintLessThanOrEqualToAnchor:contentView.rightAnchor constant:-kPaneMargin],
 
-        [contentView.widthAnchor constraintGreaterThanOrEqualToConstant:kMinimumPaneWidth],
+        [contentView.widthAnchor constraintEqualToConstant:kPaneWidth],
         [contentView.heightAnchor constraintGreaterThanOrEqualToConstant:kMinimumPaneHeight],
     ]];
 
@@ -75,7 +79,12 @@ static const CGFloat kSettingsDescriptionWidth = 300.0;
     let label = NSTextField.podliveLabel;
     label.font = [NSFont systemFontOfSize:NSFont.systemFontSize];
     label.alignment = NSTextAlignmentRight;
+    label.maximumNumberOfLines = 0;
     label.stringValue = labelText;
+
+    // The label takes the whole column rather than only as much as its text needs, which is what puts
+    // every pane's controls on the same line and lets a long label wrap instead of pushing them along.
+    [label.widthAnchor constraintEqualToConstant:kSettingsLabelColumnWidth].active = YES;
 
     return label;
 }
@@ -88,7 +97,10 @@ static const CGFloat kSettingsDescriptionWidth = 300.0;
     description.maximumNumberOfLines = 0;
     description.stringValue = descriptionText;
 
-    [description.widthAnchor constraintEqualToConstant:kSettingsDescriptionWidth].active = YES;
+    // Whatever the margins and the label column leave over. The pane has a fixed width, so text left to
+    // wrap where it liked would run past the window edge.
+    let descriptionWidth = kPaneWidth - (2 * kPaneMargin) - kSettingsLabelColumnWidth - kSettingsGridColumnSpacing;
+    [description.widthAnchor constraintEqualToConstant:descriptionWidth].active = YES;
 
     return description;
 }

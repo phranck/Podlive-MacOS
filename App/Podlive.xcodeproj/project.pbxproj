@@ -58,7 +58,6 @@
 		FD4BF8101EDC1E9B00BC15E9 /* AVFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = FD95F2321E85635A00F5B394 /* AVFoundation.framework */; };
 		FD4BF8141EDC1E9B00BC15E9 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = FD1AC74F1E70D7A500C5E692 /* Localizable.strings */; };
 		FD4BF8151EDC1E9B00BC15E9 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = FD0722BE1E5CEB56000A2860 /* Assets.xcassets */; };
-		FD4BF8161EDC1E9B00BC15E9 /* CCNPreferencesGeneral.xib in Resources */ = {isa = PBXBuildFile; fileRef = FD3385251E6B7569007D0D74 /* CCNPreferencesGeneral.xib */; };
 		FD4D695F305BF2CA00330847 /* CCNLiveQueryClient.m in Sources */ = {isa = PBXBuildFile; fileRef = FD4D695D305BF2C900330847 /* CCNLiveQueryClient.m */; };
 		FD634D011EF1F76B006243A4 /* ProximaNova-ExtraBold.otf in Resources */ = {isa = PBXBuildFile; fileRef = FD634CF41EF1F76B006243A4 /* ProximaNova-ExtraBold.otf */; };
 		FD634D021EF1F76B006243A4 /* ProximaNova-Light.otf in Resources */ = {isa = PBXBuildFile; fileRef = FD634CF51EF1F76B006243A4 /* ProximaNova-Light.otf */; };
@@ -94,9 +93,7 @@
 		FDAE07261EDF0F9D009E5A2D /* CCNConstants.m in Sources */ = {isa = PBXBuildFile; fileRef = FDAE07241EDF0F9D009E5A2D /* CCNConstants.m */; };
 		FDD1D6791F0647A200DED89C /* NSSlider+Podlive.m in Sources */ = {isa = PBXBuildFile; fileRef = FDD1D6781F0647A200DED89C /* NSSlider+Podlive.m */; };
 		FDD1D67D1F06708D00DED89C /* CCNPreferencesAudio.m in Sources */ = {isa = PBXBuildFile; fileRef = FDD1D67B1F06708D00DED89C /* CCNPreferencesAudio.m */; };
-		FDD1D67E1F06708D00DED89C /* CCNPreferencesAudio.xib in Resources */ = {isa = PBXBuildFile; fileRef = FDD1D67C1F06708D00DED89C /* CCNPreferencesAudio.xib */; };
 		FDD1D6821F0672B000DED89C /* CCNPreferencesSync.m in Sources */ = {isa = PBXBuildFile; fileRef = FDD1D6801F0672B000DED89C /* CCNPreferencesSync.m */; };
-		FDD1D6831F0672B000DED89C /* CCNPreferencesSync.xib in Resources */ = {isa = PBXBuildFile; fileRef = FDD1D6811F0672B000DED89C /* CCNPreferencesSync.xib */; };
 		FDD1D6861F06732400DED89C /* CCNPreferencesBase.m in Sources */ = {isa = PBXBuildFile; fileRef = FDD1D6851F06732400DED89C /* CCNPreferencesBase.m */; };
 		FDD41EB021D640A0007F4C8D /* NSApplication+Tools.m in Sources */ = {isa = PBXBuildFile; fileRef = FDD41EAF21D640A0007F4C8D /* NSApplication+Tools.m */; };
 		FDD41EB321D6410D007F4C8D /* NSViewController+Podlive.m in Sources */ = {isa = PBXBuildFile; fileRef = FDD41EB121D6410C007F4C8D /* NSViewController+Podlive.m */; };
@@ -131,7 +128,6 @@
 		FD2A348C1E8E591200A40BE9 /* CCNAuthView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = CCNAuthView.m; sourceTree = "<group>"; };
 		FD3385231E6B7569007D0D74 /* CCNPreferencesGeneral.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = CCNPreferencesGeneral.h; sourceTree = "<group>"; };
 		FD3385241E6B7569007D0D74 /* CCNPreferencesGeneral.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = CCNPreferencesGeneral.m; sourceTree = "<group>"; };
-		FD3385251E6B7569007D0D74 /* CCNPreferencesGeneral.xib */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.xib; path = CCNPreferencesGeneral.xib; sourceTree = "<group>"; };
 		FD34550921D66D0300014909 /* Cartfile */ = {isa = PBXFileReference; lastKnownFileType = text; path = Cartfile; sourceTree = "<group>"; };
 		FD34550D21D6770900014909 /* CCNNavigationController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = CCNNavigationController.h; sourceTree = "<group>"; };
 		FD34550E21D6770900014909 /* CCNNavigationController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = CCNNavigationController.m; sourceTree = "<group>"; };
@@ -271,10 +267,8 @@
 		FDD1D6781F0647A200DED89C /* NSSlider+Podlive.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = "NSSlider+Podlive.m"; sourceTree = "<group>"; };
 		FDD1D67A1F06708D00DED89C /* CCNPreferencesAudio.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CCNPreferencesAudio.h; sourceTree = "<group>"; };
 		FDD1D67B1F06708D00DED89C /* CCNPreferencesAudio.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = CCNPreferencesAudio.m; sourceTree = "<group>"; };
-		FDD1D67C1F06708D00DED89C /* CCNPreferencesAudio.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; path = CCNPreferencesAudio.xib; sourceTree = "<group>"; };
 		FDD1D67F1F0672B000DED89C /* CCNPreferencesSync.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CCNPreferencesSync.h; sourceTree = "<group>"; };
 		FDD1D6801F0672B000DED89C /* CCNPreferencesSync.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = CCNPreferencesSync.m; sourceTree = "<group>"; };
-		FDD1D6811F0672B000DED89C /* CCNPreferencesSync.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; path = CCNPreferencesSync.xib; sourceTree = "<group>"; };
 		FDD1D6841F06732400DED89C /* CCNPreferencesBase.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CCNPreferencesBase.h; sourceTree = "<group>"; };
 		FDD1D6851F06732400DED89C /* CCNPreferencesBase.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = CCNPreferencesBase.m; sourceTree = "<group>"; };
 		FDD41EAE21D6409F007F4C8D /* NSApplication+Tools.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = "NSApplication+Tools.h"; sourceTree = "<group>"; };
@@ -351,15 +345,12 @@
 			children = (
 				FDD1D67A1F06708D00DED89C /* CCNPreferencesAudio.h */,
 				FDD1D67B1F06708D00DED89C /* CCNPreferencesAudio.m */,
-				FDD1D67C1F06708D00DED89C /* CCNPreferencesAudio.xib */,
 				FDD1D6841F06732400DED89C /* CCNPreferencesBase.h */,
 				FDD1D6851F06732400DED89C /* CCNPreferencesBase.m */,
 				FD3385231E6B7569007D0D74 /* CCNPreferencesGeneral.h */,
 				FD3385241E6B7569007D0D74 /* CCNPreferencesGeneral.m */,
-				FD3385251E6B7569007D0D74 /* CCNPreferencesGeneral.xib */,
 				FDD1D67F1F0672B000DED89C /* CCNPreferencesSync.h */,
 				FDD1D6801F0672B000DED89C /* CCNPreferencesSync.m */,
-				FDD1D6811F0672B000DED89C /* CCNPreferencesSync.xib */,
 			);
 			path = Preferences;
 			sourceTree = "<group>";
@@ -823,12 +814,10 @@
 				FD634D041EF1F76B006243A4 /* ProximaNovaSoft-Bold.ttf in Resources */,
 				FD732BBD208550CE00734A48 /* Parse.plist in Resources */,
 				FD34550A21D66D0300014909 /* Cartfile in Resources */,
-				FDD1D67E1F06708D00DED89C /* CCNPreferencesAudio.xib in Resources */,
 				FD634D021EF1F76B006243A4 /* ProximaNova-Light.otf in Resources */,
 				FD634D051EF1F76B006243A4 /* ProximaNovaSoft-Regular.ttf in Resources */,
 				FD4BF8141EDC1E9B00BC15E9 /* Localizable.strings in Resources */,
 				FD1053A922300E6900A00C20 /* quite-impressed.caf in Resources */,
-				FDD1D6831F0672B000DED89C /* CCNPreferencesSync.xib in Resources */,
 				FD634D071EF1F7E3006243A4 /* ProximaNovaSoft-Medium.ttf in Resources */,
 				FD634D091EF1FAAD006243A4 /* ProximaNovaSoft-SemiBold.ttf in Resources */,
 				FD4BF8151EDC1E9B00BC15E9 /* Assets.xcassets in Resources */,
@@ -836,7 +825,6 @@
 				FD9A90772058636A00B9A5BE /* README.md in Resources */,
 				FD634D031EF1F76B006243A4 /* ProximaNova-Thin.otf in Resources */,
 				FD634D011EF1F76B006243A4 /* ProximaNova-ExtraBold.otf in Resources */,
-				FD4BF8161EDC1E9B00BC15E9 /* CCNPreferencesGeneral.xib in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
