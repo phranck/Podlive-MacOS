@@ -30,7 +30,6 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
 
 
 @interface CCNChannelGridViewController () <NSCollectionViewDelegate, NSCollectionViewDataSource, CCNChannelGridItemDelegate, CCNChannelGridItemDetailViewDelegate> {
-    CGFloat _titlebarHeight;
     CGFloat _additionalTopInset;
     CGFloat _additionalBottomInset;
 }
@@ -85,20 +84,31 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
     [super viewDidLoad];
 }
 
-// The title bar height is not final on the first pass: it arrives as zero, then 32, then 52 as the
-// toolbar settles, so it is read on every layout rather than once. Assigning only on a change matters
-// as much as reading it, because whilst the search bar slides in the animator owns this constant and
-// an assignment here would cut the animation short every frame.
-- (void)viewDidLayout {
-    [super viewDidLayout];
+// The window draws its content behind the title bar and the toolbar, and how much they cover is not
+// settled when the grid is first laid out: it arrives as zero, then 32, then 52. Reading it and
+// hoping for another layout pass afterwards leaves the top of the grid under the toolbar whenever the
+// toolbar settles last. The window maintains a layout guide for exactly this area, so the grid is
+// pinned to that and follows it through full screen and toolbar changes without arithmetic.
+- (void)viewDidAppear {
+    [super viewDidAppear];
 
-    let titlebarHeight = self.view.window.titlebarHeight;
-    if (titlebarHeight == _titlebarHeight) {
+    [self attachScrollViewToContentLayoutGuide];
+}
+
+// -populateMainWindow in CCNApplicationDelegate can put this controller into a freshly built window,
+// so the constraint is rebuilt rather than kept: a guide belongs to the window it came from.
+- (void)attachScrollViewToContentLayoutGuide {
+    let window = self.view.window;
+    if (!window) {
         return;
     }
 
-    _titlebarHeight = titlebarHeight;
-    [self setConstraint:self.scrollViewTopConstraint toConstant:(_titlebarHeight + _additionalTopInset) animated:NO];
+    self.scrollViewTopConstraint.active = NO;
+
+    let contentLayoutGuide = (NSLayoutGuide *)window.contentLayoutGuide;
+    self.scrollViewTopConstraint = [self.scrollView.topAnchor constraintEqualToAnchor:contentLayoutGuide.topAnchor
+                                                                            constant:_additionalTopInset];
+    self.scrollViewTopConstraint.active = YES;
 }
 
 - (void)setAdditionalTopInset:(CGFloat)inset animated:(BOOL)animated {
@@ -107,7 +117,7 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
     }
 
     _additionalTopInset = inset;
-    [self setConstraint:self.scrollViewTopConstraint toConstant:(_titlebarHeight + _additionalTopInset) animated:animated];
+    [self setConstraint:self.scrollViewTopConstraint toConstant:_additionalTopInset animated:animated];
 }
 
 - (void)setAdditionalBottomInset:(CGFloat)inset animated:(BOOL)animated {
@@ -184,11 +194,10 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
 }
 
 - (void)setupConstraints {
-    self.scrollViewTopConstraint    = [self.scrollView.topAnchor constraintEqualToAnchor:self.scrollView.superview.topAnchor];
     self.scrollViewBottomConstraint = [self.scrollView.bottomAnchor constraintEqualToAnchor:self.scrollView.superview.bottomAnchor];
 
+    // The top is pinned in -viewDidAppear instead, against the window's content layout guide.
     [NSLayoutConstraint activateConstraints:@[
-        self.scrollViewTopConstraint,
         self.scrollViewBottomConstraint,
         [self.scrollView.leftAnchor constraintEqualToAnchor:self.scrollView.superview.leftAnchor],
         [self.scrollView.rightAnchor constraintEqualToAnchor:self.scrollView.superview.rightAnchor],
