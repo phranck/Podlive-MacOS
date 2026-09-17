@@ -92,7 +92,6 @@
 		FDAE071F1EDF0ECE009E5A2D /* PodliveDefaultStyleKit.m in Sources */ = {isa = PBXBuildFile; fileRef = FD888C531ED0E1CB00A6B8BB /* PodliveDefaultStyleKit.m */; };
 		FDAE07211EDF0ED3009E5A2D /* PodliveGUIKit.m in Sources */ = {isa = PBXBuildFile; fileRef = FD7129E91ED61723008B779F /* PodliveGUIKit.m */; };
 		FDAE07261EDF0F9D009E5A2D /* CCNConstants.m in Sources */ = {isa = PBXBuildFile; fileRef = FDAE07241EDF0F9D009E5A2D /* CCNConstants.m */; };
-		FDC82DA21FE1118F00197D84 /* CCNChannelGridNoStreamItemView.m in Sources */ = {isa = PBXBuildFile; fileRef = FDC82DA11FE1118F00197D84 /* CCNChannelGridNoStreamItemView.m */; };
 		FDD1D6791F0647A200DED89C /* NSSlider+Podlive.m in Sources */ = {isa = PBXBuildFile; fileRef = FDD1D6781F0647A200DED89C /* NSSlider+Podlive.m */; };
 		FDD1D67D1F06708D00DED89C /* CCNPreferencesAudio.m in Sources */ = {isa = PBXBuildFile; fileRef = FDD1D67B1F06708D00DED89C /* CCNPreferencesAudio.m */; };
 		FDD1D67E1F06708D00DED89C /* CCNPreferencesAudio.xib in Resources */ = {isa = PBXBuildFile; fileRef = FDD1D67C1F06708D00DED89C /* CCNPreferencesAudio.xib */; };
@@ -268,8 +267,6 @@
 		FDAE07241EDF0F9D009E5A2D /* CCNConstants.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = CCNConstants.m; sourceTree = "<group>"; };
 		FDAF0C9C1E8AA66700A7AB63 /* CCNPlayerPlayPauseButton.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = CCNPlayerPlayPauseButton.h; sourceTree = "<group>"; };
 		FDAF0C9D1E8AA66700A7AB63 /* CCNPlayerPlayPauseButton.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = CCNPlayerPlayPauseButton.m; sourceTree = "<group>"; };
-		FDC82DA01FE1118F00197D84 /* CCNChannelGridNoStreamItemView.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CCNChannelGridNoStreamItemView.h; sourceTree = "<group>"; };
-		FDC82DA11FE1118F00197D84 /* CCNChannelGridNoStreamItemView.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = CCNChannelGridNoStreamItemView.m; sourceTree = "<group>"; };
 		FDD1D6771F0647A200DED89C /* NSSlider+Podlive.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "NSSlider+Podlive.h"; sourceTree = "<group>"; };
 		FDD1D6781F0647A200DED89C /* NSSlider+Podlive.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = "NSSlider+Podlive.m"; sourceTree = "<group>"; };
 		FDD1D67A1F06708D00DED89C /* CCNPreferencesAudio.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CCNPreferencesAudio.h; sourceTree = "<group>"; };
@@ -750,8 +747,6 @@
 				FD4C672B1E7FF6A2001F012E /* CCNChannelGridItemDetailView.m */,
 				FD88DB3B1F02A4B300B0215A /* CCNChannelGridItemView.h */,
 				FD88DB3C1F02A4B300B0215A /* CCNChannelGridItemView.m */,
-				FDC82DA01FE1118F00197D84 /* CCNChannelGridNoStreamItemView.h */,
-				FDC82DA11FE1118F00197D84 /* CCNChannelGridNoStreamItemView.m */,
 				FD0526CE1E6A216E00941EC0 /* CCNChannelGridSectionHeaderView.h */,
 				FD0526CF1E6A216E00941EC0 /* CCNChannelGridSectionHeaderView.m */,
 				FD6482371E656B3000657124 /* CCNChannelGridViewController.h */,
@@ -898,7 +893,6 @@
 				FD34553921D67B1C00014909 /* EXTRuntimeExtensions.m in Sources */,
 				FD4BF7F01EDC1E9B00BC15E9 /* NSWindow+Podlive.m in Sources */,
 				FD34553721D67B1C00014909 /* EXTConcreteProtocol.m in Sources */,
-				FDC82DA21FE1118F00197D84 /* CCNChannelGridNoStreamItemView.m in Sources */,
 				FD4BF7F11EDC1E9B00BC15E9 /* CCNChannelGridFlowLayout.m in Sources */,
 				FD4BF7F21EDC1E9B00BC15E9 /* CCNPlayerStopButton.m in Sources */,
 				FD34551521D6771800014909 /* CCNPreferencesWindowController.m in Sources */,
