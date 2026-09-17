@@ -44,10 +44,10 @@
     }
 
     let toolbar = [[NSToolbar alloc] initWithIdentifier:@"mainToolBar"];
-    toolbar.displayMode = NSToolbarDisplayModeIconOnly;
+    toolbar.displayMode = NSToolbarDisplayModeIconAndLabel;
     toolbar.delegate = contentViewController;
     toolbar.allowsUserCustomization = NO;
-    toolbar.centeredItemIdentifier = kCCNChannelFilterSegmentControlIdentifier;
+    toolbar.centeredItemIdentifiers = [NSSet setWithArray:@[ kCCNChannelFilterAllIdentifier, kCCNChannelFilterSubscribedIdentifier ]];
 
     _window.toolbar = toolbar;
 

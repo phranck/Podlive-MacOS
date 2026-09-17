@@ -48,7 +48,8 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
 @property (nonatomic, readonly) CCNLoginLogoutButton *authenticateButton;
 @property (nonatomic, readonly) CCNLoginLogoutButtonAction authenticateButtonLoggedOutStateAction;
 @property (nonatomic, readonly) CCNLoginLogoutButtonAction authenticateButtonLoggedInStateAction;
-@property (nonatomic, readonly) NSToolbarItemGroup *channelFilterGroup;
+@property (nonatomic, strong) NSToolbarItem *filterAllItem;
+@property (nonatomic, strong) NSToolbarItem *filterSubscribedItem;
 
 @property (nonatomic, strong) NSPopover *userInfoPopover;
 @property (nonatomic, strong) CCNUserInfoViewController *userInfoViewController;
@@ -103,6 +104,10 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
     let contentLayoutGuide = (NSLayoutGuide *)window.contentLayoutGuide;
     self.frostedHeaderBottomConstraint = [self.frostedHeader.bottomAnchor constraintEqualToAnchor:contentLayoutGuide.topAnchor];
     self.frostedHeaderBottomConstraint.active = YES;
+
+    // The toolbar only exists once the controller is in a window, so which filter is marked is set here
+    // rather than whilst the items are built.
+    [self showChannelFilterCriteriaAsSelected:CCNChannelManager.sharedManager.channelFilterCriteria];
 }
 
 // The header is as tall as the title bar because it is pinned to the guide that marks it, and the grid
@@ -198,63 +203,72 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
 
 // MARK: - Custom Accessors
 
-// A toolbar item group rather than a segmented control put into a toolbar item. AppKit then draws it
-// the way it draws every other selectable group, gives each choice its label, and folds the pair into
-// a menu when the window is too narrow for both.
-- (NSToolbarItemGroup *)channelFilterGroup {
-    static dispatch_once_t _onceToken;
-    static var _channelFilterGroup = (NSToolbarItemGroup *)nil;
+// Two toolbar items rather than one group. AppKit centres each label under its own symbol, where a
+// group places its labels against the group as a whole and they end up visibly off to one side.
+- (NSToolbarItem *)filterItemWithIdentifier:(NSToolbarItemIdentifier)identifier
+                                 symbolName:(NSString *)symbolName
+                                      label:(NSString *)label {
+    let item = [[NSToolbarItem alloc] initWithItemIdentifier:identifier];
+    item.image = [NSImage hierarchicalSymbolNamed:symbolName
+                                        pointSize:kCCNToolbarSymbolPointSize
+                                      description:label];
+    item.label = label;
+    item.paletteLabel = label;
+    item.toolTip = label;
+    item.target = self;
+    item.action = @selector(handleChannelFilterItem:);
 
-    @weakify(self);
-    dispatch_once(&_onceToken, ^{
-        @strongify(self);
+    // Enabling is decided here, by whether the account follows anything, rather than by the responder
+    // chain being asked on every pass.
+    item.autovalidates = NO;
 
-        let symbols = @[
-            [NSImage hierarchicalSymbolNamed:@"square.grid.3x3.topleft.filled"
-                                   pointSize:kCCNToolbarSymbolPointSize
-                                 description:NSLocalizedString(@"All podcasts", @"Toolbar symbol")],
-            [NSImage hierarchicalSymbolNamed:@"star.square.on.square"
-                                   pointSize:kCCNToolbarSymbolPointSize
-                                 description:NSLocalizedString(@"Subscribed podcasts", @"Toolbar symbol")]
-        ];
-
-        let labels = @[
-            NSLocalizedString(@"All", @"Toolbar label, every podcast"),
-            NSLocalizedString(@"Subscribed", @"Toolbar label, the podcasts this account follows")
-        ];
-
-        _channelFilterGroup = [NSToolbarItemGroup groupWithItemIdentifier:kCCNChannelFilterSegmentControlIdentifier
-                                                                  images:symbols
-                                                           selectionMode:NSToolbarItemGroupSelectionModeSelectOne
-                                                                  labels:labels
-                                                                  target:self
-                                                                  action:@selector(handleChannelFilterGroup:)];
-        _channelFilterGroup.selectedIndex = CCNChannelManager.sharedManager.channelFilterCriteria;
-
-        // The toolbar shows the symbols without their labels, because AppKit places a group's labels
-        // against the group rather than under each symbol and they sit visibly off to one side. What
-        // each one does is said in its tooltip instead.
-        for (NSInteger index = 0; index < labels.count; index++) {
-            _channelFilterGroup.subitems[index].toolTip = labels[index];
-        }
-    });
-
-    return _channelFilterGroup;
+    return item;
 }
 
-// Each choice is a subitem of the group, so one of them is switched off on its own rather than the
-// whole control.
-- (void)setChannelFilterCriteria:(CCNChannelFilterCriteria)criteria enabled:(BOOL)enabled {
-    let subitems = self.channelFilterGroup.subitems;
-    if (criteria < (CCNChannelFilterCriteria)subitems.count) {
-        subitems[criteria].enabled = enabled;
+- (NSToolbarItem *)filterAllItem {
+    if (!_filterAllItem) {
+        _filterAllItem = [self filterItemWithIdentifier:kCCNChannelFilterAllIdentifier
+                                             symbolName:@"square.grid.3x3.topleft.filled"
+                                                  label:NSLocalizedString(@"All", @"Toolbar label, every podcast")];
     }
+
+    return _filterAllItem;
+}
+
+- (NSToolbarItem *)filterSubscribedItem {
+    if (!_filterSubscribedItem) {
+        _filterSubscribedItem = [self filterItemWithIdentifier:kCCNChannelFilterSubscribedIdentifier
+                                                    symbolName:@"star.square.on.square"
+                                                         label:NSLocalizedString(@"Subscribed", @"Toolbar label, the podcasts this account follows")];
+    }
+
+    return _filterSubscribedItem;
+}
+
+- (void)setChannelFilterCriteria:(CCNChannelFilterCriteria)criteria enabled:(BOOL)enabled {
+    if (criteria == CCNChannelFilterCriteriaSubscribed) {
+        self.filterSubscribedItem.enabled = enabled;
+    }
+    else {
+        self.filterAllItem.enabled = enabled;
+    }
+}
+
+// Which one is marked is the toolbar's own business, so it is told rather than each item being asked
+// to draw itself differently.
+- (void)showChannelFilterCriteriaAsSelected:(CCNChannelFilterCriteria)criteria {
+    let identifier = (criteria == CCNChannelFilterCriteriaSubscribed
+                      ? kCCNChannelFilterSubscribedIdentifier
+                      : kCCNChannelFilterAllIdentifier);
+
+    self.view.window.toolbar.selectedItemIdentifier = identifier;
 }
 
 - (NSArray<NSString *> *)defaultToolbarItemIdentifiers {
     return @[
         NSToolbarFlexibleSpaceItemIdentifier,
-        kCCNChannelFilterSegmentControlIdentifier,
+        kCCNChannelFilterAllIdentifier,
+        kCCNChannelFilterSubscribedIdentifier,
         NSToolbarFlexibleSpaceItemIdentifier,
         kCCNToolbarLoginButtonIdentifier,
     ];
@@ -262,8 +276,8 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
 
 - (NSArray<NSString *> *)selectableToolbarItemIdentifiers {
     return @[
-        kCCNChannelFilterSegmentControlIdentifier,
-        kCCNToolbarLoginButtonIdentifier,
+        kCCNChannelFilterAllIdentifier,
+        kCCNChannelFilterSubscribedIdentifier,
     ];
 }
 
@@ -370,9 +384,9 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
 // Signing in and signing out both put the grid back to every available podcast, because the
 // subscribed segment belongs to whoever was signed in a moment ago.
 - (void)resetSegmentedControlToAvailable {
-    self.channelFilterGroup.selectedIndex = CCNChannelFilterCriteriaAvailable;
+    [self showChannelFilterCriteriaAsSelected:CCNChannelFilterCriteriaAvailable];
     [self setChannelFilterCriteria:CCNChannelFilterCriteriaSubscribed enabled:PFUser.currentUser.hasSubscribedChannels];
-    [self handleChannelFilterGroup:self.channelFilterGroup];
+    [self handleChannelFilterItem:self.filterAllItem];
 }
 
 - (void)handleChannelSubscriptionUpdatedNotification:(NSNotification *)note {
@@ -525,9 +539,11 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
 
 // MARK: - Actions
 
-- (void)handleChannelFilterGroup:(NSToolbarItemGroup *)group {
+- (void)handleChannelFilterItem:(NSToolbarItem *)item {
     let channelManager = CCNChannelManager.sharedManager;
-    let filterCriteria = (CCNChannelFilterCriteria)group.selectedIndex;
+    let filterCriteria = ([item.itemIdentifier isEqualToString:kCCNChannelFilterSubscribedIdentifier]
+                          ? CCNChannelFilterCriteriaSubscribed
+                          : CCNChannelFilterCriteriaAvailable);
     if (channelManager.channelFilterCriteria != filterCriteria) {
         channelManager.channelFilterCriteria = filterCriteria;
     }
@@ -574,10 +590,11 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
 - (NSToolbarItem *)toolbar:(NSToolbar *)toolbar itemForItemIdentifier:(NSString *)itemIdentifier willBeInsertedIntoToolbar:(BOOL)flag {
     let toolbarItem = [[NSToolbarItem alloc] initWithItemIdentifier:itemIdentifier];
 
-    // The group is a toolbar item in its own right, so it is handed back as it is rather than being
-    // wrapped in one.
-    if ([itemIdentifier isEqualToString:kCCNChannelFilterSegmentControlIdentifier]) {
-        return self.channelFilterGroup;
+    if ([itemIdentifier isEqualToString:kCCNChannelFilterAllIdentifier]) {
+        return self.filterAllItem;
+    }
+    else if ([itemIdentifier isEqualToString:kCCNChannelFilterSubscribedIdentifier]) {
+        return self.filterSubscribedItem;
     }
     else if ([itemIdentifier isEqualToString:kCCNToolbarLoginButtonIdentifier]) {
         toolbarItem.view = self.authenticateButton;
@@ -654,7 +671,7 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
     if (CCNChannelManager.sharedManager.channelFilterCriteria == CCNChannelFilterCriteriaAvailable) {
         return;
     }
-    self.channelFilterGroup.selectedIndex = CCNChannelFilterCriteriaAvailable;
+    [self showChannelFilterCriteriaAsSelected:CCNChannelFilterCriteriaAvailable];
     CCNChannelManager.sharedManager.channelFilterCriteria = CCNChannelFilterCriteriaAvailable;
 }
 
@@ -663,7 +680,7 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
         if (CCNChannelManager.sharedManager.channelFilterCriteria == CCNChannelFilterCriteriaSubscribed) {
             return;
         }
-        self.channelFilterGroup.selectedIndex = CCNChannelFilterCriteriaSubscribed;
+        [self showChannelFilterCriteriaAsSelected:CCNChannelFilterCriteriaSubscribed];
         CCNChannelManager.sharedManager.channelFilterCriteria = CCNChannelFilterCriteriaSubscribed;
     }
 }
