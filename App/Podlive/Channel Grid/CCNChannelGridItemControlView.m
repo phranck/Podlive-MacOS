@@ -9,6 +9,7 @@
 
 #import "NSButton+Tools.h"
 #import "NSColor+Podlive.h"
+#import "NSImage+Podlive.h"
 #import "NSImage+Tools.h"
 #import "NSView+Podlive.h"
 
@@ -52,11 +53,12 @@ static const CGFloat kOverlayHeight = 55.0;
 
 
     let buttonSize = NSMakeSize(26.0, 26.0);
-    var _image = [NSImage imageNamed:@"control-follow"];
-    _image = [_image imageTintedWithColor:NSColor.whiteColor];
-    _image.size = buttonSize;
+    let subscribeSymbol = [NSImage hierarchicalSymbolNamed:@"star.rectangle.fill"
+                                                 pointSize:kCCNSubscribeSymbolPointSize
+                                               description:NSLocalizedString(@"Subscribe to this podcast", @"Grid item overlay symbol")];
 
-    let subscribeButton = [NSButton buttonWithImage:_image actionHandler:nil];
+    let subscribeButton = [NSButton buttonWithImage:subscribeSymbol actionHandler:nil];
+    subscribeButton.contentTintColor = NSColor.whiteColor;
     subscribeButton.translatesAutoresizingMaskIntoConstraints = NO;
     subscribeButton.alternateImage = nil;
     subscribeButton.wantsLayer = YES;

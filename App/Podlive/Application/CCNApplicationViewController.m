@@ -209,10 +209,10 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
         // The two segments are system symbols, so they follow the appearance and the accent on their
         // own and there is no bitmap to redraw for either.
         let segmentSymbols = @[
-            [NSImage hierarchicalSymbolNamed:@"square.grid.2x2"
+            [NSImage hierarchicalSymbolNamed:@"square.grid.3x3.topleft.filled"
                                    pointSize:kCCNToolbarSymbolPointSize
                                  description:NSLocalizedString(@"All podcasts", @"Toolbar symbol")],
-            [NSImage hierarchicalSymbolNamed:@"star"
+            [NSImage hierarchicalSymbolNamed:@"star.square.on.square"
                                    pointSize:kCCNToolbarSymbolPointSize
                                  description:NSLocalizedString(@"Subscribed podcasts", @"Toolbar symbol")]
         ];
