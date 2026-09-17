@@ -41,9 +41,9 @@ static const CGFloat kToolbarAvatarEdgeLength = 30.0;
 // AppKit has no control that draws a pill behind a symbol with its label centred underneath: a
 // segmented control has no labels below, and a toolbar item group places its labels against the group
 // rather than under each symbol, which leaves them visibly off to one side. So this draws it.
-static const CGFloat kFilterSymbolPointSize = 17.0;
-static const CGFloat kFilterPillWidth       = 56.0;
-static const CGFloat kFilterPillHeight      = 24.0;
+static const CGFloat kFilterSymbolPointSize = 20.0;
+static const CGFloat kFilterPillWidth       = 60.0;
+static const CGFloat kFilterPillHeight      = 30.0;
 static const CGFloat kFilterLabelSpacing    = 2.0;
 static const CGFloat kFilterSegmentSpacing  = 6.0;
 
@@ -180,6 +180,7 @@ static const CGFloat kFilterSegmentSpacing  = 6.0;
 @property (nonatomic, readonly) CCNLoginLogoutButtonAction authenticateButtonLoggedOutStateAction;
 @property (nonatomic, readonly) CCNLoginLogoutButtonAction authenticateButtonLoggedInStateAction;
 @property (nonatomic, strong) CCNChannelFilterControl *channelFilterControl;
+@property (nonatomic, strong) NSTitlebarAccessoryViewController *titlebarSpacerViewController;
 
 @property (nonatomic, strong) NSPopover *userInfoPopover;
 @property (nonatomic, strong) CCNUserInfoViewController *userInfoViewController;

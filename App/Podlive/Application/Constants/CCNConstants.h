@@ -54,9 +54,9 @@ FOUNDATION_EXPORT const CGFloat kCCNCornerRadius;
 // The size every SF Symbol in a toolbar is drawn at, in the main window and in Preferences alike.
 FOUNDATION_EXPORT const CGFloat kCCNToolbarSymbolPointSize;
 
-// How tall the window's title bar is. It is a view of the app's own, so the height is a decision here
-// rather than something AppKit settles.
-FOUNDATION_EXPORT const CGFloat kCCNTitlebarHeight;
+// An empty strip at the bottom of the title bar area, so the toolbar's labels are not left sitting on
+// the boundary to the grid.
+FOUNDATION_EXPORT const CGFloat kCCNTitlebarBreathingRoom;
 
 // The star in a grid item's overlay, which sits in a smaller button than a toolbar item.
 FOUNDATION_EXPORT const CGFloat kCCNSubscribeSymbolPointSize;
