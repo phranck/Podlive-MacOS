@@ -12,8 +12,12 @@ const CGFloat kGridItemWidth = 156.0;
 const CGFloat kGridItemHeight = 224.0;
 const CGFloat kGridItemPadding = 16.0;
 
-const CGFloat kSectionheaderHeight = 40.0;
 const CGFloat kLinePadding = 10.0;
+const CGFloat kSectionHeaderHeight = 40.0;
+
+// How much of the way out a cover in the live section has faded away by. Short of the whole journey,
+// so it has gone before the section has, rather than still being there as it slips under the title bar.
+static const CGFloat kLiveSectionFadeShare = 0.6;
 
 const CGFloat kCollapsedHeight = 0;
 const CGFloat kDetailViewExpandedHeight = 280.0;
@@ -26,6 +30,7 @@ NSCollectionViewSupplementaryElementKind const CCNSelectedItemFrameKeyPath      
 
 @interface CCNChannelGridFlowLayout () {
     CADisplayLink *_displayLink;
+    CADisplayLink *_sectionDisplayLink;
 }
 @property (nonatomic, strong) NSIndexPath *selectedIndexPath;
 @property (nonatomic, assign) NSRect selectedItemFrame;
@@ -36,6 +41,19 @@ NSCollectionViewSupplementaryElementKind const CCNSelectedItemFrameKeyPath      
 @property (nonatomic, assign) CGFloat detailViewHeight;
 @property (nonatomic, assign) CFTimeInterval animationBegan;
 @property (nullable, copy) CCNChannelGridFlowLayoutAnimationCompletion animationCompletion;
+
+// The live section travels on its own link rather than sharing the panel's, because the last live
+// stream can end whilst a panel is open and the two movements are unrelated.
+//
+// How far the whole grid is lifted at this moment. At nought the live section stands where the flow
+// layout put it; at its full extent the section sits entirely above the window and the grid below has
+// closed over it.
+@property (nonatomic, assign) CGFloat liveSectionOffset;
+@property (nonatomic, assign) CGFloat liveSectionExtent;
+@property (nonatomic, assign) BOOL liveSectionVisible;
+@property (nonatomic, assign) CFTimeInterval sectionAnimationBegan;
+@property (nonatomic, assign) CGFloat sectionAnimationFromOffset;
+@property (nullable, copy) CCNChannelGridFlowLayoutAnimationCompletion sectionAnimationCompletion;
 @end
 
 @implementation CCNChannelGridFlowLayout
@@ -57,10 +75,14 @@ NSCollectionViewSupplementaryElementKind const CCNSelectedItemFrameKeyPath      
     self.minimumLineSpacing      = kLinePadding;
     self.itemSize                = NSMakeSize(kGridItemWidth, kGridItemHeight);
     self.estimatedItemSize       = NSZeroSize;
-//    self.headerReferenceSize     = NSMakeSize(CGFLOAT_MAX, kSectionheaderHeight);
 
     self.selectedItemFrame = NSZeroRect;
     self.animating = NO;
+
+    // Nothing is live until the first update says otherwise, and the section is not brought in on the
+    // way in the first time, which would be an animation before anybody has looked.
+    _liveSectionVisible = NO;
+    _liveSectionOffset = 0.0;
 
     return self;
 }
@@ -76,12 +98,114 @@ NSCollectionViewSupplementaryElementKind const CCNSelectedItemFrameKeyPath      
     [self collapseWithCompletion:completion];
 }
 
+// MARK: - The live section
+
+- (void)collapseLiveSectionWithCompletion:(CCNChannelGridFlowLayoutAnimationCompletion)completion {
+    self.liveSectionVisible = NO;
+    self.liveSectionExtent = [self measuredLiveSectionExtent];
+    [self startSectionAnimationWithCompletion:completion];
+}
+
+- (void)revealLiveSectionWithChange:(CCNChannelGridFlowLayoutAnimationCompletion)change {
+    // How much taller the grid becomes is the distance the section has to come down, and it is read
+    // from either side of the change rather than added up from header and cover heights. Measured, the
+    // two differ: the grid grows by 264 points where the parts come to 314, because the gap and the
+    // header of the section below belong to that section and do not move.
+    let before = [super collectionViewContentSize].height;
+    if (change) {
+        change();
+    }
+    let after = [super collectionViewContentSize].height;
+
+    self.liveSectionVisible = YES;
+    self.liveSectionExtent = MAX(after - before, 0.0);
+
+    // Lifted in the same breath as the change, so the grid is never drawn with the section in place.
+    self.liveSectionOffset = self.liveSectionExtent;
+    [self startSectionAnimationWithCompletion:nil];
+}
+
+- (void)resetLiveSection {
+    [_sectionDisplayLink invalidate];
+    _sectionDisplayLink = nil;
+    self.sectionAnimationCompletion = nil;
+    self.liveSectionOffset = 0.0;
+    [self invalidateLayout];
+}
+
+- (void)startSectionAnimationWithCompletion:(CCNChannelGridFlowLayoutAnimationCompletion)completion {
+    self.sectionAnimationBegan = 0.0;
+    self.sectionAnimationFromOffset = self.liveSectionOffset;
+    self.sectionAnimationCompletion = completion;
+
+    if (_sectionDisplayLink) {
+        return;
+    }
+
+    _sectionDisplayLink = [self.collectionView displayLinkWithTarget:self selector:@selector(_handleSectionDisplayLink:)];
+    [_sectionDisplayLink addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+}
+
+// How much room the live section itself takes, from the top of its header to the bottom of its lowest
+// cover. What lies between it and the section below belongs to that section and stays where it is, so
+// counting to the next cover would send the grid 50 points too far.
+- (CGFloat)measuredLiveSectionExtent {
+    let liveIndexPath = [NSIndexPath indexPathForItem:0 inSection:CCNChannelSectionLive];
+    let header = [super layoutAttributesForSupplementaryViewOfKind:NSCollectionElementKindSectionHeader atIndexPath:liveIndexPath];
+    if (!header) {
+        return self.liveSectionExtent;
+    }
+
+    var bottom = NSMaxY(header.frame);
+    for (NSInteger index = 0; index < [self.collectionView numberOfItemsInSection:CCNChannelSectionLive]; index++) {
+        let item = [super layoutAttributesForItemAtIndexPath:[NSIndexPath indexPathForItem:index inSection:CCNChannelSectionLive]];
+        bottom = MAX(bottom, NSMaxY(item.frame));
+    }
+
+    return MAX(bottom - NSMinY(header.frame), 0.0);
+}
+
+// It settles rather than falls. What the eye follows here is the grid closing over the section that
+// has left, and a grid arriving somewhere slows into it; the fall curve everything else leaves on
+// would have it accelerating away at the moment it comes to rest.
+- (void)_handleSectionDisplayLink:(CADisplayLink *)displayLink {
+    if (self.sectionAnimationBegan == 0.0) {
+        self.sectionAnimationBegan = displayLink.timestamp;
+    }
+
+    let elapsed = displayLink.timestamp - self.sectionAnimationBegan;
+    let finished = (elapsed >= kCCNDepartureDuration);
+    let target = (self.liveSectionVisible ? 0.0 : self.liveSectionExtent);
+
+    self.liveSectionOffset = (finished
+                              ? target
+                              : self.sectionAnimationFromOffset + ((target - self.sectionAnimationFromOffset) * CCNSettlingProgress(elapsed, kCCNDepartureDuration)));
+    [self invalidateLayout];
+
+    if (!finished) {
+        return;
+    }
+
+    [_sectionDisplayLink invalidate];
+    _sectionDisplayLink = nil;
+
+    let completion = self.sectionAnimationCompletion;
+    self.sectionAnimationCompletion = nil;
+    if (completion) {
+        completion();
+    }
+}
+
 - (NSSize)collectionViewContentSize {
     var contentSize = [super collectionViewContentSize];
 
     if (self.selectedIndexPath) {
         contentSize.height += self.detailViewHeight;
     }
+
+    // What the grid has been lifted by is no longer in the window, so the content is that much shorter
+    // and the last row still reaches the bottom edge.
+    contentSize.height -= self.liveSectionOffset;
 
     return contentSize;
 }
@@ -111,7 +235,44 @@ NSCollectionViewSupplementaryElementKind const CCNSelectedItemFrameKeyPath      
         [attributes addObject:[self layoutAttributesForSupplementaryViewOfKind:CCNCollectionElementKindItemDetail atIndexPath:self.selectedIndexPath]];
     }
 
+    for (NSCollectionViewLayoutAttributes *layoutAttributes in attributes) {
+        [self liftBySectionOffset:layoutAttributes];
+    }
+
     return attributes;
+}
+
+// Everything in the grid is lifted by the same amount, which is what makes the live section leave
+// through the top of the window whilst the rows below follow it up and close over it. Nothing is
+// resized: the section that is leaving stays whole until it is out of sight.
+//
+// The covers in that section fade as they go, and are gone before the movement is, so what the eye
+// follows at the end is the grid closing rather than a picture sliding in under the title bar.
+- (void)liftBySectionOffset:(NSCollectionViewLayoutAttributes *)layoutAttributes {
+    if (self.liveSectionOffset <= 0.0) {
+        return;
+    }
+
+    var frame = layoutAttributes.frame;
+    frame.origin.y -= self.liveSectionOffset;
+    layoutAttributes.frame = frame;
+
+    if (layoutAttributes.representedElementCategory != NSCollectionElementCategoryItem
+        || layoutAttributes.indexPath.section != CCNChannelSectionLive
+        || self.liveSectionExtent <= 0.0) {
+        return;
+    }
+
+    let travelled = self.liveSectionOffset / self.liveSectionExtent;
+    layoutAttributes.alpha = 1.0 - MIN(travelled / kLiveSectionFadeShare, 1.0);
+}
+
+- (NSCollectionViewLayoutAttributes *)layoutAttributesForItemAtIndexPath:(NSIndexPath *)indexPath {
+    let layoutAttributes = [super layoutAttributesForItemAtIndexPath:indexPath];
+    layoutAttributes.frame = [self frameForDisplacedAttributes:layoutAttributes];
+    [self liftBySectionOffset:layoutAttributes];
+
+    return layoutAttributes;
 }
 
 - (NSCollectionViewLayoutAttributes *)layoutAttributesForSupplementaryViewOfKind:(NSString *)elementKind atIndexPath:(NSIndexPath *)indexPath {
@@ -129,6 +290,8 @@ NSCollectionViewSupplementaryElementKind const CCNSelectedItemFrameKeyPath      
 
     let superAttributes = [super layoutAttributesForSupplementaryViewOfKind:elementKind atIndexPath:indexPath];
     superAttributes.frame = [self frameForDisplacedAttributes:superAttributes];
+    [self liftBySectionOffset:superAttributes];
+
     return superAttributes;
 }
 

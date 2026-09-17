@@ -13,7 +13,36 @@ typedef void (^CCNChannelGridFlowLayoutAnimationCompletion)(void);
 - (void)expandDetailViewAtIndexPath:(NSIndexPath *)indexPath completion:(CCNChannelGridFlowLayoutAnimationCompletion)completion;
 - (void)collapseDetailViewWithCompletion:(CCNChannelGridFlowLayoutAnimationCompletion)completion;
 
+/**
+ Carries the live section up out of the window, the grid below moving up in step and closing over it.
+
+ The whole section travels, its header and the covers in it alike, and nothing is resized. The stream
+ that has just gone offline is therefore still on screen whilst it leaves, rather than disappearing
+ where it stands. It is also still in the grid, so the caller changes the data in the completion and
+ calls -resetLiveSection afterwards.
+
+ @param completion Run once the section is out of sight, on the main thread. May be nil.
+ */
+- (void)collapseLiveSectionWithCompletion:(nullable CCNChannelGridFlowLayoutAnimationCompletion)completion;
+
+/**
+ Brings it back down from above, the grid below making room as it comes.
+
+ The change to the channel list is made here rather than beforehand, because how far the section has to
+ travel is exactly how much taller the change makes the grid, and that figure needs both sides of it.
+ Made outside, the section would stand in place for the moment between the two.
+
+ @param change Puts the new list in place and reloads the grid.
+ */
+- (void)revealLiveSectionWithChange:(CCNChannelGridFlowLayoutAnimationCompletion)change;
+
+/// Puts the grid back where the flow layout wants it, without travelling, for a grid being rebuilt.
+- (void)resetLiveSection;
+
 @end
+
+/// How tall a section header stands whilst it is fully there.
+FOUNDATION_EXPORT const CGFloat kSectionHeaderHeight;
 
 FOUNDATION_EXPORT const CGFloat kDetailViewExpandedHeight;
 FOUNDATION_EXPORT NSCollectionViewSupplementaryElementKind const CCNCollectionElementKindItemDetail;

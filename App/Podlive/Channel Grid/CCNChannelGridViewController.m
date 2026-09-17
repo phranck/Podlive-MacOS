@@ -63,6 +63,8 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
             @strongify(self);
             self.collectionView.alphaValue = 0;
             [self.collectionView reloadData];
+            [self updateHeaderViews];
+            [(CCNChannelGridFlowLayout *)self.collectionView.collectionViewLayout resetLiveSection];
 
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
                 [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
@@ -248,26 +250,87 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
 }
 
 - (void)updateCollectionViewWithItemsToDelete:(NSSet *)itemsToDelete itemsToInsert:(NSSet *)itemsToInsert {
-    self.channels = CCNChannelManager.sharedManager.channelsForCurrentFilterCriteria;
+    let updated = CCNChannelManager.sharedManager.channelsForCurrentFilterCriteria;
 
     @weakify(self);
     dispatch_async(dispatch_get_main_queue(), ^{
-        [self.collectionView.animator performBatchUpdates:^{
-            @strongify(self);
-            [self.collectionView deleteItemsAtIndexPaths:itemsToDelete];
-            [self.collectionView insertItemsAtIndexPaths:itemsToInsert];
-            [self.collectionView reloadSections:[NSIndexSet indexSetWithIndex:0]];
+        @strongify(self);
 
-        } completionHandler:^(BOOL finished) {
+        [self applyChannels:updated otherwise:^{
             @strongify(self);
-            [self updateHeaderViews];
+
+            // Deliberately not through the animator. A batch update animates every item from where it
+            // stood to where it stood when the update began, and the layout can move underneath it
+            // meanwhile. Measured, the row then eases to a stop and jumps 33 points in a single frame
+            // when the shorter of the two animations ends.
+            [self.collectionView performBatchUpdates:^{
+                [self.collectionView deleteItemsAtIndexPaths:itemsToDelete];
+                [self.collectionView insertItemsAtIndexPaths:itemsToInsert];
+                [self.collectionView reloadSections:[NSIndexSet indexSetWithIndex:CCNChannelSectionLive]];
+
+            } completionHandler:nil];
         }];
     });
 }
 
 - (void)updateHeaderViews {
-    [self updateHeaderViewForSection:0];
-    [self updateHeaderViewForSection:1];
+    [self updateHeaderViewForSection:CCNChannelSectionLive];
+    [self updateHeaderViewForSection:CCNChannelSectionOffline];
+}
+
+// How many streams are live in a list of channels, which is what decides whether the live section is
+// there at all.
+- (NSUInteger)liveCountIn:(NSDictionary *)channels {
+    return ((NSArray *)channels[@(CCNChannelSectionLive)]).count;
+}
+
+/**
+ Takes a fresh list of channels, carrying the live section in or out where that is what changed.
+
+ The section travels rather than appearing and disappearing, and whilst it travels the grid keeps the
+ list it had: the stream that has just gone offline has to stay on screen until it is out of the
+ window. Only when it has left does the new list go in.
+
+ @param updated    The channels to show.
+ @param fallback   Run instead of a reload where the live section is not arriving or leaving, which is
+                   every ordinary update. May be nil, in which case the grid is reloaded.
+ */
+- (void)applyChannels:(NSDictionary *)updated otherwise:(void (^)(void))fallback {
+    let layout = (CCNChannelGridFlowLayout *)self.collectionView.collectionViewLayout;
+    let liveBefore = [self liveCountIn:self.channels];
+    let liveAfter = [self liveCountIn:updated];
+
+    @weakify(self);
+    void (^apply)(void) = ^{
+        @strongify(self);
+        self.channels = updated;
+        [self.collectionView reloadData];
+        [self updateHeaderViews];
+    };
+
+    if ((liveBefore > 0) == (liveAfter > 0)) {
+        self.channels = updated;
+        if (fallback) {
+            fallback();
+        }
+        else {
+            [self.collectionView reloadData];
+        }
+        [self updateHeaderViews];
+
+        return;
+    }
+
+    if (liveAfter == 0) {
+        [layout collapseLiveSectionWithCompletion:^{
+            apply();
+            [layout resetLiveSection];
+        }];
+
+        return;
+    }
+
+    [layout revealLiveSectionWithChange:apply];
 }
 
 - (void)updateHeaderViewForSection:(NSUInteger)section {
@@ -283,26 +346,10 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
 - (void)configureHeaderView:(CCNChannelGridSectionHeaderView *)header forIndexPath:(NSIndexPath *)indexPath {
     header.headerSection = indexPath.section;
     header.numberOfStreams = [self numberOfStreamsInSectionForIndexPath:indexPath];
-    header.placeholderText = [self placeholderTextForIndexPath:indexPath];
-}
-
-- (NSString *)placeholderTextForIndexPath:(NSIndexPath *)indexPath {
-    if (![self showNoStreamHeaderForIndexPath:indexPath]) {
-        return nil;
-    }
-
-    return (CCNChannelManager.sharedManager.channelFilterCriteria == CCNChannelFilterCriteriaAvailable
-            ? NSLocalizedString(@"unfortunately, no live stream...", nil)
-            : NSLocalizedString(@"unfortunately, no favorite live stream...", nil));
 }
 
 - (NSUInteger)numberOfStreamsInSectionForIndexPath:(NSIndexPath *)indexPath {
     return self.channels[@(indexPath.section)].count;
-}
-
-- (BOOL)showNoStreamHeaderForIndexPath:(NSIndexPath *)indexPath {
-    let numberOfStreams = [self numberOfStreamsInSectionForIndexPath:indexPath];
-    return (indexPath.section == CCNChannelSectionLive && numberOfStreams == 0);
 }
 
 // MARK: - Notifications
@@ -333,8 +380,10 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
                 return;
             }
 
-            self.channels = channelManager.channelsForCurrentFilterCriteria;
-            let channelIndexPathNew = (NSIndexPath *)[self.channels indexPathForChannelWithId:theChannelId];
+            // The list is read but not put in place yet. Where this change empties the live section,
+            // the stream that has gone offline has to stay in the grid until it has left the window.
+            let updated = channelManager.channelsForCurrentFilterCriteria;
+            let channelIndexPathNew = (NSIndexPath *)[updated indexPathForChannelWithId:theChannelId];
 
 
             void (^disableHandler)(void) = ^{
@@ -344,19 +393,24 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
                     [player stop];
                 }
 
-                let ctx = NSCollectionViewFlowLayoutInvalidationContext.new;
-                let indexPaths = [NSSet setWithObject:channelIndexPathNew];
-                [ctx invalidateSupplementaryElementsOfKind:CCNCollectionElementKindItemDetail atIndexPaths:indexPaths];
-                [layout invalidateLayoutWithContext:ctx];
+                // A channel that has left the list altogether has no place to invalidate, and a set
+                // built around nothing raises rather than staying empty.
+                if (channelIndexPathNew) {
+                    let ctx = NSCollectionViewFlowLayoutInvalidationContext.new;
+                    [ctx invalidateSupplementaryElementsOfKind:CCNCollectionElementKindItemDetail
+                                                  atIndexPaths:[NSSet setWithObject:channelIndexPathNew]];
+                    [layout invalidateLayoutWithContext:ctx];
+                }
 
-                // The headers take their new contents first, so the placeholder starts fading whilst
-                // the batch update below moves the item and the layout settles the section heights.
-                // Everything below then slides rather than jumping into place.
-                [self updateHeaderViews];
-
-                [self.collectionView.animator performBatchUpdates:^{
-                    [self.collectionView moveItemAtIndexPath:channelIndexPathOld toIndexPath:channelIndexPathNew];
-                } completionHandler:nil];
+                // Reloaded rather than described as one item leaving and another arriving. The whole
+                // list has just been fetched again, so anything else that changed on the server in the
+                // meantime is in it too, and a batch update claiming a single move against a list that
+                // moved in several places is one AppKit refuses outright: it counts the items before
+                // and after and aborts where they disagree.
+                //
+                // Nothing is lost by reloading. What this is meant to look like is a cover leaving one
+                // list and appearing in the other, with nothing travelling across the window.
+                [self applyChannels:updated otherwise:nil];
             };
 
             dispatch_async(dispatch_get_main_queue(), ^{
@@ -386,6 +440,7 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
             @strongify(self);
             [self.collectionView reloadData];
             [self updateHeaderViews];
+            [(CCNChannelGridFlowLayout *)self.collectionView.collectionViewLayout resetLiveSection];
         });
     }];
 }
@@ -401,6 +456,7 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
         self.channels = CCNChannelManager.sharedManager.channelsForCurrentFilterCriteria;
         [self.collectionView reloadData];
         [self updateHeaderViews];
+        [(CCNChannelGridFlowLayout *)self.collectionView.collectionViewLayout resetLiveSection];
     };
 
     [self closeOpenDetailViewThen:reloadHandler];
@@ -466,9 +522,16 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
     [collectionView.collectionViewLayout collapseDetailViewWithCompletion:nil];
 }
 
+// A section with nothing in it has nothing to count, so it carries no header at all rather than one
+// announcing a nought. Where the live section is on its way out it still has its stream, and so still
+// its header, which is what lets the two leave together.
 - (NSSize)collectionView:(NSCollectionView *)collectionView layout:(NSCollectionViewLayout *)collectionViewLayout referenceSizeForHeaderInSection:(NSInteger)section {
     let indexPath = [NSIndexPath indexPathForItem:0 inSection:section];
-    return ([self showNoStreamHeaderForIndexPath:indexPath] ? NSMakeSize(CGFLOAT_MAX, 120.0) : NSMakeSize(CGFLOAT_MAX, 40.0));
+    if ([self numberOfStreamsInSectionForIndexPath:indexPath] == 0) {
+        return NSZeroSize;
+    }
+
+    return NSMakeSize(CGFLOAT_MAX, kSectionHeaderHeight);
 }
 
 // MARK: - NSCollectionViewDataSource

@@ -201,17 +201,15 @@ static CGFloat CCNBezierAxis(CGFloat parameter, CGFloat first, CGFloat second) {
          + (parameter * parameter * parameter);
 }
 
-CGFloat CCNDepartureProgress(NSTimeInterval elapsed) {
-    let fraction = MIN(MAX(elapsed / kCCNDepartureDuration, 0.0), 1.0);
-
-    // A timing function is a curve through time, not a function of it, so the parameter belonging to
-    // this moment has to be found first. The curve rises without ever falling, so halving the interval
-    // finds it, and it needs no derivative to go wrong at the flat ends.
+// A timing function is a curve through time, not a function of it, so the parameter belonging to a
+// moment has to be found before the value at that moment can be read. The curve rises without ever
+// falling, so halving the interval finds it, and needs no derivative to go wrong at the flat ends.
+static CGFloat CCNBezierProgress(CGFloat fraction, CGFloat firstX, CGFloat firstY, CGFloat secondX, CGFloat secondY) {
     CGFloat lower = 0.0;
     CGFloat upper = 1.0;
     for (NSUInteger refinement = 0; refinement < kDepartureCurveRefinements; refinement++) {
         let middle = (lower + upper) / 2;
-        if (CCNBezierAxis(middle, kDepartureCurveFirstX, kDepartureCurveSecondX) < fraction) {
+        if (CCNBezierAxis(middle, firstX, secondX) < fraction) {
             lower = middle;
         }
         else {
@@ -219,7 +217,20 @@ CGFloat CCNDepartureProgress(NSTimeInterval elapsed) {
         }
     }
 
-    return CCNBezierAxis((lower + upper) / 2, 0.0, 0.0);
+    return CCNBezierAxis((lower + upper) / 2, firstY, secondY);
+}
+
+CGFloat CCNDepartureProgress(NSTimeInterval elapsed) {
+    let fraction = MIN(MAX(elapsed / kCCNDepartureDuration, 0.0), 1.0);
+
+    return CCNBezierProgress(fraction, kDepartureCurveFirstX, 0.0, kDepartureCurveSecondX, 0.0);
+}
+
+CGFloat CCNSettlingProgress(NSTimeInterval elapsed, NSTimeInterval duration) {
+    let fraction = (duration > 0.0 ? MIN(MAX(elapsed / duration, 0.0), 1.0) : 1.0);
+
+    // Both control points sit on one, which is what makes it set off at full speed and ease to a stop.
+    return CCNBezierProgress(fraction, 0.33, 1.0, 0.68, 1.0);
 }
 const CGFloat kCCNToolbarSymbolPointSize = 16.0;
 const CGFloat kCCNSubscribeSymbolPointSize = 32.0;
