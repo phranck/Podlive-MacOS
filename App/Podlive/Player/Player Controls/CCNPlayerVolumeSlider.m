@@ -24,13 +24,6 @@ NSString *const CCNPlayerVolumeSliderActionNotification = @"CCNPlayerVolumeSlide
     return [CCNPlayerVolumeSliderCell class];
 }
 
-+ (instancetype)sliderWithAction:(CCNPlayerVolumeSliderAction)actionHandler {
-    let _slider = CCNPlayerVolumeSlider.new;
-    _slider.actionHandler = actionHandler;
-    
-    return _slider;
-}
-
 - (instancetype)init {
     self = [super init];
     if (!self) return nil;

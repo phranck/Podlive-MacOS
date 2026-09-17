@@ -346,19 +346,22 @@
 "unfortunately, no live stream..." = "unfortunately, no live stream...";
 
 /* Button Label */
-"Abort" = "Abort";
-
-/* Button Label */
-"Next" = "Next";
-
-/* Button Label */
 "OK" = "OK";
-
-/* Button Label */
-"Previous" = "Previous";
 
 /* Parse Push Notifications */
 "channel_state_title_live" = "New Live Stream";
 "channel_state_message_live" = "'%@' has started live stream.";
 "channel_state_title_preshow" = "New Preshow";
 "channel_state_message_preshow" = "'%@' has started preshow.";
+
+/* Grid Section Header, singular */
+"%@ live stream" = "%@ live stream";
+
+/* Grid Section Header, plural */
+"%@ live streams" = "%@ live streams";
+
+/* Grid Section Header, singular */
+"%@ offline stream" = "%@ offline stream";
+
+/* Grid Section Header, plural */
+"%@ offline streams" = "%@ offline streams";

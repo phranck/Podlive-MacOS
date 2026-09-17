@@ -47,11 +47,16 @@ FOUNDATION_EXPORT NSString *const CCNCurrentAppearance;
 
 
 // Player
-FOUNDATION_EXPORT NSString *const CCNPlayerDidStartPlayingNotification;     // notification object is nil, userInfo dictionary contains the current playing channel, identified with kChannelKeyPath
-FOUNDATION_EXPORT NSString *const CCNPlayerDidChangedChannelNotification;   // notification object is nil, userInfo dictionary contains the current playing channel, identified with kChannelKeyPath
-FOUNDATION_EXPORT NSString *const CCNPlayerDidPausePlayingNotification;     // notification object is nil, userInfo dictionary contains the stopped channel, identified with kChannelKeyPath
-FOUNDATION_EXPORT NSString *const CCNPlayerDidStopPlayingNotification;      // notification object is nil, userInfo dictionary contains the stopped channel, identified with kChannelKeyPath
-FOUNDATION_EXPORT NSString *const CCNPlayerDidResumePlayingNotification;    // notification object is nil, userInfo dictionary contains the current playing channel, identified with kChannelKeyPath
+// All five carry a nil object. The channel they are about sits in the userInfo dictionary under
+// kUserInfoPlayingChannelKey, and a channel change additionally carries the one it replaced under
+// kUserInfoReplacedChannelKey.
+FOUNDATION_EXPORT NSString *const CCNPlayerDidStartPlayingNotification;
+FOUNDATION_EXPORT NSString *const CCNPlayerDidChangedChannelNotification;
+FOUNDATION_EXPORT NSString *const CCNPlayerDidPausePlayingNotification;
+FOUNDATION_EXPORT NSString *const CCNPlayerDidStopPlayingNotification;
+FOUNDATION_EXPORT NSString *const CCNPlayerDidResumePlayingNotification;
+
+// Posted when a channel cannot be played at all, with the channel under kUserInfoPlayingChannelKey.
 FOUNDATION_EXPORT NSString *const CCNPlayerErrorPlayingNotification;
 FOUNDATION_EXPORT NSString *const CCNSearchViewShouldAppearNotification;
 FOUNDATION_EXPORT NSString *const CCNSearchViewShouldDisappearNotification;
@@ -62,8 +67,7 @@ typedef NS_ENUM(NSInteger, CCNPlayerVolumeLevelPersistenceBehaviour) {
 };
 
 
-// KVO KeyPath's
-FOUNDATION_EXPORT NSString *const kChannelKeyPath;
+// Parse field names
 FOUNDATION_EXPORT NSString *const kChannelsKeyPath;
 FOUNDATION_EXPORT NSString *const kUserKeyPath;
 
@@ -73,8 +77,6 @@ FOUNDATION_EXPORT NSString *const kUserInfoPlayingChannelKey;
 FOUNDATION_EXPORT NSString *const kUserInfoReplacedChannelKey;
 
 FOUNDATION_EXPORT NSString *const kUserInfoChannelStateId;
-FOUNDATION_EXPORT NSString *const kUserInfoChannelStateOld;
-FOUNDATION_EXPORT NSString *const kUserInfoChannelStateNew;
 
 
 // main windiw toolbar item identifiers

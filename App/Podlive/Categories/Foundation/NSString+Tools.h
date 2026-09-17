@@ -9,17 +9,11 @@
 
 - (BOOL)containsString:(NSString *)aString;
 - (BOOL)containsString:(NSString *)aString ignoringCase:(BOOL)flag;
-- (BOOL)isValidURL;
 - (BOOL)isValidEmailAddress;
 - (BOOL)isEmptyString;
 - (BOOL)isNotEmptyString;
-- (NSString *)removeTabsAndReturns;
-- (NSString *)newlineToCR;
-- (NSArray *)componentsSeparatedByString:(NSString *)separatorString ignoringEmptyComponents:(BOOL)ignoringEmptyComponents;
-- (NSString *)stringByTrimmingCharacters;
 
 - (NSString *)sha256HEX;
-- (NSString *)hmacMD5WithSecret:(NSString*)aSecret;
 - (NSString *)SHA1String;
 
 + (NSString *)stringFromTimeInterval:(NSTimeInterval)interval;

@@ -5,25 +5,14 @@
 
 #import "NSUserDefaults+Podlive.h"
 
-NSString *const CCNPrefFirstStart                          = @"IsFirstStart";
 NSString *const CCNPrefPlayerVolume                        = @"PlayerVolume";
 NSString *const CCNPrefVolumePersistanceBehaviour          = @"VolumePersistanceBehaviour";
 
 NSString *const CCNPrefChannelFilterCriteria               = @"ChannelFilterCriteria";
-NSString *const NSUserDefaultsChannelFilterCriteriaKeyPath = @"channelFilterCriteria";
 
 const float kDefaultPlayerVolume = 0.75;
 
 @implementation NSUserDefaults (PodLive)
-
-- (BOOL)isFirstStart {
-    return [self boolForKey:CCNPrefFirstStart];
-}
-
-- (void)setFirstStart:(BOOL)firstStart {
-    [self setBool:firstStart forKey:CCNPrefFirstStart];
-    [self synchronize];
-}
 
 - (CCNChannelFilterCriteria)channelFilterCriteria {
     if (![self objectForKey:CCNPrefChannelFilterCriteria]) {
@@ -39,7 +28,7 @@ const float kDefaultPlayerVolume = 0.75;
 
 - (float)playerVolume {
     if (![self objectForKey:CCNPrefPlayerVolume]) {
-        self.playerVolume = 0.75;
+        self.playerVolume = kDefaultPlayerVolume;
     }
     return [self floatForKey:CCNPrefPlayerVolume];
 }

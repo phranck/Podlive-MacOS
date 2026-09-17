@@ -31,7 +31,6 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
 @interface CCNChannelGridViewController () <NSCollectionViewDelegate, NSCollectionViewDataSource, CCNChannelGridItemDelegate, CCNChannelGridItemDetailViewDelegate>
 @property (nonatomic, strong) NSScrollView *scrollView;
 @property (nonatomic, strong) NSCollectionView *collectionView;
-@property (nonatomic, readonly) CCNChannelGridFlowLayout *channelGridFlowLayout;
 
 @property (nonatomic, readonly) NSArray<CCNChannel *> *liveChannels;
 @property (nonatomic, readonly) NSArray<CCNChannel *> *offlineChannels;
@@ -316,15 +315,6 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
 
 - (NSArray<CCNChannel *> *)offlineChannels {
     return self.channels[@(CCNChannelSectionOffline)];
-}
-
-- (CCNChannelGridFlowLayout *)channelGridFlowLayout {
-    static dispatch_once_t onceToken;
-    static CCNChannelGridFlowLayout *layout = nil;
-    dispatch_once(&onceToken, ^{
-        layout = CCNChannelGridFlowLayout.new;
-    });
-    return layout;
 }
 
 // MARK: - NSCollectionViewDelegate

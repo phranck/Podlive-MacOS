@@ -7,9 +7,7 @@
 #import "CCNChannel+Convenience.h"
 #import "NSString+Tools.h"
 
-NSString *const CCNChannelFieldCoverart             = @"coverart";
 NSString *const CCNChannelFieldCoverartThumbnail200 = @"coverartThumbnail200";
-NSString *const CCNChannelFieldCoverartThumbnail800 = @"coverartThumbnail800";
 NSString *const CCNChannelFieldCreator              = @"creator";
 NSString *const CCNChannelFieldName                 = @"name";
 NSString *const CCNChannelFieldEmail                = @"email";
@@ -44,7 +42,6 @@ NSString *const CCNChannelFieldIsEnabled            = @"isEnabled";
 
 @interface CCNChannel ()
 @property (nonatomic) PFObject *parseObject;
-@property (nonatomic, readonly) NSImage *placeholderImage;
 @end
 
 @implementation CCNChannel
@@ -118,16 +115,8 @@ NSString *const CCNChannelFieldIsEnabled            = @"isEnabled";
     return self.parseObject.objectId;
 }
 
-- (NSURL *)coverartURL {
-    return [self fileURLForField:CCNChannelFieldCoverart];
-}
-
 - (NSURL *)coverartThumbnail200URL {
     return [self fileURLForField:CCNChannelFieldCoverartThumbnail200];
-}
-
-- (NSURL *)coverartThumbnail800URL {
-    return [self fileURLForField:CCNChannelFieldCoverartThumbnail800];
 }
 
 - (NSString *)creator {

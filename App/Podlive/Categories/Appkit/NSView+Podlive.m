@@ -77,17 +77,6 @@
 
 // MARK: - Managing Views
 
-- (BOOL)hasSubView:(NSView *)theSubView {
-    return [self.subviews containsObject:theSubView];
-}
-
-- (void)bringSubViewToFront:(NSView *)theSubView {
-    if ([self hasSubView:theSubView]) {
-        [theSubView removeFromSuperviewWithoutNeedingDisplay];
-        [self addSubview:theSubView positioned:NSWindowAbove relativeTo:nil];
-    }
-}
-
 - (void)addVibrancyBlendingMode:(NSVisualEffectBlendingMode)mode {
     Class vibrantClass = [NSVisualEffectView class];
     if (vibrantClass) {
@@ -98,25 +87,6 @@
         [vibrant setBlendingMode:mode];
         [self addSubview:vibrant positioned:NSWindowBelow relativeTo:nil];
     }
-}
-
-// MARK: - Managing Animations
-
-- (void)startRotationWithDuration:(CFTimeInterval)duration clockwise:(BOOL)clockwise {
-    CABasicAnimation *animation = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
-    animation.fromValue = [NSNumber numberWithFloat:0];
-    animation.toValue = [NSNumber numberWithFloat:(clockwise ? -M_PI * 2 : M_PI * 2)];
-    CGRect frame = self.layer.frame;
-    CGPoint center = CGPointMake(CGRectGetMidX(frame), CGRectGetMidY(frame));
-    self.layer.position = center;
-    self.layer.anchorPoint = CGPointMake(0.5, 0.5);
-    animation.duration = duration;
-    animation.repeatCount = HUGE_VALF;
-    [self.layer addAnimation:animation forKey:nil];
-}
-
-- (void)stopRotation {
-    [self.layer removeAllAnimations];
 }
 
 // MARK: - Custom Accessors

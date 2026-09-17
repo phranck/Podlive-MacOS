@@ -15,14 +15,51 @@ typedef void (^CCNImageAsyncLoadCompletion)(NSImage *_Nullable fetchedImage, BOO
 @end
 
 // MARK: - CCNImageCache
+
+/**
+ A two-tier cache for the cover art the grid and the player show.
+
+ Images live in memory for as long as the system allows and on disk until they age out. The disk copy
+ holds the bytes exactly as they were downloaded, so nothing is re-encoded on the way in or out.
+ */
 @interface CCNImageCache : NSObject
 
 + (nonnull instancetype)sharedInstance;
 
+/** The serial queue every disk access runs on. */
 @property (nonatomic, readonly) dispatch_queue_t _Nonnull cacheQueue;
 
-- (void)cacheImage:(NSImage *_Nonnull)inImage forKey:(NSString *_Nonnull)imageKey;
+/**
+ Stores `imageData` under `imageKey` in both tiers.
+
+ The bytes go to disk as they arrived, and the decoded image goes into memory at once, because the
+ caller has just decoded it anyway.
+
+ @param imageData The downloaded bytes. Empty data is ignored.
+ @param imageKey  Usually the absolute URL the image came from.
+ */
+- (void)cacheImageData:(NSData *_Nonnull)imageData forKey:(NSString *_Nonnull)imageKey;
+
+/**
+ The image for `imageKey` from memory only.
+
+ Cheap enough for the main thread, which is what makes it the right first question whilst the grid is
+ scrolling.
+
+ @param imageKey The key the image was stored under.
+ @return The image, or nil when it is not in memory.
+ */
+- (NSImage *_Nullable)cachedImageInMemoryForKey:(NSString *_Nonnull)imageKey;
+
+/**
+ The image for `imageKey` from memory, falling back to the disk copy.
+
+ Reads and decodes from disk on a miss, so call it from `cacheQueue` rather than the main thread. A
+ disk hit is promoted into memory on the way out.
+
+ @param imageKey The key the image was stored under.
+ @return The image, or nil when neither tier holds it.
+ */
 - (NSImage *_Nullable)cachedImageForKey:(NSString *_Nonnull)imageKey;
-- (BOOL)hasImageForKey:(NSString *_Nonnull)imageKey;
 
 @end

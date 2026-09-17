@@ -35,17 +35,6 @@ NSString *const CCNPrefsCurrentAppearance = @"CCNCurrentAppearance";
 
 // MARK: - Manipulate Application Appearance
 
-+ (void)toggleApplicationAppearanceForWindow:(__kindof NSWindow *)window {
-    NSString *appearance = [self applicationAppearanceName];
-    if ([appearance isEqualToString:NSAppearanceNameAqua]) {
-        appearance = NSAppearanceNameVibrantDark;
-    }
-    else {
-        appearance = NSAppearanceNameAqua;
-    }
-    [self setApplicationAppearanceName:appearance forWindow:window];
-}
-
 + (void)setApplicationAppearanceName:(NSString *)appearance forWindow:(__kindof NSWindow *)window {
     [window setAppearance:[NSAppearance appearanceNamed:appearance]];
     [window setViewsNeedDisplay:YES];

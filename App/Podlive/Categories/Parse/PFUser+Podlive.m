@@ -8,10 +8,6 @@
 
 @implementation PFUser (Podlive)
 
-- (NSString *)userId {
-    return self.objectId;
-}
-
 - (NSArray<NSString *> *)channelIds {
     return self[kChannelsKeyPath];
 }

@@ -5,40 +5,7 @@
 
 #import "NSBKeyframeAnimation.h"
 
-@interface NSBKeyframeAnimation () <CAAnimationDelegate>
-@end
-
 @implementation NSBKeyframeAnimation
-
-- (id)initWithKeyPath:(NSString *)keypath
-             duration:(NSTimeInterval)duration
-           startValue:(double)startValue
-             endValue:(double)endValue
-             function:(NSBKeyframeAnimationFunction)function
-{
-    if ((self = [super init]))
-    {
-        self.keyPath = keypath;
-        self.duration = duration;
-        self.values = [NSBKeyframeAnimation valuesForFunction:function startValue:startValue endValue:endValue duration:duration];
-
-        // we're already generating values at 60fps
-        self.calculationMode = kCAAnimationLinear;
-    }
-    
-    return self;
-}
-
-+ (id)animationWithKeyPath:(NSString *)keypath
-                  duration:(NSTimeInterval)duration
-                startValue:(double)startValue
-                  endValue:(double)endValue
-                  function:(NSBKeyframeAnimationFunction)function
-{
-    return [[self alloc] initWithKeyPath:keypath duration:duration startValue:startValue endValue:endValue function:function];
-}
-
-#pragma mark -
 
 + (NSArray *)valuesForFunction:(NSBKeyframeAnimationFunction)function
                     startValue:(double)startValue
@@ -68,27 +35,6 @@
     }
 
     return [NSArray arrayWithArray:valueArray];
-}
-
-#pragma mark -
-
-- (void)setCompletionBlock:(NSBKeyframeAnimationCompletionBlock)completionBlock
-{
-    if (_completionBlock != completionBlock)
-    {
-        _completionBlock = completionBlock;
-        
-        self.delegate = self;
-    }
-}
-
-- (void)animationDidStop:(CAAnimation *)anim finished:(BOOL)finished
-{
-    if (self.completionBlock != nil)
-    {
-        self.completionBlock(finished);
-        self.completionBlock = nil;
-    }
 }
 
 @end

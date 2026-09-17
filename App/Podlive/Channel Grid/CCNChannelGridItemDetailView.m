@@ -26,13 +26,13 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
 
 @interface CCNChannelGridItemDetailView ()
 @property (nonatomic, strong) NSView *container;
-@property (nonatomic, readonly) NSEdgeInsets containerEgeInset;
+@property (nonatomic, readonly) NSEdgeInsets containerEdgeInset;
 @property (nonatomic, readonly) NSSize arrowSize;
 
 @property (nonatomic, strong) NSImageView *coverart;
 @property (nonatomic, strong) NSTextField *title;
 @property (nonatomic, strong) NSTextField *author;
-@property (nonatomic, strong) NSTextField *channelDesription;
+@property (nonatomic, strong) NSTextField *channelDescriptionLabel;
 @property (nonatomic, strong) NSButton *websiteButton;
 @property (nonatomic, strong) NSButton *twitterButton;
 @property (nonatomic, strong) NSButton *chatButton;
@@ -40,13 +40,6 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
 @end
 
 @implementation CCNChannelGridItemDetailView
-
-- (instancetype)initWithFrame:(NSRect)frame {
-    self = [super initWithFrame:frame];
-    if (!self) return nil;
-
-    return self;
-}
 
 - (BOOL)performKeyEquivalent:(NSEvent *)event {
     if (event.keyCode == kVK_Escape) {
@@ -83,8 +76,8 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
     [self.author removeFromSuperview];
     self.author = nil;
 
-    [self.channelDesription removeFromSuperview];
-    self.channelDesription = nil;
+    [self.channelDescriptionLabel removeFromSuperview];
+    self.channelDescriptionLabel = nil;
 
     [self.websiteButton removeFromSuperview];
     self.websiteButton = nil;
@@ -143,15 +136,15 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
 
 
     if (self.channel.channelDescription) {
-        let channelDesription = [self defaultTextField];
-        channelDesription.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:16.0];
-        channelDesription.textColor = NSColor.gridItemDetailTextColor;
-        channelDesription.stringValue = [self.channel.channelDescription copy];
-        channelDesription.usesSingleLineMode = NO;
-        channelDesription.maximumNumberOfLines = 7;
-        [channelDesription sizeToFit];
-        self.channelDesription = channelDesription;
-        [self.container addSubview:self.channelDesription];
+        let channelDescriptionLabel = [self defaultTextField];
+        channelDescriptionLabel.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:16.0];
+        channelDescriptionLabel.textColor = NSColor.gridItemDetailTextColor;
+        channelDescriptionLabel.stringValue = [self.channel.channelDescription copy];
+        channelDescriptionLabel.usesSingleLineMode = NO;
+        channelDescriptionLabel.maximumNumberOfLines = 7;
+        [channelDescriptionLabel sizeToFit];
+        self.channelDescriptionLabel = channelDescriptionLabel;
+        [self.container addSubview:self.channelDescriptionLabel];
     }
 
 
@@ -198,7 +191,7 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
         [self.container.rightAnchor constraintEqualToAnchor:self.rightAnchor],
 
         [self.coverart.centerYAnchor constraintEqualToAnchor:self.coverart.superview.centerYAnchor],
-        [self.coverart.leftAnchor constraintEqualToAnchor:self.coverart.superview.leftAnchor constant:self.containerEgeInset.left],
+        [self.coverart.leftAnchor constraintEqualToAnchor:self.coverart.superview.leftAnchor constant:self.containerEdgeInset.left],
         [self.coverart.heightAnchor constraintEqualToConstant:self.imageEdgeLength],
         [self.coverart.widthAnchor constraintEqualToAnchor:self.coverart.heightAnchor],
 
@@ -221,13 +214,13 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
         bottomAnchor = self.author.bottomAnchor;
     }
 
-    if (self.channelDesription) {
+    if (self.channelDescriptionLabel) {
         [constraints addObjectsFromArray:@[
-            [self.channelDesription.topAnchor constraintEqualToAnchor:bottomAnchor constant:kInnerEdgeMargin],
-            [self.channelDesription.leftAnchor constraintEqualToAnchor:leftAnchor],
-            [self.channelDesription.rightAnchor constraintEqualToAnchor:self.channelDesription.superview.rightAnchor constant:-self.containerEgeInset.right],
+            [self.channelDescriptionLabel.topAnchor constraintEqualToAnchor:bottomAnchor constant:kInnerEdgeMargin],
+            [self.channelDescriptionLabel.leftAnchor constraintEqualToAnchor:leftAnchor],
+            [self.channelDescriptionLabel.rightAnchor constraintEqualToAnchor:self.channelDescriptionLabel.superview.rightAnchor constant:-self.containerEdgeInset.right],
         ]];
-        bottomAnchor = self.channelDesription.bottomAnchor;
+        bottomAnchor = self.channelDescriptionLabel.bottomAnchor;
     }
 
     if (self.websiteButton) {
@@ -264,13 +257,13 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
 
 // MARK: - Custom Accessors
 
-- (NSEdgeInsets)containerEgeInset {
-    let containerEgeInset = NSEdgeInsetsMake(20.0, 20.0, 20.0, 20.0);
-    return containerEgeInset;
+- (NSEdgeInsets)containerEdgeInset {
+    let containerEdgeInset = NSEdgeInsetsMake(20.0, 20.0, 20.0, 20.0);
+    return containerEdgeInset;
 }
 
 - (CGFloat)imageEdgeLength {
-    let imageEdgeLength = kDetailViewExpandedHeight - (self.containerEgeInset.top + self.containerEgeInset.bottom + self.arrowSize.height);
+    let imageEdgeLength = kDetailViewExpandedHeight - (self.containerEdgeInset.top + self.containerEdgeInset.bottom + self.arrowSize.height);
     return imageEdgeLength;
 }
 

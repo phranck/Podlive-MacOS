@@ -5,7 +5,6 @@
 
 @interface NSUserDefaults (Podlive)
 
-@property (nonatomic, assign, getter=isFirstStart) BOOL firstStart;
 @property (nonatomic, assign) CCNChannelFilterCriteria channelFilterCriteria;
 
 @property (nonatomic, assign) CCNPlayerVolumeLevelPersistenceBehaviour volumeLevelPersistenceBehaviour;
@@ -15,5 +14,4 @@
 
 @end
 
-FOUNDATION_EXPORT NSString * _Nonnull const NSUserDefaultsChannelFilterCriteriaKeyPath;
 FOUNDATION_EXPORT const float kDefaultPlayerVolume;

@@ -14,16 +14,6 @@
     return (NSAppearance.applicationAppearance == CCNApplicationAppearanceDark ? darkColor : aquaColor);
 }
 
-// MARK: - General
-
-+ (NSColor *)podliveBaseColor {
-    return PodliveDefaultStyleKit.podliveBaseColor;
-}
-
-+ (NSColor *)trialRemainingColor {
-    return PodliveDefaultStyleKit.trialRemainingColor;
-}
-
 // MARK: - Window Toolbar
 
 + (NSColor *)userLoggedInStatusColor {
@@ -36,11 +26,6 @@
                              dark:PodliveDefaultStyleKit.userLoggedOutStatusDarkColor];
 }
 
-+ (NSColor *)controlLightTextColor {
-    return [self ccn_colorForAqua:PodliveDefaultStyleKit.controlTextColor
-                             dark:PodliveDefaultStyleKit.controlTextDarkColor];
-}
-
 // MARK: - Grid Items
 
 + (NSColor *)gridItemSubscriptionBadgeColor {
@@ -51,16 +36,6 @@
 + (NSColor *)gridItemSelectionForegroundColor {
     return [self ccn_colorForAqua:PodliveDefaultStyleKit.gridItemSelectionForegroundColor
                              dark:PodliveDefaultStyleKit.gridItemSelectionForegroundDarkColor];
-}
-
-+ (NSColor *)gridItemSelectionBackgroundColor {
-    return [self ccn_colorForAqua:PodliveDefaultStyleKit.gridItemSelectionBackgroundColor
-                             dark:PodliveDefaultStyleKit.gridItemSelectionBackgroundDarkColor];
-}
-
-+ (NSColor *)gridItemDetailMarkerColor {
-    return [self ccn_colorForAqua:PodliveDefaultStyleKit.gridItemDetailMarkerColor
-                             dark:PodliveDefaultStyleKit.gridItemDetailMarkerDarkColor];
 }
 
 // MARK: - Grid Section
@@ -99,11 +74,6 @@
 
 // MARK: - Player
 
-+ (NSColor *)playerBackgroundColor {
-    return [self ccn_colorForAqua:PodliveDefaultStyleKit.playerBackgroundColor
-                             dark:PodliveDefaultStyleKit.playerBackgroundDarkColor];
-}
-
 + (NSColor *)playerTextColor {
     return [self ccn_colorForAqua:PodliveDefaultStyleKit.playerTextColor
                              dark:PodliveDefaultStyleKit.playerTextDarkColor];
@@ -114,17 +84,7 @@
                              dark:PodliveDefaultStyleKit.playerLightenDarkColor];
 }
 
-+ (NSColor *)playerDarkenColor {
-    return [self ccn_colorForAqua:PodliveDefaultStyleKit.playerDarkenColor
-                             dark:PodliveDefaultStyleKit.playerDarkenDarkColor];
-}
-
 // MARK: - Player Controls
-
-+ (NSColor *)playerButtonBackgroundColor {
-    return [self ccn_colorForAqua:PodliveDefaultStyleKit.playerButtonBackgroundColor
-                             dark:PodliveDefaultStyleKit.playerButtonBackgroundDarkColor];
-}
 
 + (NSColor *)playerButtonBorderColor {
     return [self ccn_colorForAqua:PodliveDefaultStyleKit.playerButtonBorderColor

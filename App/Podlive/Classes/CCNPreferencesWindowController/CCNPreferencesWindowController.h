@@ -66,14 +66,6 @@
 @property (assign, nonatomic) BOOL titlebarAppearsTransparent;
 
 /**
- This is a forwarder for the toolbar.
- 
- Use this API to hide the baseline `NSToolbar` draws between itself and the main window contents.
- The default is `YES`. This method should only be used before the toolbar is attached to its window (`- [NSWindow setToolbar:]`).
- */
-@property (assign, nonatomic) BOOL showToolbarSeparator;
-
-/**
  Boolean property that indicates whether the toolbar is visible with a single preferenceViewController or not.
 
  If set to `YES`, the toolbar is always visible. Otherwise the toolbar will only be shown if there are more than one prefereceViewController.

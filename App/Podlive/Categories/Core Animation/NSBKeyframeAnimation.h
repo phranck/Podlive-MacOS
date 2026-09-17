@@ -6,26 +6,18 @@
 #import <QuartzCore/QuartzCore.h>
 #import "NSBKeyframeAnimationFunctions.h"
 
-typedef void(^NSBKeyframeAnimationCompletionBlock)(BOOL finished);
-
-// Values are sampled at this rate, which is why the animations below use kCAAnimationLinear: the
-// easing already sits in the sampled values.
+// How many values are produced per second of animation. The easing sits in the sampled values, so a
+// consumer steps through them one per frame without interpolating further.
 static const NSUInteger kNSBKeyframeAnimationFPS = 60;
 
 @interface NSBKeyframeAnimation : CAKeyframeAnimation
-
-+ (id)animationWithKeyPath:(NSString *)keypath
-                  duration:(NSTimeInterval)duration
-                startValue:(double)startValue
-                  endValue:(double)endValue
-                  function:(NSBKeyframeAnimationFunction)function;
 
 /**
  Samples `function` over `duration` and returns the interpolated values from `startValue` to
  `endValue`, one per frame.
 
- This is the single place the sampling happens. Both the animation itself and the category that
- drives a layout by hand read their values from here.
+ The grid layout steps through the result frame by frame to expand and collapse its detail view,
+ which is why the values come out as an array rather than as a ready-made CAAnimation.
 
  @param function   The easing function to sample.
  @param startValue The value at progress 0.
@@ -37,7 +29,5 @@ static const NSUInteger kNSBKeyframeAnimationFPS = 60;
                     startValue:(double)startValue
                       endValue:(double)endValue
                       duration:(NSTimeInterval)duration;
-
-@property (nonatomic, strong) NSBKeyframeAnimationCompletionBlock completionBlock;
 
 @end

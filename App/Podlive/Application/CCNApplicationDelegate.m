@@ -134,11 +134,6 @@ static const NSTimeInterval kTerminationTimeout = 3.0;
     [NSApp activateIgnoringOtherApps:YES];
     [self populateMainWindow];
 
-    let player = CCNPlayer.sharedInstance;
-    if (player.status == CCNPlayerStatusPlaying) {
-
-    }
-
     return YES;
 }
 

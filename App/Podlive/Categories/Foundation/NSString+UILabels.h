@@ -7,10 +7,6 @@
 
 + (NSString *)ok;
 + (NSString *)cancel;
-+ (NSString *)abort;
-+ (NSString *)next;
-+ (NSString *)previous;
 + (NSString *)remove;
-+ (NSString *)save;
 
 @end

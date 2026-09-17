@@ -30,10 +30,6 @@ NSString* HEXStringOfCArray(unsigned char *cArray, CC_LONG length) {
     return (range.length > 0);
 }
 
-- (BOOL)isValidURL {
-    return ([NSURL URLWithString:self] != nil);
-}
-
 - (BOOL)isValidEmailAddress {
     if (self.length == 0) {
         return NO;
@@ -55,72 +51,11 @@ NSString* HEXStringOfCArray(unsigned char *cArray, CC_LONG length) {
     return ![self isEmptyString];
 }
 
-- (NSString *)removeTabsAndReturns {
-    NSScanner *scanner = [NSScanner scannerWithString:self];
-    NSCharacterSet *charSet = [NSCharacterSet characterSetWithCharactersInString:@"\n\r\t"];
-
-    NSMutableString *outputString = [NSMutableString string];
-    NSString *temp;
-    while ([scanner scanUpToCharactersFromSet:charSet intoString:&temp]) {
-        [outputString appendString:temp];
-    }
-
-    return [outputString copy];
-}
-
-- (NSString *)newlineToCR {
-    NSMutableString *str = [NSMutableString stringWithString:self];
-    [str replaceOccurrencesOfString:@"\n" withString:@"\r"
-                            options:NSLiteralSearch
-                              range:NSMakeRange(0, [str length])];
-    return [str copy];
-}
-
-- (NSArray *)componentsSeparatedByString:(NSString *)separatorString ignoringEmptyComponents:(BOOL)ignoringEmptyComponents {
-    NSArray *components = [self componentsSeparatedByString:separatorString];
-
-    if (ignoringEmptyComponents == YES) {
-        NSMutableArray *nonEmptyComponents = [NSMutableArray array];
-        for (NSString *content in components) {
-            if (content && ![[content stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] isEqualToString:@""]) {
-                [nonEmptyComponents addObject:content];
-            }
-        }
-        components = [NSArray arrayWithArray:nonEmptyComponents];
-    }
-    
-    return components;
-}
-
-- (NSString *)stringByTrimmingCharacters {
-    return [self stringByTrimmingCharactersInSet:[NSCharacterSet characterSetWithRange:NSMakeRange(0, [self length])]];
-}
-
-
 - (NSString *)sha256HEX {
     const char *cStr = [self UTF8String];
     unsigned char result[CC_SHA256_DIGEST_LENGTH];
     CC_SHA256(cStr, (CC_LONG)strlen(cStr), result);
     return HEXStringOfCArray(result, CC_SHA256_DIGEST_LENGTH);
-}
-
-- (NSString*)hmacMD5WithSecret:(NSString*)aSecret {
-    const char *cAuthPassword = [aSecret cStringUsingEncoding:NSASCIIStringEncoding];
-    CC_LONG cAuthPasswordLength = (CC_LONG)strlen(cAuthPassword);
-
-    const char *cDataString = [self cStringUsingEncoding:NSASCIIStringEncoding];
-    CC_LONG cDataStringLength = (CC_LONG)strlen(cDataString);
-
-    unsigned char digest[CC_MD5_DIGEST_LENGTH];
-
-    CCHmac(kCCHmacAlgMD5,               /* kCCHmacAlgSHA1, kCCHmacAlgMD5 */
-           cAuthPassword,
-           cAuthPasswordLength,         /* length of key in bytes */
-           cDataString,
-           cDataStringLength,           /* length of data in bytes */
-           digest);
-
-    return HEXStringOfCArray(digest, CC_MD5_DIGEST_LENGTH);
 }
 
 - (NSString*)SHA1String {

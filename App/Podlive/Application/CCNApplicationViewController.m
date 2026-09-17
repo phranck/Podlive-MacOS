@@ -110,7 +110,6 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
     [nc addObserver:self selector:@selector(handleChannelSubscriptionUpdatedNotification:)  name:CCNChannelSubscriptionUpdatedNotification  object:nil];
     [nc addObserver:self selector:@selector(handlePlayerDidStartPlayingNotification:)       name:CCNPlayerDidStartPlayingNotification       object:nil];
     [nc addObserver:self selector:@selector(handlePlayerDidStopPlayingNotification:)        name:CCNPlayerDidStopPlayingNotification        object:nil];
-//    [nc addObserver:self selector:@selector(handleSearchViewShouldAppearNotification:)      name:CCNSearchViewShouldAppearNotification      object:nil];
     [nc addObserver:self selector:@selector(handleSearchViewShouldDisappearNotification:)   name:CCNSearchViewShouldDisappearNotification   object:nil];
 }
 
@@ -180,33 +179,19 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
 }
 
 - (NSArray<NSString *> *)defaultToolbarItemIdentifiers {
-    static dispatch_once_t _onceToken;
-    static NSArray<NSString *> *_segmentControlIdentifier = nil;
-    
-    dispatch_once(&_onceToken, ^{
-        _segmentControlIdentifier = @[
-            NSToolbarFlexibleSpaceItemIdentifier,
-            kCCNChannelFilterSegmentControlIdentifier,
-            NSToolbarFlexibleSpaceItemIdentifier,
-            kCCNToolbarLoginButtonIdentifier,
-        ];
-    });
-    
-    return _segmentControlIdentifier;
+    return @[
+        NSToolbarFlexibleSpaceItemIdentifier,
+        kCCNChannelFilterSegmentControlIdentifier,
+        NSToolbarFlexibleSpaceItemIdentifier,
+        kCCNToolbarLoginButtonIdentifier,
+    ];
 }
 
 - (NSArray<NSString *> *)selectableToolbarItemIdentifiers {
-    static dispatch_once_t _onceToken;
-    static NSArray<NSString *> *_segmentControlIdentifier = nil;
-    
-    dispatch_once(&_onceToken, ^{
-        _segmentControlIdentifier = @[
-            kCCNChannelFilterSegmentControlIdentifier,
-            kCCNToolbarLoginButtonIdentifier,
-        ];
-    });
-    
-    return _segmentControlIdentifier;
+    return @[
+        kCCNChannelFilterSegmentControlIdentifier,
+        kCCNToolbarLoginButtonIdentifier,
+    ];
 }
 
 - (CCNPreferencesWindowController *)preferences {
@@ -216,7 +201,6 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
     dispatch_once(&_onceToken, ^{
         _preferences = CCNPreferencesWindowController.new;
         _preferences.centerToolbarItems = YES;
-        _preferences.showToolbarSeparator = YES;
         _preferences.allowsVibrancy = YES;
 
         [_preferences setPreferencesViewControllers:@[
@@ -363,32 +347,6 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
 
         @strongify(self);
         self.playerViewBottomConstraint.animator.constant = kCCNPlayerViewHeight;
-        self.gridViewController.scrollView.animator.contentInsets = contentInsets;
-
-    } completionHandler:nil];
-}
-
-- (void)handleSearchViewShouldAppearNotification:(NSNotification *)note {
-    if (self.searchViewController.isVisible) {
-        return;
-    }
-    self.searchViewController.isVisible = YES;
-
-    let newConstant = (self.searchViewTopConstraint.constant > 0 ? -kCCNSearchViewHeight : 0);
-    var contentInsets = self.gridViewController.scrollView.contentInsets;
-    contentInsets.top = kCCNSearchViewHeight;
-    
-//    self.window = [NSWindow mainWindowWithContentViewController:self.appViewController];
-    double titleBarHeight = self.view.window.titlebarHeight;
-    NSLog(@"titleBarHeight: %f", titleBarHeight);
-
-    @weakify(self);
-    [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
-        context.duration = 0.25;
-        context.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
-
-        @strongify(self);
-        self.searchViewTopConstraint.animator.constant = newConstant;
         self.gridViewController.scrollView.animator.contentInsets = contentInsets;
 
     } completionHandler:nil];

@@ -9,7 +9,6 @@ typedef void (^CCNPlayerVolumeSliderAction)(CCNPlayerVolumeSlider *slider);
 
 @interface CCNPlayerVolumeSlider : NSSlider
 
-+ (instancetype)sliderWithAction:(CCNPlayerVolumeSliderAction)actionHandler;
 @property (nonatomic, copy) CCNPlayerVolumeSliderAction actionHandler;
 
 @property (nonatomic, strong) NSColor *minimumTrackTintColor;

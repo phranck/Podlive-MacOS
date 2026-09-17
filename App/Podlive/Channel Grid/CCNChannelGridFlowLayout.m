@@ -217,7 +217,13 @@ NSCollectionViewSupplementaryElementKind const CCNSelectedItemFrameKeyPath      
             self.currentStep--;
         }
 
-        [self invalidateLayout];
+        // This runs once per frame. A full -invalidateLayout would recompute every item in the grid
+        // each time, so the context names the detail element as the only thing that moved.
+        let invalidationContext = NSCollectionViewFlowLayoutInvalidationContext.new;
+        [invalidationContext invalidateSupplementaryElementsOfKind:CCNCollectionElementKindItemDetail
+                                                      atIndexPaths:[NSSet setWithObject:self.selectedIndexPath]];
+        [self invalidateLayoutWithContext:invalidationContext];
+
         let detailView = (CCNChannelGridItemDetailView *)[self.collectionView supplementaryViewForElementKind:CCNCollectionElementKindItemDetail atIndexPath:self.selectedIndexPath];
         CGFloat currentHeight = [(NSNumber *)self.animatableHeightValues[self.currentStep] doubleValue];
         CGFloat alphaValue = currentHeight  / kDetailViewExpandedHeight;

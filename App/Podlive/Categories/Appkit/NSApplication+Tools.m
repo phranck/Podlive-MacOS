@@ -11,16 +11,4 @@
     return [[NSBundle mainBundle] infoDictionary][@"CFBundleName"];
 }
 
-+ (NSString *)applicationVersion {
-    NSDictionary *infoDict = [[NSBundle mainBundle] infoDictionary];
-    NSString *version = [NSString stringWithFormat:@"%@", infoDict[@"CFBundleShortVersionString"]];
-    return version;
-}
-
-+ (NSString *)applicationBuildNumber {
-    NSDictionary *infoDict = [[NSBundle mainBundle] infoDictionary];
-    NSString *version = [NSString stringWithFormat:@"%@", infoDict[@"CFBundleVersion"]];
-    return version;
-}
-
 @end

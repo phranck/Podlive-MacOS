@@ -90,7 +90,6 @@ static NSSize CCNPreferencesToolbarSegmentedControlItemInset;
     self.showToolbarWithSingleViewController = YES;
     self.showToolbarItemsAsSegmentedControl = NO;
     self.centerToolbarItems = YES;
-    self.showToolbarSeparator = YES;
     self.allowsVibrancy = NO;
     self.titleVisibility = YES;
     self.shouldAllowToolBarCustomization = NO;

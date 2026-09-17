@@ -8,7 +8,6 @@
 #import "CCNImageCache.h"
 
 @interface CCNUserManager ()
-@property (assign, getter=isSaveOperationInProgress) BOOL saveOperationInProgress;
 @property id notificationObserver;
 @end
 
@@ -20,7 +19,6 @@ CCN_SINGLETON(sharedManager)
     self = [super init];
     if (!self) return nil;
 
-    _saveOperationInProgress = NO;
     _notificationObserver = nil;
 
     return self;

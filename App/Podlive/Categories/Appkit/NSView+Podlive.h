@@ -6,13 +6,10 @@
 @interface NSView (Podlive)
 
 // MARK: - Managing Views
-- (BOOL)hasSubView:(NSView *_Nonnull)theSubView;
-- (void)bringSubViewToFront:(NSView *_Nonnull)theSubView;
+// -hasSubView: and -bringSubViewToFront: live in the NSView (CCNNavigationController) category,
+// which is the only thing that uses them. Declaring them here as well would put two implementations
+// of the same selector on NSView and leave it to the linker which one runs.
 - (void)addVibrancyBlendingMode:(NSVisualEffectBlendingMode)mode;
-
-// MARK: - Managing Animations
-- (void)startRotationWithDuration:(CFTimeInterval)duration clockwise:(BOOL)clockwise;
-- (void)stopRotation;
 
 @property (nullable, nonatomic, strong) NSColor *backgroundColor;
 

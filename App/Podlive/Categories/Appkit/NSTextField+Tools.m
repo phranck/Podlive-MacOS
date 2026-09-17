@@ -31,17 +31,6 @@
     [self ccn_crossfadeFromOverlay:overlayTextField];
 }
 
-- (void)setAttributedStringValue:(NSAttributedString *_Nonnull)attributedStringValue animated:(BOOL)animated {
-    if (!animated) {
-        self.attributedStringValue = attributedStringValue;
-        return;
-    }
-
-    let overlayTextField = [self ccn_overlayClone];
-    self.attributedStringValue = attributedStringValue;
-    [self ccn_crossfadeFromOverlay:overlayTextField];
-}
-
 // MARK: - Animated Value Changes
 
 // The old text stays visible through a copy of this field placed on top of it, because a text field
@@ -80,17 +69,6 @@
             [overlayTextField removeFromSuperview];
         }];
     }];
-}
-
-- (BOOL)containsValidURL {
-    if (!self.stringValue || self.stringValue.length == 0) {
-        return YES;
-    }
-
-    NSString *regex = @"^((((https?|ftps?|gopher|telnet|nntp)://)|(mailto:|news:))(%[0-9A-Fa-f]{2}|[-()_.!~*';/?:@&=+$,A-Za-z0-9])+)([).!';/?:,][[:blank:]])?$";
-    NSPredicate *predicate = [NSPredicate predicateWithFormat:@"SELF MATCHES %@", regex];
-
-    return [predicate evaluateWithObject:self.stringValue];
 }
 
 @end

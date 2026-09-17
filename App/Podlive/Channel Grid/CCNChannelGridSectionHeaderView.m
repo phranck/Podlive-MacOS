@@ -49,10 +49,17 @@
 // MARK: - Helper
 
 - (void)updateUI {
-    let streamsFormatString = (self.numberOfStreams == 1 ? @"Stream" : @"Streams");
-    let statusFormatString = (self.headerSection == CCNChannelSectionLive ? @"Live" : @"Offline");
+    // The header reads "3 LIVE STREAMS". Word order differs between languages, so the count, the
+    // state and the noun go into the format string rather than being joined here.
+    let format = (self.headerSection == CCNChannelSectionLive
+                  ? (self.numberOfStreams == 1
+                     ? NSLocalizedString(@"%@ live stream", @"Grid Section Header, singular")
+                     : NSLocalizedString(@"%@ live streams", @"Grid Section Header, plural"))
+                  : (self.numberOfStreams == 1
+                     ? NSLocalizedString(@"%@ offline stream", @"Grid Section Header, singular")
+                     : NSLocalizedString(@"%@ offline streams", @"Grid Section Header, plural")));
 
-    self.titleTextField.stringValue = [[NSString stringWithFormat:@"%@ %@ %@", @(self.numberOfStreams), statusFormatString, streamsFormatString] uppercaseString];
+    self.titleTextField.stringValue = [[NSString stringWithFormat:format, @(self.numberOfStreams)] uppercaseString];
 }
 
 // MARK: - Custom Accessors

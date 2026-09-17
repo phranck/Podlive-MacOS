@@ -39,9 +39,7 @@ typedef void (^CCNChannelCoverartCompletion)(NSImage *_Nonnull fetchedImage);
 @property (nullable, nonatomic, readonly) NSString *email;
 @property (nullable, nonatomic, readonly) NSString *channelDescription;
 @property (nullable, nonatomic, readonly) NSString *twitterUsername;
-@property (nullable, nonatomic, readonly) NSURL *coverartURL;
 @property (nullable, nonatomic, readonly) NSURL *coverartThumbnail200URL;
-@property (nullable, nonatomic, readonly) NSURL *coverartThumbnail800URL;
 @property (nullable, nonatomic, readonly) NSURL *streamURL;
 @property (nullable, nonatomic, readonly) NSURL *websiteURL;
 @property (nullable, nonatomic, readonly) NSURL *chatURL;
@@ -55,16 +53,11 @@ typedef void (^CCNChannelCoverartCompletion)(NSImage *_Nonnull fetchedImage);
 @property (nullable, nonatomic, readonly) NSURL *twitterURL;
 @property (nonatomic, readonly) BOOL isLive;
 
-// MARK: - Custom Properties
-@property (nonatomic, assign) NSInteger listenerCountPeak;
-
 @end
 
 
 
-FOUNDATION_EXPORT NSString *_Nonnull const CCNChannelFieldCoverart;
 FOUNDATION_EXPORT NSString *_Nonnull const CCNChannelFieldCoverartThumbnail200;
-FOUNDATION_EXPORT NSString *_Nonnull const CCNChannelFieldCoverartThumbnail800;
 FOUNDATION_EXPORT NSString *_Nonnull const CCNChannelFieldCreator;
 FOUNDATION_EXPORT NSString *_Nonnull const CCNChannelFieldName;
 FOUNDATION_EXPORT NSString *_Nonnull const CCNChannelFieldEmail;

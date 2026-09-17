@@ -15,7 +15,6 @@ typedef NS_ENUM(NSInteger, CCNApplicationAppearance) {
 + (void)setApplicationAppearance:(CCNApplicationAppearance)applicationAppearance;
 
 // MARK: - Manipulate Application Appearance by Name
-+ (void)toggleApplicationAppearanceForWindow:(__kindof NSWindow *)window;
 + (void)setApplicationAppearanceName:(NSString *)appearance forWindow:(__kindof NSWindow *)window;
 + (NSString *)applicationAppearanceName;
 + (void)setApplicationAppearanceName:(NSString *)applicationAppearance;

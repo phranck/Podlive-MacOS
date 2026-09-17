@@ -13,7 +13,6 @@ const CGFloat kCCNPlayerViewHeight = 65.0;
 @interface CCNPlayer ()
 @property (nonatomic, strong) AVPlayer *player;
 @property (nonatomic, strong) CCNChannel *currentChannel;
-@property (nonatomic, strong) CCNChannel *replacedChannel;
 @property (nonatomic, strong) id playingTimeObserver;
 @property (nonatomic, strong) AVPlayerItem *observedPlayerItem;
 @property (nonatomic, assign) BOOL playbackEnded;
@@ -107,10 +106,6 @@ CCN_SINGLETON(sharedInstance)
     let notificationCenter = NSNotificationCenter.defaultCenter;
     __block var userInfo = NSMutableDictionary.new;
     __block var playerItem = (AVPlayerItem *)nil;
-
-    if (self.currentChannel) {
-        self.replacedChannel = self.currentChannel;
-    }
 
     @weakify(self);
     let changedChannelBlock = ^{
@@ -253,7 +248,6 @@ CCN_SINGLETON(sharedInstance)
     [NSNotificationCenter.defaultCenter postNotificationName:CCNPlayerDidStopPlayingNotification object:nil userInfo:userInfo];
 
     self.currentChannel = nil;
-    self.replacedChannel = nil;
 }
 
 // MARK: - Custom Accessors

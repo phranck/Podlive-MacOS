@@ -15,7 +15,5 @@
 + (nonnull instancetype)podliveLabel;
 
 - (void)setStringValue:(NSString *_Nonnull)stringValue animated:(BOOL)animated;
-- (void)setAttributedStringValue:(NSAttributedString *_Nonnull)attributedStringValue animated:(BOOL)animated;
-- (BOOL)containsValidURL;
 
 @end
