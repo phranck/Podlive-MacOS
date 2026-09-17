@@ -21,11 +21,11 @@
 #import "NSView+Podlive.h"
 
 
-// Enough to lift the bar clearly off the podcasts behind it, and soft enough not to draw a line under
-// it. The offset stays small, because the bar sits just above the grid rather than far over it.
-static const CGFloat kShadowOpacity = 0.5;
-static const CGFloat kShadowRadius  = 18.0;
-static const CGFloat kShadowOffset  = 5.0;
+// Dark enough to lift the bar clearly off the podcasts behind it, and tight enough to stay a shadow
+// rather than spreading into a haze. The bar sits just above the grid, so it falls close.
+static const CGFloat kShadowOpacity = 0.55;
+static const CGFloat kShadowRadius  = 7.0;
+static const CGFloat kShadowOffset  = 3.0;
 
 
 @interface CCNPlayerView ()
