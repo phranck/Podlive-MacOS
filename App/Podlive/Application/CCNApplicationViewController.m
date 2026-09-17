@@ -34,7 +34,7 @@
 typedef void(^CCNLoginLogoutButtonAction)(__kindof NSButton *actionButton);
 
 // The toolbar avatar is a fixed size because it sits in a toolbar item that never resizes.
-static const CGFloat kToolbarAvatarEdgeLength = 25.0;
+static const CGFloat kToolbarAvatarEdgeLength = 30.0;
 
 @interface CCNApplicationViewController () <NSPopoverDelegate, NSToolbarDelegate, NSMenuItemValidation, CCNUserInfoViewDelegate, CCNSearchViewControllerDelegate>
 @property (nonatomic, strong) CCNPlayerViewController *playerViewController;

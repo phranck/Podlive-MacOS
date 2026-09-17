@@ -10,12 +10,30 @@
 static const CGFloat kPlayerHoverAlpha = 0.6;
 static const CGFloat kPlayerTrackAlpha = 0.25;
 
+// The ring around the avatar is the system green taken down: less saturated so it sits beside a
+// photograph rather than shouting over it, and a little darker so it does not glow.
+static const CGFloat kSignedInSaturationScale = 0.55;
+static const CGFloat kSignedInBrightnessScale = 0.85;
+
 @implementation NSColor (Podlive)
 
 // MARK: - Account status
 
 + (NSColor *)userLoggedInStatusColor {
-    return NSColor.systemGreenColor;
+    return [NSColor colorWithName:@"PodliveSignedIn" dynamicProvider:^NSColor *(NSAppearance *appearance) {
+        // The system green differs between the appearances, so it is read inside the one being drawn
+        // and taken down from there rather than from a fixed pair of numbers.
+        __block NSColor *mutedGreen = nil;
+        [appearance performAsCurrentDrawingAppearance:^{
+            let systemGreen = [NSColor.systemGreenColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+            mutedGreen = [NSColor colorWithHue:systemGreen.hueComponent
+                                    saturation:systemGreen.saturationComponent * kSignedInSaturationScale
+                                    brightness:systemGreen.brightnessComponent * kSignedInBrightnessScale
+                                         alpha:systemGreen.alphaComponent];
+        }];
+
+        return mutedGreen;
+    }];
 }
 
 + (NSColor *)userLoggedOutStatusColor {
