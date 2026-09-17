@@ -34,6 +34,18 @@ typedef NS_ENUM(NSInteger, CCNChannelFilterCriteria) {
  */
 @property (nullable, nonatomic, copy) NSString *searchTerm;
 
+/**
+ Opens a LiveQuery subscription on the Channel class and reports what changes as it changes.
+
+ A channel going live, a listener joining or a channel being switched off arrives over the connection
+ within the second. The manager turns each into the notification the rest of the app already listens
+ for, so nothing above it needs to know where the update came from.
+ */
+- (void)startListening;
+
+/** Closes the LiveQuery connection. */
+- (void)stopListening;
+
 - (void)updateWithCompletion:(CCNEmptyHandler)completion;
 - (NSDictionary<NSNumber *,NSArray<CCNChannel *> *> *_Nullable)channelsForCurrentFilterCriteria;
 - (CCNChannel *_Nullable)channelWithId:(NSString *_Nonnull)channelId;

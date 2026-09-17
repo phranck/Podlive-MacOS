@@ -57,6 +57,10 @@ typedef void (^CCNChannelCoverartCompletion)(NSImage *_Nonnull fetchedImage);
 
 
 
+// The Parse class the channels live in, and the key its objects carry their identifier under.
+FOUNDATION_EXPORT NSString *_Nonnull const kCCNChannelClassName;
+FOUNDATION_EXPORT NSString *_Nonnull const kCCNChannelObjectIdKey;
+
 FOUNDATION_EXPORT NSString *_Nonnull const CCNChannelFieldCoverartThumbnail200;
 FOUNDATION_EXPORT NSString *_Nonnull const CCNChannelFieldCreator;
 FOUNDATION_EXPORT NSString *_Nonnull const CCNChannelFieldName;

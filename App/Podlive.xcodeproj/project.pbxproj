@@ -59,6 +59,7 @@
 		FD4BF8141EDC1E9B00BC15E9 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = FD1AC74F1E70D7A500C5E692 /* Localizable.strings */; };
 		FD4BF8151EDC1E9B00BC15E9 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = FD0722BE1E5CEB56000A2860 /* Assets.xcassets */; };
 		FD4BF8161EDC1E9B00BC15E9 /* CCNPreferencesGeneral.xib in Resources */ = {isa = PBXBuildFile; fileRef = FD3385251E6B7569007D0D74 /* CCNPreferencesGeneral.xib */; };
+		FD4D695F305BF2CA00330847 /* CCNLiveQueryClient.m in Sources */ = {isa = PBXBuildFile; fileRef = FD4D695D305BF2C900330847 /* CCNLiveQueryClient.m */; };
 		FD634D011EF1F76B006243A4 /* ProximaNova-ExtraBold.otf in Resources */ = {isa = PBXBuildFile; fileRef = FD634CF41EF1F76B006243A4 /* ProximaNova-ExtraBold.otf */; };
 		FD634D021EF1F76B006243A4 /* ProximaNova-Light.otf in Resources */ = {isa = PBXBuildFile; fileRef = FD634CF51EF1F76B006243A4 /* ProximaNova-Light.otf */; };
 		FD634D031EF1F76B006243A4 /* ProximaNova-Thin.otf in Resources */ = {isa = PBXBuildFile; fileRef = FD634CF61EF1F76B006243A4 /* ProximaNova-Thin.otf */; };
@@ -180,6 +181,8 @@
 		FD4C672B1E7FF6A2001F012E /* CCNChannelGridItemDetailView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = CCNChannelGridItemDetailView.m; sourceTree = "<group>"; };
 		FD4C672E1E81105E001F012E /* QuartzCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuartzCore.framework; path = System/Library/Frameworks/QuartzCore.framework; sourceTree = SDKROOT; };
 		FD4C67301E8111E2001F012E /* CoreVideo.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreVideo.framework; path = System/Library/Frameworks/CoreVideo.framework; sourceTree = SDKROOT; };
+		FD4D695C305BF2C900330847 /* CCNLiveQueryClient.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CCNLiveQueryClient.h; sourceTree = "<group>"; };
+		FD4D695D305BF2C900330847 /* CCNLiveQueryClient.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = CCNLiveQueryClient.m; sourceTree = "<group>"; };
 		FD4FD3501E981EA10081CEA8 /* NSBKeyframeAnimation+Animations.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = "NSBKeyframeAnimation+Animations.h"; sourceTree = "<group>"; };
 		FD4FD3511E981EA10081CEA8 /* NSBKeyframeAnimation+Animations.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = "NSBKeyframeAnimation+Animations.m"; sourceTree = "<group>"; };
 		FD4FD3561E981ED00081CEA8 /* NSBKeyframeAnimationFunctions.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = NSBKeyframeAnimationFunctions.m; sourceTree = "<group>"; };
@@ -445,6 +448,15 @@
 			path = Search;
 			sourceTree = "<group>";
 		};
+		FD4D695E305BF2C900330847 /* CCNLiveQueryClient */ = {
+			isa = PBXGroup;
+			children = (
+				FD4D695C305BF2C900330847 /* CCNLiveQueryClient.h */,
+				FD4D695D305BF2C900330847 /* CCNLiveQueryClient.m */,
+			);
+			path = CCNLiveQueryClient;
+			sourceTree = "<group>";
+		};
 		FD4FD34F1E981EA10081CEA8 /* Core Animation */ = {
 			isa = PBXGroup;
 			children = (
@@ -484,6 +496,7 @@
 			isa = PBXGroup;
 			children = (
 				FD34550B21D676FB00014909 /* CCNImageCache */,
+				FD4D695E305BF2C900330847 /* CCNLiveQueryClient */,
 				FD34550C21D6770900014909 /* CCNNavigationController */,
 				FD34551021D6771800014909 /* CCNPreferencesWindowController */,
 			);
@@ -902,6 +915,7 @@
 				FD4BF7F81EDC1E9B00BC15E9 /* CCNPreferencesGeneral.m in Sources */,
 				FD4BF7F91EDC1E9B00BC15E9 /* CCNPlayerVolumeSlider.m in Sources */,
 				FD4BF7FB1EDC1E9B00BC15E9 /* NSBKeyframeAnimation+Animations.m in Sources */,
+				FD4D695F305BF2CA00330847 /* CCNLiveQueryClient.m in Sources */,
 				FD4BF7FD1EDC1E9B00BC15E9 /* CCNChannelGridViewController.m in Sources */,
 				FDAE07161EDF0DE6009E5A2D /* PFUser+Podlive.m in Sources */,
 				FDD41EB321D6410D007F4C8D /* NSViewController+Podlive.m in Sources */,

@@ -7,6 +7,9 @@
 #import "CCNChannel+Convenience.h"
 #import "NSString+Tools.h"
 
+NSString *const kCCNChannelClassName                = @"Channel";
+NSString *const kCCNChannelObjectIdKey              = @"objectId";
+
 NSString *const CCNChannelFieldCoverartThumbnail200 = @"coverartThumbnail200";
 NSString *const CCNChannelFieldCreator              = @"creator";
 NSString *const CCNChannelFieldName                 = @"name";

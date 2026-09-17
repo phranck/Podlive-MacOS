@@ -48,6 +48,10 @@ static const NSTimeInterval kTerminationTimeout = 3.0;
     [self populateMainWindow];
 
     [CCNUserManager.sharedManager startListening];
+    [CCNChannelManager.sharedManager startListening];
+
+    // The silent pushes stay subscribed for now so the two can be compared whilst LiveQuery is on
+    // trial. Both routes end in the same notifications, so a duplicate costs one extra refresh.
     [PFPush subscribeToChannelInBackground:CCNParseRealtimeNotifications];
 }
 
@@ -92,6 +96,7 @@ static const NSTimeInterval kTerminationTimeout = 3.0;
 
 - (void)applicationWillTerminate:(NSNotification *)aNotification {
     [CCNUserManager.sharedManager stopListening];
+    [CCNChannelManager.sharedManager stopListening];
 
     let isAnonymousUser = [PFAnonymousUtils isLinkedWithUser:PFUser.currentUser];
     if (isAnonymousUser) {

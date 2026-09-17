@@ -5,7 +5,9 @@
 
 #import "CCNChannelManager.h"
 #import "CCNChannel.h"
+#import "CCNChannel+Convenience.h"
 #import "CCNImageCache.h"
+#import "CCNLiveQueryClient.h"
 
 #import "PFUser+Podlive.h"
 #import "NSUserDefaults+Podlive.h"
@@ -36,6 +38,79 @@ CCN_SINGLETON(sharedManager)
     _channelFilterCriteria = NSUserDefaults.standardUserDefaults.channelFilterCriteria;
 
     return self;
+}
+
+// MARK: - Live Updates
+
+- (void)startListening {
+    @weakify(self);
+    [CCNLiveQueryClient.sharedClient subscribeToClassName:kCCNChannelClassName
+                                                    where:@{ CCNChannelFieldIsEnabled: @(YES) }
+                                                  handler:^(CCNLiveQueryEvent event, NSDictionary<NSString *, id> *object) {
+        @strongify(self);
+        [self handleLiveQueryEvent:event forChannelObject:object];
+    }];
+
+    [CCNLiveQueryClient.sharedClient connect];
+}
+
+- (void)stopListening {
+    [CCNLiveQueryClient.sharedClient disconnect];
+}
+
+// The two notifications below cost very different amounts: a state change reshuffles the sections and
+// refetches the list, whilst a listener count only rewrites a label. Telling them apart here keeps a
+// channel that merely gained a listener from moving the whole grid about.
+- (void)handleLiveQueryEvent:(CCNLiveQueryEvent)event forChannelObject:(NSDictionary<NSString *, id> *)object {
+    let channelId = (NSString *)object[kCCNChannelObjectIdKey];
+    if (![channelId isKindOfClass:NSString.class]) {
+        return;
+    }
+
+    // Anything other than an update moves the channel in or out of the list altogether, so it takes
+    // the same route as a state change.
+    if (event != CCNLiveQueryEventUpdate) {
+        [self postChannelStateUpdatedForChannelId:channelId];
+        return;
+    }
+
+    let knownChannel = [self loadedChannelWithId:channelId];
+    let newState = [CCNChannel channelStateForStateString:(object[CCNChannelFieldState] ?: @"")];
+
+    // A channel the manager has not loaded yet is worth a full refresh either way.
+    if (!knownChannel || knownChannel.state != newState) {
+        [self postChannelStateUpdatedForChannelId:channelId];
+        return;
+    }
+
+    let newListenerCount = [object[CCNChannelFieldListenerCount] integerValue];
+    if (knownChannel.listenerCount != newListenerCount) {
+        [NSNotificationCenter.defaultCenter postNotificationName:CCNPushNotificationChannelListenerCountUpdated
+                                                          object:nil
+                                                        userInfo:@{
+            kRemoteNotificationChannelIdKey: channelId,
+            kRemoteNotificationListenerCountKey: @(newListenerCount)
+        }];
+    }
+}
+
+- (void)postChannelStateUpdatedForChannelId:(NSString *)channelId {
+    [NSNotificationCenter.defaultCenter postNotificationName:CCNPushNotificationChannelStateUpdated
+                                                      object:nil
+                                                    userInfo:@{ kUserInfoChannelStateId: channelId }];
+}
+
+// -channelWithId: answers from the filtered list, which leaves out whatever the toolbar segment or the
+// search field is currently hiding. A live update is about the channel itself and has to find it
+// whether or not it happens to be on screen.
+- (CCNChannel *)loadedChannelWithId:(NSString *)channelId {
+    for (CCNChannel *theChannel in [self.liveChannels arrayByAddingObjectsFromArray:(self.offlineChannels ?: @[])]) {
+        if ([theChannel.channelId isEqualToString:channelId]) {
+            return theChannel;
+        }
+    }
+
+    return nil;
 }
 
 // MARK: - API
@@ -116,10 +191,10 @@ CCN_SINGLETON(sharedManager)
     static PFQuery *_query = nil;
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
-        _query =[PFQuery queryWithClassName:@"Channel"];
-        [_query whereKey:@"isEnabled" equalTo:@(YES)];
+        _query = [PFQuery queryWithClassName:kCCNChannelClassName];
+        [_query whereKey:CCNChannelFieldIsEnabled equalTo:@(YES)];
         [_query orderByDescending:@"followerCount"];
-        [_query addAscendingOrder:@"name"];
+        [_query addAscendingOrder:CCNChannelFieldName];
         _query.cachePolicy = kPFCachePolicyNetworkOnly;
         _query.limit = 1000;
     });
