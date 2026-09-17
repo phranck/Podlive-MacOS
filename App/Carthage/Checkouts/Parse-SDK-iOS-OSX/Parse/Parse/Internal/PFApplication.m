@@ -44,6 +44,12 @@
                 self->_iconBadgeNumber = self.systemApplication.applicationIconBadgeNumber;
             });
         }
+#elif PF_TARGET_OS_OSX
+        // Seeds the cache the accessors below hand to background callers, for the case where the host
+        // application put a badge on the dock tile before Parse was initialised.
+        dispatch_async(dispatch_get_main_queue(), ^{
+            self->_iconBadgeNumber = (NSUInteger)[self badgeNumberFromDockTile];
+        });
 #endif
     }
     return self;
@@ -65,12 +71,13 @@
     return [[NSBundle mainBundle].bundlePath hasSuffix:@".appex"];
 }
 
-- (NSInteger)iconBadgeNumber {
-#if TARGET_OS_WATCH
-    return 0;
-#elif TARGET_OS_IOS || TARGET_OS_TV
-    return _iconBadgeNumber;
-#elif PF_TARGET_OS_OSX
+#if PF_TARGET_OS_OSX
+// -[NSApplication dockTile] may only be touched on the main thread, whilst both accessors below are
+// reached from -[PFInstallation _objectWillSave] inside a Bolts continuation, which runs on a
+// background queue. The dock tile is therefore read and written on the main thread only, and its value
+// is cached the same way the iOS branch caches the badge, so a background caller is answered from the
+// cache rather than from AppKit.
+- (NSInteger)badgeNumberFromDockTile {
     // Make sure not to use `NSApp` here, because it doesn't work sometimes,
     // `NSApplication +sharedApplication` does though.
     NSString *badgeLabel = [[NSApplication sharedApplication] dockTile].badgeLabel;
@@ -87,6 +94,20 @@
     }
 
     return number;
+}
+#endif
+
+- (NSInteger)iconBadgeNumber {
+#if TARGET_OS_WATCH
+    return 0;
+#elif TARGET_OS_IOS || TARGET_OS_TV
+    return _iconBadgeNumber;
+#elif PF_TARGET_OS_OSX
+    if ([NSThread currentThread].isMainThread) {
+        _iconBadgeNumber = (NSUInteger)[self badgeNumberFromDockTile];
+    }
+
+    return (NSInteger)_iconBadgeNumber;
 #endif
 }
 
@@ -105,7 +126,15 @@
             dispatch_async(dispatch_get_main_queue(), block);
         }
 #elif PF_TARGET_OS_OSX
-        [[NSApplication sharedApplication] dockTile].badgeLabel = [@(iconBadgeNumber) stringValue];
+        _iconBadgeNumber = (NSUInteger)iconBadgeNumber;
+        dispatch_block_t block = ^{
+            [[NSApplication sharedApplication] dockTile].badgeLabel = [@(iconBadgeNumber) stringValue];
+        };
+        if ([NSThread currentThread].isMainThread) {
+            block();
+        } else {
+            dispatch_async(dispatch_get_main_queue(), block);
+        }
 #endif
     }
 }

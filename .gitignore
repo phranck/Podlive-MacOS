@@ -66,6 +66,10 @@ iOSInjectionProject/
 
 Swift/
 Parse.plist
+
+# The Parse and Bolts sources under here are tracked and carry a local patch, so this rule only keeps
+# the upstream cruft beside them out of `git status`. A file newly added under this path needs
+# `git add -f`, because the rule hides it otherwise.
 App/Carthage/Checkouts
 
 # Local agent tooling, never shared.

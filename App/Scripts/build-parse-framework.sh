@@ -15,6 +15,12 @@
 # headers that the macOS umbrella (Parse.h) does not include are removed so the
 # Parse module compiles without -Wincomplete-umbrella warnings.
 #
+# The committed sources carry one local change against upstream 1.19.3, in
+# Parse/Parse/Internal/PFApplication.m: the macOS badge accessors read and write
+# -[NSApplication dockTile] on the main thread and cache the value, because Parse calls
+# them from a background queue whilst saving the installation. Rebuilding does not
+# discard it, since the build reads these sources rather than fetching upstream.
+#
 # Run from anywhere; paths are resolved relative to this script.
 
 set -euo pipefail
