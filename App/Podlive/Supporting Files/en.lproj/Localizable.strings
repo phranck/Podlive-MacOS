@@ -365,3 +365,18 @@
 
 /* Grid item badge */
 "Subscribed podcast" = "Favourite";
+
+/* Player symbol */
+"Playing time" = "Playing time";
+
+/* Player symbol */
+"Listeners" = "Listeners";
+
+/* Player button */
+"Play" = "Play";
+
+/* Player button */
+"Pause" = "Pause";
+
+/* Player button */
+"Stop" = "Stop";

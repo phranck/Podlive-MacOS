@@ -4,6 +4,12 @@
 //
 
 #import "CCNPlayerImageView.h"
+#import "NSImage+Podlive.h"
+
+// What the symbols leave clear of the edges of the view they sit in. Both are drawn to the same height
+// of mark rather than to the same point size, which is what makes them read as the same size beside
+// one another.
+static const CGFloat kSymbolInset = 2.0;
 
 @interface CCNPlayerImageView ()
 @property (nonatomic, assign) NSSize contentSize;
@@ -38,16 +44,18 @@
 
 - (void)drawRect:(NSRect)dirtyRect {
     [super drawRect:dirtyRect];
-    
-    switch (self.imageType) {
-        case CCNPlayerImageTypeUndefined:break;
-        case CCNPlayerImageTypeTimer:
-            [PodliveGUIKit drawPlayerTimerClockWithFrame:self.bounds color:self.tintColor];
-            break;
-        case CCNPlayerImageTypeListener:
-            [PodliveGUIKit drawPlayerListenerWithFrame:self.bounds color:self.tintColor];
-            break;
+
+    let symbol = self.symbol;
+    if (!symbol) {
+        return;
     }
+
+    // Placed by its ink rather than by the image around it. A symbol's image carries whatever padding
+    // the family needs to line up with its siblings, and centring that leaves the mark off centre.
+    let ink = symbol.inkBounds;
+    let origin = NSMakePoint(NSMidX(self.bounds) - NSMidX(ink), NSMidY(self.bounds) - NSMidY(ink));
+
+    [symbol drawInRect:NSMakeRect(origin.x, origin.y, symbol.size.width, symbol.size.height)];
 }
 
 - (NSSize)intrinsicContentSize {
@@ -64,6 +72,35 @@
 - (void)setTintColor:(NSColor *)tintColor {
     _tintColor = tintColor;
     [self setNeedsDisplay:YES];
+}
+
+// MARK: - Private
+
+// Built on every draw rather than kept, because a symbol holds the colour it was made with and this
+// one follows the tint the player sets.
+- (NSImage *)symbol {
+    NSString *symbolName = nil;
+    NSString *description = nil;
+
+    switch (self.imageType) {
+        case CCNPlayerImageTypeUndefined:
+            return nil;
+
+        case CCNPlayerImageTypeTimer:
+            symbolName = @"clock.circle";
+            description = NSLocalizedString(@"Playing time", @"Player symbol");
+            break;
+
+        case CCNPlayerImageTypeListener:
+            symbolName = @"hifispeaker.2.fill";
+            description = NSLocalizedString(@"Listeners", @"Player symbol");
+            break;
+    }
+
+    return [NSImage hierarchicalSymbolNamed:symbolName
+                                  inkHeight:MIN(NSWidth(self.bounds), NSHeight(self.bounds)) - (2 * kSymbolInset)
+                                      color:(self.tintColor ?: NSColor.labelColor)
+                                description:description];
 }
 
 @end

@@ -332,3 +332,18 @@
 
 /* Grid item badge */
 "Subscribed podcast" = "Favorit";
+
+/* Player symbol */
+"Playing time" = "Spielzeit";
+
+/* Player symbol */
+"Listeners" = "Hörer";
+
+/* Player button */
+"Play" = "Abspielen";
+
+/* Player button */
+"Pause" = "Pause";
+
+/* Player button */
+"Stop" = "Stopp";

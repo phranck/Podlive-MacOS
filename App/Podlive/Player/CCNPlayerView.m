@@ -249,17 +249,22 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
         [self.titleTextField.rightAnchor constraintEqualToAnchor:self.playPauseButton.leftAnchor constant:-kInnerEdgeMargin],
         [self.titleTextField.bottomAnchor constraintEqualToAnchor:self.titleTextField.superview.bottomAnchor constant:-kOuterEdgeMargin/2],
 
+        // Symbol and text meet on the line the capitals stand between, not on the middles of their
+        // boxes: a text field's box holds room for descenders that "12:34" never uses, so centring the
+        // boxes leaves the figures sitting low beside the symbol.
         [self.timeIcon.leftAnchor constraintEqualToAnchor:self.coverart.rightAnchor constant:kInnerEdgeDoubleMargin-4],
         [self.timeIcon.topAnchor constraintEqualToAnchor:self.timeIcon.superview.topAnchor constant:kOuterEdgeMargin/2],
 
         [self.timeTextField.leftAnchor constraintEqualToAnchor:self.timeIcon.rightAnchor constant:kInnerEdgeMargin/2],
-        [self.timeTextField.centerYAnchor constraintEqualToAnchor:self.timeIcon.centerYAnchor constant:-2.0],
+        [self.timeTextField.firstBaselineAnchor constraintEqualToAnchor:self.timeIcon.centerYAnchor
+                                                               constant:self.timeTextField.font.capHeight/2],
 
         [self.listenerIcon.centerYAnchor constraintEqualToAnchor:self.timeIcon.centerYAnchor],
         [self.listenerIcon.leftAnchor constraintEqualToAnchor:self.timeIcon.rightAnchor constant:kOuterEdgeMargin*4],
 
         [self.listenerTextField.leftAnchor constraintEqualToAnchor:self.listenerIcon.rightAnchor constant:kInnerEdgeMargin/2],
-        [self.listenerTextField.centerYAnchor constraintEqualToAnchor:self.timeTextField.centerYAnchor],
+        [self.listenerTextField.firstBaselineAnchor constraintEqualToAnchor:self.listenerIcon.centerYAnchor
+                                                                   constant:self.listenerTextField.font.capHeight/2],
     ]];
 }
 
