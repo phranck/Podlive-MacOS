@@ -143,19 +143,28 @@
 
 // MARK: - Notifications
 
+// The badge answers immediately and the label waits, because the two read different things. Whether
+// this podcast is subscribed stands in the signed-in user and is already changed by the time this
+// notification arrives, whilst how many people follow it is counted on the server and is only right
+// once the channel has been fetched back.
 - (void)handleChannelSubscriptionUpdatedNotification:(NSNotification *)note {
+    [self updateSubscriptionBadgeAnimated:YES];
+
+    @weakify(self);
     [self.channel.parseObject fetchInBackgroundWithBlock:^(PFObject *object, NSError *error) {
-        [self updateChannelNameLabel];
+        @strongify(self);
         [self updateChannelStatusLabel];
     }];
 }
 
+// Subscriptions belong to whoever is signed in, so signing in or out changes which podcasts carry the
+// badge without any of them changing.
 - (void)handleLogInSuccessNotification:(NSNotification *)note {
-    [self updateChannelNameLabel];
+    [self updateSubscriptionBadgeAnimated:YES];
 }
 
 - (void)handleLogOutNotification:(NSNotification *)note {
-    [self updateChannelNameLabel];
+    [self updateSubscriptionBadgeAnimated:YES];
 }
 
 - (void)handleScrollViewWillStartLiveScrollNotification:(NSNotification *)note {
@@ -203,6 +212,8 @@
 
 - (void)setChannel:(CCNChannel *)channel {
     _channel = channel;
+    [self updateSubscriptionBadgeAnimated:NO];
+
     if (_channel) {
         [self updateChannelNameLabel];
         [self updateChannelStatusLabel];
@@ -212,8 +223,15 @@
 // MARK: - Private Helper
 
 - (void)updateChannelNameLabel {
+    self.contentView.textField.attributedStringValue = [self attributedStringForChannel:self.channel];
+}
+
+// Asked for a channel of nil as well, because a recycled item would otherwise go on showing the badge
+// of the podcast it held before until the next one arrives.
+- (void)updateSubscriptionBadgeAnimated:(BOOL)animated {
     let isSubscribed = [PFUser.currentUser isSubscribedToChannel:self.channel];
-    self.contentView.textField.attributedStringValue = [self attributedStringForChannel:self.channel subscribed:isSubscribed];
+
+    [self.contentView setSubscriptionBadgeVisible:isSubscribed animated:animated];
 }
 
 - (void)updateChannelStatusLabel {
@@ -237,7 +255,7 @@
     @weakify(self);
 
     if (mouseEnter) {
-        [self updateChannelNameLabel];
+        [self updateSubscriptionBadgeAnimated:NO];
 
         let player = CCNPlayer.sharedInstance;
         BOOL channelIsPlaying = ([player.currentChannel isEqual:self.channel] && (player.status == CCNPlayerStatusPlaying || player.status == CCNPlayerStatusWaiting));
@@ -279,7 +297,7 @@
     } completionHandler:nil];
 }
 
-- (NSAttributedString *)attributedStringForChannel:(CCNChannel *)channel subscribed:(BOOL)subscribed {
+- (NSAttributedString *)attributedStringForChannel:(CCNChannel *)channel {
     NSParameterAssert(channel);
 
     let channelNameAttributes = @{
@@ -294,24 +312,9 @@
         NSParagraphStyleAttributeName: style
     };
 
-    let result = NSMutableAttributedString.new;
-    if (subscribed) {
-        // A symbol rather than a character, so the mark is the same one the overlay offers and does not
-        // depend on the typeface carrying a star.
-        let badge = [NSImage paletteSymbolNamed:@"hand.thumbsup.fill"
-                                      pointSize:kCCNSubscribeBadgePointSize
-                                  paletteColors:@[ NSColor.subscriptionColor ]
-                                    description:NSLocalizedString(@"Subscribed", @"Grid item label badge")];
-
-        let attachment = NSTextAttachment.new;
-        attachment.image = badge;
-
-        [result appendAttributedString:[NSAttributedString attributedStringWithAttachment:attachment]];
-        [result appendAttributedString:[[NSAttributedString alloc] initWithString:@" " attributes:channelNameAttributes]];
-    }
-    [result appendAttributedString:[[NSAttributedString alloc] initWithString:channel.name attributes:channelNameAttributes]];
+    let result = [[NSMutableAttributedString alloc] initWithString:channel.name attributes:channelNameAttributes];
     [result addAttributes:textAlignmentAttributes range:NSMakeRange(0, result.length)];
-    
+
     return result;
 }
 

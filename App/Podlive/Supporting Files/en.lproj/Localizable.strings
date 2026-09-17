@@ -356,3 +356,12 @@
 
 /* Search Field Placeholder */
 "Search podcasts" = "Search podcasts";
+
+/* Grid item overlay symbol */
+"Subscribe to this podcast" = "Add to favourites";
+
+/* Grid item overlay symbol */
+"Unsubscribe from this podcast" = "Remove from favourites";
+
+/* Grid item badge */
+"Subscribed podcast" = "Favourite";

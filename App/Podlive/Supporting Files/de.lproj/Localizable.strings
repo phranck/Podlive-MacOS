@@ -323,3 +323,12 @@
 
 /* Search Field Placeholder */
 "Search podcasts" = "Podcasts durchsuchen";
+
+/* Grid item overlay symbol */
+"Subscribe to this podcast" = "Zu den Favoriten hinzufügen";
+
+/* Grid item overlay symbol */
+"Unsubscribe from this podcast" = "Aus den Favoriten entfernen";
+
+/* Grid item badge */
+"Subscribed podcast" = "Favorit";

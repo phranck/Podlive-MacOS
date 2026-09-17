@@ -8,7 +8,6 @@
 #import "CCNChannel.h"
 
 #import "NSButton+Tools.h"
-#import "NSColor+Podlive.h"
 #import "NSImage+Podlive.h"
 #import "PFUser+Podlive.h"
 #import "NSImage+Tools.h"
@@ -55,9 +54,12 @@ static const CGFloat kOverlayHeight = 55.0;
 
     // Large enough to hold the symbol at its point size without clipping it.
     let buttonSize = NSMakeSize(48.0, 48.0);
-    let subscribeButton = [NSButton buttonWithImage:nil actionHandler:nil];
+
+    // The symbol goes on with the button rather than after it. NSButton rejects a nil image, and the
+    // layout below sits the button by the height of what it shows.
+    let subscribeButton = [NSButton buttonWithImage:self.subscribeSymbol actionHandler:nil];
     subscribeButton.translatesAutoresizingMaskIntoConstraints = NO;
-    subscribeButton.alternateImage = nil;
+    subscribeButton.toolTip    = self.subscribeActionDescription;
     subscribeButton.bordered   = NO;
     subscribeButton.frame = NSMakeRect(0, 0, buttonSize.width, buttonSize.height);
     self.subscribeButton = subscribeButton;
@@ -91,25 +93,26 @@ static const CGFloat kOverlayHeight = 55.0;
 
 // The button offers the action that is available rather than the state it is in: a thumb up whilst the
 // podcast is not subscribed, a thumb down whilst it is.
-//
-// A rim round the symbol rather than a shape behind it, so it stays a mark on the cover and not a
-// button stuck onto it, whilst staying legible on artwork of any colour.
-- (void)updateSubscribeButton {
+- (NSString *)subscribeActionDescription {
+    return ([PFUser.currentUser isSubscribedToChannel:self.channel]
+            ? NSLocalizedString(@"Unsubscribe from this podcast", @"Grid item overlay symbol")
+            : NSLocalizedString(@"Subscribe to this podcast", @"Grid item overlay symbol"));
+}
+
+// The mark rather than a shape behind it, so it stays something laid on the cover and not a button
+// stuck onto it.
+- (NSImage *)subscribeSymbol {
     let isSubscribed = [PFUser.currentUser isSubscribedToChannel:self.channel];
     let symbolName = (isSubscribed ? @"hand.thumbsdown.circle.fill" : @"hand.thumbsup.circle.fill");
-    let description = (isSubscribed
-                       ? NSLocalizedString(@"Unsubscribe from this podcast", @"Grid item overlay symbol")
-                       : NSLocalizedString(@"Subscribe to this podcast", @"Grid item overlay symbol"));
 
-    // Two colours, because the symbol is a thumb inside a filled circle: the thumb takes the first and
-    // the circle the second. One colour would paint both and the thumb would vanish into the circle.
-    self.subscribeButton.image = [NSImage outlinedSymbolNamed:symbolName
-                                                    pointSize:kCCNSubscribeSymbolPointSize
-                                                   fillColors:@[ NSColor.whiteColor, NSColor.subscriptionColor ]
-                                                 outlineColor:NSColor.whiteColor
-                                                 outlineWidth:kCCNSubscribeOutlineWidth
-                                                  description:description];
-    self.subscribeButton.toolTip = description;
+    return [NSImage subscriptionSymbolNamed:symbolName
+                                  pointSize:kCCNSubscribeSymbolPointSize
+                                description:self.subscribeActionDescription];
+}
+
+- (void)updateSubscribeButton {
+    self.subscribeButton.image = self.subscribeSymbol;
+    self.subscribeButton.toolTip = self.subscribeActionDescription;
 }
 
 // MARK: - Notifications
