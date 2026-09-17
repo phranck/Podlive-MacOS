@@ -16,7 +16,6 @@
 #import "CCNPreferencesWindowController.h"
 #import "CCNPreferencesGeneral.h"
 #import "CCNPreferencesAudio.h"
-#import "CCNPreferencesSync.h"
 
 #import "NSAppearance+Podlive.h"
 #import "NSApplication+MainMenu.h"
@@ -204,15 +203,14 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
     static dispatch_once_t _onceToken;
     static CCNPreferencesWindowController *_preferences = nil;
 
+    // CCNPreferencesSync is left out because nothing is behind its buttons yet, and a pane that does
+    // nothing is worse than one that is not offered.
     dispatch_once(&_onceToken, ^{
         _preferences = CCNPreferencesWindowController.new;
-        _preferences.centerToolbarItems = YES;
-        _preferences.allowsVibrancy = YES;
 
         [_preferences setPreferencesViewControllers:@[
             CCNPreferencesGeneral.new,
-//            CCNPreferencesAudio.new,
-//            CCNPreferencesSync.new
+            CCNPreferencesAudio.new
         ]];
     });
     [_preferences.window setAppearance:[NSAppearance appearanceNamed:NSAppearance.applicationAppearanceName]];

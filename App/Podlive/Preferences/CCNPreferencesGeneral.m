@@ -4,12 +4,10 @@
 //
 
 #import "CCNPreferencesGeneral.h"
-#import "CCNPreferencesWindowControllerProtocol.h"
 #import "NSAppearance+Podlive.h"
 
-@interface CCNPreferencesGeneral () <CCNPreferencesWindowControllerProtocol>
-@property (weak) IBOutlet NSTextField *applicationAppearanceTextField;
-@property (weak) IBOutlet NSPopUpButton *applicationAppearancePopup;
+@interface CCNPreferencesGeneral ()
+@property (nonatomic, strong) NSPopUpButton *applicationAppearancePopup;
 @end
 
 @implementation CCNPreferencesGeneral
@@ -24,38 +22,45 @@
 }
 
 - (void)viewDidLoad {
-    [self setupUI];
-
     [super viewDidLoad];
+
+    [self setupUI];
 }
 
 - (void)setupUI {
-    self.applicationAppearanceTextField.stringValue = NSLocalizedString(@"Set Application Theme to", @"Application Theme Selector Label");
-
-    [self.applicationAppearancePopup removeAllItems];
-    [self.applicationAppearancePopup addItemsWithTitles:@[
+    let appearancePopup = NSPopUpButton.new;
+    appearancePopup.translatesAutoresizingMaskIntoConstraints = NO;
+    [appearancePopup addItemsWithTitles:@[
         NSLocalizedString(@"Aqua Theme", @"Application Theme"),
         NSLocalizedString(@"Dark Theme", @"Application Theme")
     ]];
-    self.applicationAppearancePopup.target = self;
-    self.applicationAppearancePopup.action = @selector(appearancePopupAction:);
-    [self.applicationAppearancePopup selectItemAtIndex:NSAppearance.applicationAppearance];
+    appearancePopup.target = self;
+    appearancePopup.action = @selector(appearancePopupAction:);
+    [appearancePopup selectItemAtIndex:NSAppearance.applicationAppearance];
+    self.applicationAppearancePopup = appearancePopup;
+
+    [self.settingsGrid addRowWithViews:@[
+        [CCNPreferencesBase settingsLabelWithString:NSLocalizedString(@"Set Application Theme to", @"Application Theme Selector Label")],
+        appearancePopup
+    ]];
 }
 
 // MARK: - Actions
 
+// Every window takes the new appearance, including this one and any sheet that is open, because a
+// window keeps whatever appearance it was given until it is told otherwise.
 - (IBAction)appearancePopupAction:(NSPopUpButton *)sender {
-    [NSAppearance setApplicationAppearance:[sender indexOfSelectedItem]];
+    [NSAppearance setApplicationAppearance:sender.indexOfSelectedItem];
 
-    for (NSWindow *aWindow in NSApp.windows) {
-        [NSAppearance setApplicationAppearanceName:NSAppearance.applicationAppearanceName forWindow:aWindow];
+    for (NSWindow *theWindow in NSApp.windows) {
+        [NSAppearance setApplicationAppearanceName:NSAppearance.applicationAppearanceName forWindow:theWindow];
     }
 }
 
-#pragma mark - CCNPreferencesWindowControllerDelegate
+// MARK: - CCNPreferencesWindowControllerProtocol
 
 - (NSString *)preferenceIdentifier  { return self.preferencesIdentifier; }
-- (NSString *)preferenceTitle       { return NSLocalizedString( @"General", @"Preferences ViewController Title"); }
+- (NSString *)preferenceTitle       { return NSLocalizedString(@"General", @"Preferences ViewController Title"); }
 
 - (NSImage *)preferenceIcon {
     let image = [NSImage imageNamed:@"prefs-general"];

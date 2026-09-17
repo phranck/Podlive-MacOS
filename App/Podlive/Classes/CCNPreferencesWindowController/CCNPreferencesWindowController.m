@@ -32,405 +32,232 @@
 
 #import "CCNPreferencesWindowController.h"
 
+static NSString *const kToolbarIdentifier       = @"CCNPreferencesToolbar";
+static NSString *const kWindowFrameAutosaveName = @"CCNPreferencesWindow";
 
-static NSString *const CCNPreferencesToolbarIdentifier                 = @"CCNPreferencesMainToolbar";
-static NSString *const CCNPreferencesToolbarSegmentedControlIdentifier = @"CCNPreferencesToolbarSegmentedControl";
-static NSString *const CCNPreferencesWindowFrameAutoSaveName           = @"CCNPreferencesWindowFrameAutoSaveName";
-static NSRect CCNPreferencesDefaultWindowRect;
-static NSSize CCNPreferencesToolbarSegmentedControlItemInset;
+// Only ever on screen between two panes of different heights, so it stays short enough not to be in
+// the way of somebody clicking straight through the toolbar.
+static const NSTimeInterval kPaneSwitchDuration = 0.2;
 
 
-/**
- ====================================================================================================================
- */
-#pragma mark CCNPreferencesWindow
-#pragma mark -
+#pragma mark - CCNPreferencesWindow
+
+// Escape closes the window. There is no Cancel button to carry that key equivalent, so the window
+// takes the key once nothing inside the pane has wanted it.
 @interface CCNPreferencesWindow : NSWindow
 @end
 
+@implementation CCNPreferencesWindow
 
+- (void)keyDown:(NSEvent *)event {
+    if (event.keyCode == kVK_Escape) {
+        [self close];
+        return;
+    }
 
+    [super keyDown:event];
+}
 
-/**
- ====================================================================================================================
- */
+@end
+
 
 #pragma mark - CCNPreferencesWindowController
-#pragma mark -
 
-@interface CCNPreferencesWindowController() <NSToolbarDelegate, NSWindowDelegate>
-
-@property (strong) NSToolbar *toolbar;
-@property (strong) NSSegmentedControl *segmentedControl;
-@property (strong) NSMutableArray *toolbarDefaultItemIdentifiers;
-
-@property (strong) NSMutableOrderedSet *viewControllers;
-@property (strong) id<CCNPreferencesWindowControllerProtocol> activeViewController;
+@interface CCNPreferencesWindowController () <NSToolbarDelegate>
+@property (nonatomic, copy) NSArray<NSViewController<CCNPreferencesWindowControllerProtocol> *> *viewControllers;
+@property (nullable, nonatomic, weak) NSViewController<CCNPreferencesWindowControllerProtocol> *activeViewController;
+@property (nonatomic, readonly) NSArray<NSToolbarItemIdentifier> *paneIdentifiers;
 @end
 
 @implementation CCNPreferencesWindowController
 
-+ (void)initialize {
-    CCNPreferencesToolbarSegmentedControlItemInset = NSMakeSize(36, 12);
-}
-
 - (instancetype)init {
-    self = [super init];
-    if (self) {
-        [self setupDefaults];
+    // The size is a placeholder: the first pane replaces it before the window is ever shown.
+    let window = [[CCNPreferencesWindow alloc] initWithContentRect:NSMakeRect(0, 0, 480, 240)
+                                                        styleMask:(NSWindowStyleMaskTitled |
+                                                                   NSWindowStyleMaskClosable |
+                                                                   NSWindowStyleMaskMiniaturizable)
+                                                          backing:NSBackingStoreBuffered
+                                                            defer:YES];
+    self = [super initWithWindow:window];
+    if (!self) return nil;
+
+    _viewControllers = @[];
+
+    window.contentView = NSView.new;
+    window.releasedWhenClosed = NO;
+
+    // The selected toolbar item already carries the pane's name, and macOS puts a visible title beside
+    // the close button, where it would repeat that name a second time. The title is still set, because
+    // the Window menu and VoiceOver read it.
+    window.titleVisibility = NSWindowTitleHidden;
+
+    // Saving covers the position. The size is overwritten by whichever pane opens, so only the corner
+    // the window is left at survives a restart.
+    window.frameAutosaveName = kWindowFrameAutosaveName;
+    if (![window setFrameUsingName:kWindowFrameAutosaveName]) {
+        [window center];
     }
+
     return self;
 }
 
-- (void)setupDefaults {
-    self.viewControllers = [[NSMutableOrderedSet alloc] init];
-    self.activeViewController = nil;
-    self.window = [[CCNPreferencesWindow alloc] init];
+// MARK: - API
 
-    self.showToolbarWithSingleViewController = YES;
-    self.showToolbarItemsAsSegmentedControl = NO;
-    self.centerToolbarItems = YES;
-    self.allowsVibrancy = NO;
-    self.titleVisibility = YES;
-    self.shouldAllowToolBarCustomization = NO;
-}
-
-- (void)setupToolbar {
-    self.window.toolbar = nil;
-    self.toolbar = nil;
-    self.toolbarDefaultItemIdentifiers = nil;
-
-    if (self.showToolbarWithSingleViewController || self.showToolbarItemsAsSegmentedControl || self.viewControllers.count > 1) {
-        self.toolbar = [[NSToolbar alloc] initWithIdentifier:CCNPreferencesToolbarIdentifier];
-
-        if (self.showToolbarItemsAsSegmentedControl) {
-            self.toolbar.allowsUserCustomization = NO;
-            self.toolbar.autosavesConfiguration = NO;
-            self.toolbar.displayMode = NSToolbarDisplayModeIconOnly;
-
-            // segment control configuration
-            [self setupSegmentedControl];
-        }
-        else {
-            self.toolbar.allowsUserCustomization = self.shouldAllowToolBarCustomization;
-            self.toolbar.autosavesConfiguration = YES;
-        }
-
-        self.toolbar.delegate = self;
-        self.window.toolbar = self.toolbar;
-    }
-}
-
-- (void)setupSegmentedControl {
-    self.segmentedControl = [[NSSegmentedControl alloc] init];
-    self.segmentedControl.segmentCount = self.viewControllers.count;
-    self.segmentedControl.segmentStyle = NSSegmentStyleTexturedSquare;
-    self.segmentedControl.target = self;
-    self.segmentedControl.action = @selector(segmentedControlAction:);
-    self.segmentedControl.identifier = CCNPreferencesToolbarSegmentedControlIdentifier;
-
-    [self.segmentedControl.cell setControlSize:NSControlSizeRegular];
-    [self.segmentedControl.cell setTrackingMode:NSSegmentSwitchTrackingSelectOne];
-
-    NSSize segmentSize = [self maxSegmentSizeForCurrentViewControllers];
-
-    self.segmentedControl.frame = NSMakeRect(0, 0, segmentSize.width * self.viewControllers.count + (self.viewControllers.count + 1), segmentSize.height);
-
-    __weak typeof(self) wSelf = self;
-    [self.viewControllers enumerateObjectsUsingBlock:^(NSViewController *vc, NSUInteger idx, BOOL *stop) {
-        NSString *title = [vc performSelector:@selector(preferenceTitle)];
-        [wSelf.segmentedControl setLabel:title forSegment:idx];
-        [wSelf.segmentedControl setWidth:segmentSize.width forSegment:idx];
-        [wSelf.segmentedControl.cell setTag:idx forSegment:idx];
-    }];
-}
-
-- (void)dealloc {
-    _viewControllers = nil;
-    _activeViewController = nil;
-    _toolbar = nil;
-    _toolbarDefaultItemIdentifiers = nil;
-}
-
-#pragma mark - API
-
-- (void)setPreferencesViewControllers:(NSArray *)viewControllers {
-    for (id viewController in viewControllers) {
-        [self addPreferencesViewController:viewController];
-    }
+- (void)setPreferencesViewControllers:(NSArray<NSViewController<CCNPreferencesWindowControllerProtocol> *> *)viewControllers {
+    self.viewControllers = viewControllers;
     [self setupToolbar];
+
+    let firstViewController = viewControllers.firstObject;
+    if (firstViewController) {
+        [self activateViewController:firstViewController animated:NO];
+    }
 }
 
 - (void)showPreferencesWindow {
-    self.window.alphaValue = 0.0;
     [self showWindow:self];
     [self.window makeKeyAndOrderFront:self];
-    [[NSApplication sharedApplication] activateIgnoringOtherApps:YES];
-
-    [self activateViewController:self.viewControllers[0] animate:NO];
-    if (self.window.toolbar) {
-        if (self.showToolbarItemsAsSegmentedControl) {
-            [self.segmentedControl selectSegmentWithTag:0];
-        }
-        else {
-            [self.window.toolbar setSelectedItemIdentifier:self.toolbarDefaultItemIdentifiers[(self.centerToolbarItems ? 1 : 0)]];
-        }
-    }
-    self.window.alphaValue = 1.0;
+    [NSApp activate];
 }
 
-- (void)dismissPreferencesWindow {
-    [self close];
+// MARK: - Setup
+
+- (void)setupToolbar {
+    let toolbar = [[NSToolbar alloc] initWithIdentifier:kToolbarIdentifier];
+    toolbar.delegate = self;
+    toolbar.displayMode = NSToolbarDisplayModeIconAndLabel;
+    toolbar.allowsUserCustomization = NO;
+
+    // The panes are decided in code, so a saved arrangement could only ever disagree with them.
+    toolbar.autosavesConfiguration = NO;
+
+    // NSToolbar places the whole named group in the middle by itself, which is what a preferences
+    // toolbar looks like and what a pair of flexible spaces only approximates.
+    toolbar.centeredItemIdentifiers = [NSSet setWithArray:self.paneIdentifiers];
+
+    self.window.toolbar = toolbar;
 }
 
-#pragma mark - Custom Accessors
+// MARK: - Custom Accessors
 
-- (void)setKeepWindowAlwaysOnTop:(BOOL)keepWindowAlwaysOnTop {
-    if (_keepWindowAlwaysOnTop == keepWindowAlwaysOnTop) {
-        return;
-    }
-
-    _keepWindowAlwaysOnTop = keepWindowAlwaysOnTop;
-    self.window.level = (keepWindowAlwaysOnTop ? NSStatusWindowLevel : NSNormalWindowLevel);
-}
-
-- (void)setTitlebarAppearsTransparent:(BOOL)titlebarAppearsTransparent {
-    self.window.titlebarAppearsTransparent = titlebarAppearsTransparent;
-}
-
-- (void)setTitleVisibility:(BOOL)titleVisibility {
-    if (_titleVisibility == titleVisibility) {
-        return;
+- (NSArray<NSToolbarItemIdentifier> *)paneIdentifiers {
+    let identifiers = NSMutableArray.new;
+    for (NSViewController<CCNPreferencesWindowControllerProtocol> *theViewController in self.viewControllers) {
+        [identifiers addObject:theViewController.preferenceIdentifier];
     }
 
-    _titleVisibility = titleVisibility;
-    self.window.titleVisibility = (titleVisibility ? NSWindowTitleVisible : NSWindowTitleHidden);
+    return [NSArray arrayWithArray:identifiers];
 }
 
-- (void)setCenterToolbarItems:(BOOL)centerToolbarItems {
-    if (_centerToolbarItems != centerToolbarItems) {
-        _centerToolbarItems = centerToolbarItems;
-        self.toolbarDefaultItemIdentifiers = nil;
-        [self setupToolbar];
-    }
-}
+// MARK: - Pane Switching
 
-- (void)setShowToolbarItemsAsSegmentedControl:(BOOL)showToolbarItemsAsSegmentedControl {
-    if (_showToolbarItemsAsSegmentedControl != showToolbarItemsAsSegmentedControl) {
-        _showToolbarItemsAsSegmentedControl = showToolbarItemsAsSegmentedControl;
-        self.toolbarDefaultItemIdentifiers = nil;
-        self.centerToolbarItems = YES;
-        [self setupToolbar];
-    }
-}
-
-#pragma mark - Helper
-
-- (NSSize)maxSegmentSizeForCurrentViewControllers {
-    NSSize maxSize = NSMakeSize(42, 0);
-    for (NSViewController *vc in self.viewControllers) {
-        NSString *title = [vc performSelector:@selector(preferenceTitle)];
-        NSSize titleSize = [title sizeWithAttributes:@{ NSFontAttributeName: [NSFont systemFontOfSize:[NSFont systemFontSizeForControlSize:NSControlSizeRegular]] }];
-        if (titleSize.width + CCNPreferencesToolbarSegmentedControlItemInset.width > maxSize.width) {
-            maxSize = NSMakeSize(ceilf(titleSize.width) + CCNPreferencesToolbarSegmentedControlItemInset.width, ceilf(titleSize.height) + CCNPreferencesToolbarSegmentedControlItemInset.height);
+- (nullable NSViewController<CCNPreferencesWindowControllerProtocol> *)viewControllerWithIdentifier:(NSString *)identifier {
+    for (NSViewController<CCNPreferencesWindowControllerProtocol> *theViewController in self.viewControllers) {
+        if ([theViewController.preferenceIdentifier isEqualToString:identifier]) {
+            return theViewController;
         }
     }
-    return maxSize;
-}
 
-- (void)addPreferencesViewController:(id<CCNPreferencesWindowControllerProtocol>)viewController {
-    NSAssert([viewController conformsToProtocol:@protocol(CCNPreferencesWindowControllerProtocol)], @"ERROR: The viewController [%@] must conform to protocol <CCNPreferencesWindowControllerProtocol>", [viewController class]);
-
-    [self.viewControllers addObject:viewController];
-}
-
-- (id<CCNPreferencesWindowControllerProtocol>)viewControllerWithIdentifier:(NSString *)identifier {
-    for (id<CCNPreferencesWindowControllerProtocol> vc in self.viewControllers) {
-        if ([[vc preferenceIdentifier] isEqualToString:identifier]) {
-            return vc;
-        }
-    }
     return nil;
 }
 
-- (void)activateViewController:(id<CCNPreferencesWindowControllerProtocol>)viewController animate:(BOOL)animate {
-    NSRect currentWindowFrame      = self.window.frame;
-    NSRect viewControllerFrame     = [(NSViewController *)viewController view].frame;
-    NSRect frameRectForContentRect = [self.window frameRectForContentRect:viewControllerFrame];
-
-    CGFloat deltaX = NSWidth(currentWindowFrame) - NSWidth(frameRectForContentRect);
-    CGFloat deltaY = NSHeight(currentWindowFrame) - NSHeight(frameRectForContentRect);
-    NSRect newWindowFrame = NSMakeRect(NSMinX(currentWindowFrame) + (self.centerToolbarItems ? deltaX / 2 : 0),
-                                       NSMinY(currentWindowFrame) + deltaY,
-                                       NSWidth(frameRectForContentRect),
-                                       NSHeight(frameRectForContentRect));
-
-    if (self.showToolbarItemsAsSegmentedControl) {
-        self.window.title = NSLocalizedString(@"Preferences", @"CCNPreferencesWindow: default window title with segmented control in toolbar");
-    }
-    else {
-        self.window.title = [viewController preferenceTitle];
+- (void)activateViewController:(NSViewController<CCNPreferencesWindowControllerProtocol> *)viewController animated:(BOOL)animated {
+    if (self.activeViewController == viewController) {
+        return;
     }
 
-    NSView *newContentView = [(NSViewController *)viewController view];
-    newContentView.alphaValue = 0;
+    [self.activeViewController.view removeFromSuperview];
+    self.activeViewController = viewController;
 
-    if (self.allowsVibrancy) {
-        NSVisualEffectView *effectView = [[NSVisualEffectView alloc] initWithFrame:newContentView.frame];
-        effectView.blendingMode = NSVisualEffectBlendingModeBehindWindow;
-        [effectView addSubview:newContentView];
-        self.window.contentView = effectView;
-    }
-    else {
-        NSView *view = [[NSView alloc] initWithFrame:newContentView.frame];
-        [view addSubview:newContentView];
-        self.window.contentView = view;
-    }
+    self.window.title = viewController.preferenceTitle;
+    self.window.toolbar.selectedItemIdentifier = viewController.preferenceIdentifier;
 
-    __weak typeof(self) wSelf = self;
-    [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
-        context.duration = (animate ? 0.25 : 0);
-        context.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
-        [[wSelf.window animator] setFrame:newWindowFrame display:YES];
-        [[newContentView animator] setAlphaValue:1.0];
+    let container = self.window.contentView;
+    let paneView = viewController.view;
+    paneView.translatesAutoresizingMaskIntoConstraints = NO;
+    [container addSubview:paneView];
 
-    } completionHandler:^{
-        wSelf.activeViewController = viewController;
-    }];
+    [NSLayoutConstraint activateConstraints:@[
+        [paneView.topAnchor constraintEqualToAnchor:container.topAnchor],
+        [paneView.leftAnchor constraintEqualToAnchor:container.leftAnchor],
+        [paneView.rightAnchor constraintEqualToAnchor:container.rightAnchor],
+        [paneView.bottomAnchor constraintEqualToAnchor:container.bottomAnchor],
+    ]];
+
+    [self resizeWindowToFitPane:paneView animated:animated];
 }
 
-#pragma mark - NSToolbarItem Actions
+// The pane states its own size through Auto Layout and the window takes it, so a pane is never left
+// squeezed into whatever the one before it happened to need. The top left corner stays where it is
+// whilst the rest moves, which is where macOS anchors a window it resizes on somebody's behalf.
+- (void)resizeWindowToFitPane:(NSView *)paneView animated:(BOOL)animated {
+    let contentSize = paneView.fittingSize;
+    let frameSize = [self.window frameRectForContentRect:NSMakeRect(0, 0, contentSize.width, contentSize.height)].size;
+
+    let currentFrame = self.window.frame;
+    let newFrame = NSMakeRect(NSMinX(currentFrame),
+                              NSMaxY(currentFrame) - frameSize.height,
+                              frameSize.width,
+                              frameSize.height);
+
+    if (!animated) {
+        [self.window setFrame:newFrame display:YES];
+        return;
+    }
+
+    [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
+        context.duration = kPaneSwitchDuration;
+        context.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+
+        [self.window.animator setFrame:newFrame display:YES];
+
+    } completionHandler:nil];
+}
+
+// MARK: - Actions
 
 - (void)toolbarItemAction:(NSToolbarItem *)toolbarItem {
-    if (![[self.activeViewController preferenceIdentifier] isEqualToString:toolbarItem.itemIdentifier]) {
-        id<CCNPreferencesWindowControllerProtocol> vc = [self viewControllerWithIdentifier:toolbarItem.itemIdentifier];
-        [self activateViewController:vc animate:YES];
+    let viewController = [self viewControllerWithIdentifier:toolbarItem.itemIdentifier];
+    if (viewController) {
+        [self activateViewController:viewController animated:YES];
     }
 }
 
-#pragma mark - NSToolbarItem Actions
+// MARK: - NSToolbarDelegate
 
-- (void)segmentedControlAction:(NSSegmentedControl *)segmentedControl {
-    id<CCNPreferencesWindowControllerProtocol> vc = self.viewControllers[[segmentedControl.cell tagForSegment:segmentedControl.selectedSegment]];
-    if (![[self.activeViewController preferenceIdentifier] isEqualToString:[vc preferenceIdentifier]]) {
-        [self activateViewController:vc animate:YES];
-    }
-}
-
-#pragma mark - NSToolbarDelegate
-
-- (NSToolbarItem *)toolbar:(NSToolbar *)toolbar itemForItemIdentifier:(NSString *)itemIdentifier willBeInsertedIntoToolbar:(BOOL)flag {
-    if ([itemIdentifier isEqualToString:NSToolbarFlexibleSpaceItemIdentifier]) {
+- (nullable NSToolbarItem *)toolbar:(NSToolbar *)toolbar
+              itemForItemIdentifier:(NSToolbarItemIdentifier)itemIdentifier
+          willBeInsertedIntoToolbar:(BOOL)flag {
+    let viewController = [self viewControllerWithIdentifier:itemIdentifier];
+    if (!viewController) {
         return nil;
     }
 
-    else if ([itemIdentifier isEqualToString:CCNPreferencesToolbarSegmentedControlIdentifier]) {
-        NSToolbarItem *toolbarItem = [[NSToolbarItem alloc] initWithItemIdentifier:itemIdentifier];
-        toolbarItem.view = self.segmentedControl;
+    let title = viewController.preferenceTitle;
+    let toolbarItem = [[NSToolbarItem alloc] initWithItemIdentifier:itemIdentifier];
+    toolbarItem.label = title;
+    toolbarItem.paletteLabel = title;
+    toolbarItem.image = viewController.preferenceIcon;
+    toolbarItem.target = self;
+    toolbarItem.action = @selector(toolbarItemAction:);
 
-        return toolbarItem;
+    if ([viewController respondsToSelector:@selector(preferenceToolTip)]) {
+        toolbarItem.toolTip = viewController.preferenceToolTip;
     }
 
-    else {
-        id<CCNPreferencesWindowControllerProtocol> vc = [self viewControllerWithIdentifier:itemIdentifier];
-        NSString *identifier = [vc preferenceIdentifier];
-        NSString *label      = [vc preferenceTitle];
-        NSImage *icon        = [vc preferenceIcon];
-        NSString *toolTip    = nil;
-        if ([vc respondsToSelector:@selector(preferenceToolTip)]) {
-            toolTip = [vc preferenceToolTip];
-        }
-
-        NSToolbarItem *toolbarItem = [[NSToolbarItem alloc] initWithItemIdentifier:identifier];
-        toolbarItem.label          = label;
-        toolbarItem.paletteLabel   = label;
-        toolbarItem.image          = icon;
-        toolbarItem.toolTip        = toolTip;
-        toolbarItem.target         = self;
-        toolbarItem.action         = @selector(toolbarItemAction:);
-        
-        return toolbarItem;
-    }
+    return toolbarItem;
 }
 
-- (NSArray *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar {
-    if (!self.toolbarDefaultItemIdentifiers && self.viewControllers.count > 0) {
-        self.toolbarDefaultItemIdentifiers = [[NSMutableArray alloc] init];
-
-        // the toolbar will be presented with a segmentedControl
-        if (self.showToolbarItemsAsSegmentedControl) {
-            [self.toolbarDefaultItemIdentifiers insertObject:NSToolbarFlexibleSpaceItemIdentifier atIndex:0];
-            [self.toolbarDefaultItemIdentifiers insertObject:CCNPreferencesToolbarSegmentedControlIdentifier atIndex:self.toolbarDefaultItemIdentifiers.count];
-            [self.toolbarDefaultItemIdentifiers insertObject:NSToolbarFlexibleSpaceItemIdentifier atIndex:self.toolbarDefaultItemIdentifiers.count];
-        }
-
-        // the toolbar will be presented with standard NSToolbarItem's
-        else {
-            if (self.centerToolbarItems) {
-                [self.toolbarDefaultItemIdentifiers insertObject:NSToolbarFlexibleSpaceItemIdentifier atIndex:0];
-            }
-
-            NSInteger offset = self.toolbarDefaultItemIdentifiers.count;
-            __weak typeof(self) wSelf = self;
-            [self.viewControllers enumerateObjectsUsingBlock:^(id<CCNPreferencesWindowControllerProtocol>vc, NSUInteger idx, BOOL *stop) {
-                [wSelf.toolbarDefaultItemIdentifiers insertObject:[vc preferenceIdentifier] atIndex:idx + offset];
-            }];
-
-            if (self.centerToolbarItems) {
-                [self.toolbarDefaultItemIdentifiers insertObject:NSToolbarFlexibleSpaceItemIdentifier atIndex:self.toolbarDefaultItemIdentifiers.count];
-            }
-        }
-    }
-    return self.toolbarDefaultItemIdentifiers;
+- (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar {
+    return self.paneIdentifiers;
 }
 
-- (NSArray *)toolbarAllowedItemIdentifiers:(NSToolbar *)toolbar {
-    return [self toolbarDefaultItemIdentifiers:toolbar];
+- (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers:(NSToolbar *)toolbar {
+    return self.paneIdentifiers;
 }
 
-- (NSArray *)toolbarSelectableItemIdentifiers:(NSToolbar *)toolbar {
-    return [self toolbarDefaultItemIdentifiers:toolbar];
-}
-
-@end
-
-
-
-
-/**
- ====================================================================================================================
- */
-
-#pragma mark - CCNPreferencesWindow
-#pragma mark -
-
-@implementation CCNPreferencesWindow
-
-+ (void)initialize {
-    CCNPreferencesDefaultWindowRect = NSMakeRect(0, 0, 420, 230);
-}
-
-- (instancetype)init {
-    self = [super initWithContentRect:CCNPreferencesDefaultWindowRect
-                            styleMask:(NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskUnifiedTitleAndToolbar)
-                              backing:NSBackingStoreBuffered
-                                defer:YES];
-    if (self) {
-        [self center];
-        self.frameAutosaveName = CCNPreferencesWindowFrameAutoSaveName;
-        [self setFrameFromString:CCNPreferencesWindowFrameAutoSaveName];
-    }
-    return self;
-}
-
-- (void)keyDown:(NSEvent *)theEvent {
-    switch(theEvent.keyCode) {
-        case kVK_Escape:
-            [self orderOut:nil];
-            [self close];
-            break;
-        default: [super keyDown:theEvent];
-    }
+- (NSArray<NSToolbarItemIdentifier> *)toolbarSelectableItemIdentifiers:(NSToolbar *)toolbar {
+    return self.paneIdentifiers;
 }
 
 @end

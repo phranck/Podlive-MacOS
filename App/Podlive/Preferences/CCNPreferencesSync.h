@@ -4,7 +4,8 @@
 //
 
 #import "CCNPreferencesBase.h"
+#import "CCNPreferencesWindowControllerProtocol.h"
 
-@interface CCNPreferencesSync : CCNPreferencesBase
+@interface CCNPreferencesSync : CCNPreferencesBase <CCNPreferencesWindowControllerProtocol>
 
 @end

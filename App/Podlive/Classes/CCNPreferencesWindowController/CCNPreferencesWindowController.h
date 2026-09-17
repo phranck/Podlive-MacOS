@@ -30,121 +30,34 @@
 #import <AppKit/AppKit.h>
 #import "CCNPreferencesWindowControllerProtocol.h"
 
+NS_ASSUME_NONNULL_BEGIN
 
+/**
+ A preferences window in the shape macOS gives one: a centred row of toolbar items, one per pane, the
+ name of the open pane as the window title, and a window that takes the size of whichever pane shows.
+
+ The window remembers where it was left and comes back there. Its size is not remembered, because each
+ pane states its own.
+ */
 @interface CCNPreferencesWindowController : NSWindowController
 
-#pragma mark - Preferences Window Behaviour
-/** @name Preferences Window Behaviour */
-
 /**
- Boolean property that defines the window level.
+ Fills the window with one pane per view controller, in the order given, and opens the first of them.
 
- If set to `YES`, the window is on top of all other windows even when you change focus to another app.<br />
- If set to `NO`, the window will only stay on top until you bring another window to front.
+ Calling this a second time replaces the panes.
 
- The default is `NO`.
-*/
-@property (assign, nonatomic) BOOL keepWindowAlwaysOnTop;
-
-/**
- Boolean property that defines whether the title is shown or not.
- 
- If set to `YES`, the title is shown and with it the title bar.<br />
- If set to `NO`, title and title bar is hidden.
- 
- The default is `YES`.
+ @param viewControllers The panes. Each one names and illustrates its own toolbar item through
+                        CCNPreferencesWindowControllerProtocol.
  */
-
-@property (assign, nonatomic) BOOL titleVisibility;
-
-/**
- This is a forwarder for the used window.
-
- When `YES`, the titlebar doesn't draw its background, allowing all buttons to show through, and "click through" to happen. In general, this is only useful when `NSFullSizeContentViewWindowMask` is set.
- The default is `NO`.
-*/
-@property (assign, nonatomic) BOOL titlebarAppearsTransparent;
+- (void)setPreferencesViewControllers:(NSArray<NSViewController<CCNPreferencesWindowControllerProtocol> *> *)viewControllers;
 
 /**
- Boolean property that indicates whether the toolbar is visible with a single preferenceViewController or not.
+ Brings the window up and the application to the front with it.
 
- If set to `YES`, the toolbar is always visible. Otherwise the toolbar will only be shown if there are more than one prefereceViewController.
- 
- The default is `YES`.
- */
-@property (assign, nonatomic) BOOL showToolbarWithSingleViewController;
-
-/**
- Boolean property that defines the toolbar content presentation.
- 
- If set to `YES`, the toolbar content will be presented as a `NSSegmentedControl` without a label and text only segmentItems.<br />
- If set to `NO`, the toolbar content will be presented with standard `NSToolbarItem` items.
-
- The default is `NO`.
- */
-@property (assign, nonatomic) BOOL showToolbarItemsAsSegmentedControl;
-
-/**
- Boolean property that indicates whether the toolbarItems are centered or not.
- 
- If set to `YES`, the toolbarItems will be centered otherwise they are left aligned. This property is ignored if `showToolbarItemsAsSegmentedControl` set to `YES`.
-
- The default is `YES`.
- */
-@property (assign, nonatomic) BOOL centerToolbarItems;
-/**
- *  Boolean property that indicates whether the toolbar should be customizable.
- *  This property is ignored if `showToolbarItemsAsSegmentedControl` set to `YES`.
- *  The default is `NO`.
- 
- */
-@property (assign, nonatomic) BOOL shouldAllowToolBarCustomization;
-
-/**
- Boolean property that defines the contentView presentation.
- 
- If set to `YES`, the contentView will be embedded in a `NSVisualEffectView` using blending mode `NSVisualEffectBlendingModeBehindWindow`.
-
- The default is `NO`.
- */
-@property (assign, nonatomic) BOOL allowsVibrancy;
-
-
-#pragma mark - Managing Preference View Controllers
-/** @name Managing Preference View Controllers */
-
-/**
- Set the `CCNPreferencesWindowController`'s contentViewControllers.
-
- @param viewControllers An array of viewControllers. Each viewController must implement the `CCNPreferencesWindowControllerProtocol`.
- 
- ```
-// init the preferences window controller
-CCNPreferencesWindowController *preferences = [CCNPreferencesWindowController new];
-preferences.centerToolbarItems = YES;
-
-// setup all preference view controllers
-[preferences setPreferencesViewControllers:@[
-    [FirstPreferencesViewController new],
-    [SecondPreferencesViewController new],
-    [ThirdPreferencesViewController new]
-]];
- ```
- */
-- (void)setPreferencesViewControllers:(NSArray *)viewControllers;
-
-
-#pragma mark - Show/Hide Preferences Window
-/** @name Show/Hide Preferences Window */
-
-/**
- Show the preferences window.
+ Safe to call whilst the window is already open, which is what the Preferences menu item does.
  */
 - (void)showPreferencesWindow;
 
-/**
- Hides the preferences window.
- */
-- (void)dismissPreferencesWindow;
-
 @end
+
+NS_ASSUME_NONNULL_END
