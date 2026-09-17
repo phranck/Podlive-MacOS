@@ -30,7 +30,9 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
 
 @interface CCNChannelGridViewController () <NSCollectionViewDelegate, NSCollectionViewDataSource, CCNChannelGridItemDelegate, CCNChannelGridItemDetailViewDelegate>
 @property (nonatomic, strong) NSScrollView *scrollView;
+@property (nonatomic, strong) NSLayoutConstraint *scrollViewTopConstraint;
 @property (nonatomic, strong) NSCollectionView *collectionView;
+@property (nonatomic, readonly) CGFloat titlebarHeight;
 
 @property (nonatomic, readonly) NSArray<CCNChannel *> *liveChannels;
 @property (nonatomic, readonly) NSArray<CCNChannel *> *offlineChannels;
@@ -78,8 +80,27 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
     [super viewDidLoad];
 }
 
+- (void)viewDidLayout {
+    [super viewDidLayout];
+
+    self.scrollViewTopConstraint.constant = self.titlebarHeight;
+}
+
 - (void)dealloc {
     [NSNotificationCenter.defaultCenter removeObserver:self];
+}
+
+// The main window carries NSWindowStyleMaskFullSizeContentView, so its content view reaches up behind
+// the title bar and the grid has to keep clear of that band itself. How tall it is depends on the
+// toolbar and on the system, and -contentRectForFrameRect: answers with the full frame for a window
+// like this one, so the layout rect is what gives the real figure.
+- (CGFloat)titlebarHeight {
+    let window = self.view.window;
+    if (!window) {
+        return 0.0;
+    }
+
+    return NSHeight(window.contentView.bounds) - NSHeight(window.contentLayoutRect);
 }
 
 // MARK: - Setup
@@ -128,8 +149,10 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
 }
 
 - (void)setupConstraints {
+    self.scrollViewTopConstraint = [self.scrollView.topAnchor constraintEqualToAnchor:self.scrollView.superview.topAnchor];
+
     [NSLayoutConstraint activateConstraints:@[
-        [self.scrollView.topAnchor constraintEqualToAnchor:self.scrollView.superview.topAnchor constant:38],
+        self.scrollViewTopConstraint,
         [self.scrollView.bottomAnchor constraintEqualToAnchor:self.scrollView.superview.bottomAnchor],
         [self.scrollView.leftAnchor constraintEqualToAnchor:self.scrollView.superview.leftAnchor],
         [self.scrollView.rightAnchor constraintEqualToAnchor:self.scrollView.superview.rightAnchor],
