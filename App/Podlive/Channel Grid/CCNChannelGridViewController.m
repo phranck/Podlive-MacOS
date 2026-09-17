@@ -284,6 +284,24 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
     return (indexPath.section == CCNChannelSectionLive && numberOfStreams == 0);
 }
 
+// The live section is headed by one of two different view classes: the placeholder whilst nothing is
+// live, and the stream count once something is. They are also different heights, 120 points against
+// 40, so when the kind has to change neither updating the view on screen nor moving an item into the
+// section is enough. Only a reload asks the data source for the other class and the layout for the
+// other height.
+- (BOOL)liveSectionNeedsDifferentHeaderKind {
+    let indexPath = [NSIndexPath indexPathForItem:0 inSection:CCNChannelSectionLive];
+    let headerView = [self.collectionView supplementaryViewForElementKind:NSCollectionElementKindSectionHeader atIndexPath:indexPath];
+
+    // Nothing on screen means nothing to correct: a header that scrolls in later is built from the
+    // current state anyway.
+    if (!headerView) {
+        return NO;
+    }
+
+    return ([self showNoStreamHeaderForIndexPath:indexPath] != [headerView isKindOfClass:CCNChannelGridNoStreamItemView.class]);
+}
+
 // MARK: - Notifications
 
 - (void)handlePushNotificationChannelStateUpdated:(NSNotification *)note {
@@ -327,6 +345,14 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
                 let indexPaths = [NSSet setWithObject:channelIndexPathNew];
                 [ctx invalidateSupplementaryElementsOfKind:CCNCollectionElementKindItemDetail atIndexPaths:indexPaths];
                 [layout invalidateLayoutWithContext:ctx];
+
+                // The first channel to go live, and the last one to go offline, swap the live section's
+                // header for the other kind. Moving an item into a section whose header is about to be
+                // rebuilt leaves the old one standing in a slot that no longer belongs to it.
+                if ([self liveSectionNeedsDifferentHeaderKind]) {
+                    [self.collectionView reloadData];
+                    return;
+                }
 
                 [self.collectionView.animator moveItemAtIndexPath:channelIndexPathOld toIndexPath:channelIndexPathNew];
                 [self updateHeaderViews];
