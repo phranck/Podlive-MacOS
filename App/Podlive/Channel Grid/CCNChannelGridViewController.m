@@ -32,8 +32,6 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
     CGFloat _additionalBottomInset;
 }
 @property (nonatomic, strong) NSScrollView *scrollView;
-@property (nonatomic, strong) NSLayoutConstraint *scrollViewTopConstraint;
-@property (nonatomic, strong) NSLayoutConstraint *scrollViewBottomConstraint;
 @property (nonatomic, strong) NSCollectionView *collectionView;
 
 @property (nonatomic, readonly) NSArray<CCNChannel *> *liveChannels;
@@ -82,40 +80,39 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
     [super viewDidLoad];
 }
 
-// The window draws its content behind the title bar and the toolbar, and how much they cover is not
-// settled when the grid is first laid out: it arrives as zero, then 32, then 52. Reading it and
-// hoping for another layout pass afterwards leaves the top of the grid under the toolbar whenever the
-// toolbar settles last. The window maintains a layout guide for exactly this area, so the grid is
-// pinned to that and follows it through full screen and toolbar changes without arithmetic.
-- (void)viewDidAppear {
-    [super viewDidAppear];
+// How much the title bar and toolbar cover is not settled when the grid is first laid out: it arrives
+// as zero, then 32, then 52. Reading it once would leave the first row under the toolbar whenever the
+// toolbar settles last, so it is read on every layout pass from the window's own content layout rect.
+- (void)viewDidLayout {
+    [super viewDidLayout];
 
-    [self attachScrollViewToContentLayoutGuide];
+    [self updateContentInsets];
 }
 
-// -populateMainWindow in CCNApplicationDelegate can put this controller into a freshly built window,
-// so the constraint is rebuilt rather than kept: a guide belongs to the window it came from.
-- (void)attachScrollViewToContentLayoutGuide {
+// The scroll view fills the window, so the podcasts pass behind the title bar and the player and both
+// have something to frost. The room they need is kept inside the scroll view, which is what still lets
+// the first and last row be scrolled into the clear.
+//
+// The scroller is inset to match, otherwise its knob ends up under the player where nobody can reach
+// it.
+- (void)updateContentInsets {
     let window = self.view.window;
     if (!window) {
         return;
     }
 
-    self.scrollViewTopConstraint.active = NO;
-
-    let contentLayoutGuide = (NSLayoutGuide *)window.contentLayoutGuide;
-    self.scrollViewTopConstraint = [self.scrollView.topAnchor constraintEqualToAnchor:contentLayoutGuide.topAnchor
-                                                                            constant:_additionalTopInset];
-    self.scrollViewTopConstraint.active = YES;
+    let contentInsets = NSEdgeInsetsMake(window.titlebarHeight + _additionalTopInset, 0, _additionalBottomInset, 0);
+    self.scrollView.contentInsets = contentInsets;
+    self.scrollView.scrollerInsets = contentInsets;
 }
 
-- (void)setAdditionalTopInset:(CGFloat)inset animated:(BOOL)animated {
+- (void)setAdditionalTopInset:(CGFloat)inset {
     if (_additionalTopInset == inset) {
         return;
     }
 
     _additionalTopInset = inset;
-    [self setConstraint:self.scrollViewTopConstraint toConstant:_additionalTopInset animated:animated];
+    [self updateContentInsets];
 }
 
 - (void)setAdditionalBottomInset:(CGFloat)inset {
@@ -124,28 +121,7 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
     }
 
     _additionalBottomInset = inset;
-
-    // The scroll view keeps its full height so the podcasts pass behind the player, and the room is
-    // made inside it. The scroller is inset by the same amount, otherwise its knob ends up underneath
-    // the player where nobody can reach it.
-    var contentInsets = self.scrollView.contentInsets;
-    contentInsets.bottom = inset;
-    self.scrollView.contentInsets = contentInsets;
-
-    var scrollerInsets = self.scrollView.scrollerInsets;
-    scrollerInsets.bottom = inset;
-    self.scrollView.scrollerInsets = scrollerInsets;
-}
-
-// Going through the animator proxy joins whatever NSAnimationContext group the caller has open, so
-// the grid moves on the same timeline as whatever is claiming the space rather than on its own.
-- (void)setConstraint:(NSLayoutConstraint *)constraint toConstant:(CGFloat)constant animated:(BOOL)animated {
-    if (animated) {
-        constraint.animator.constant = constant;
-    }
-    else {
-        constraint.constant = constant;
-    }
+    [self updateContentInsets];
 }
 
 - (void)dealloc {
@@ -197,12 +173,12 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
     [self.view addSubview:self.scrollView];
 }
 
+// The scroll view fills the window edge to edge and never moves. What the title bar and the player
+// need is kept as content insets instead, in -updateContentInsets.
 - (void)setupConstraints {
-    self.scrollViewBottomConstraint = [self.scrollView.bottomAnchor constraintEqualToAnchor:self.scrollView.superview.bottomAnchor];
-
-    // The top is pinned in -viewDidAppear instead, against the window's content layout guide.
     [NSLayoutConstraint activateConstraints:@[
-        self.scrollViewBottomConstraint,
+        [self.scrollView.topAnchor constraintEqualToAnchor:self.scrollView.superview.topAnchor],
+        [self.scrollView.bottomAnchor constraintEqualToAnchor:self.scrollView.superview.bottomAnchor],
         [self.scrollView.leftAnchor constraintEqualToAnchor:self.scrollView.superview.leftAnchor],
         [self.scrollView.rightAnchor constraintEqualToAnchor:self.scrollView.superview.rightAnchor],
     ]];

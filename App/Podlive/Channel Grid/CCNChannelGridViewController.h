@@ -8,17 +8,14 @@
 @property (nonatomic, readonly) NSScrollView *scrollView;
 
 /**
- Keeps `inset` points free above the grid, on top of the space the title bar already takes.
+ Leaves `inset` points of room at the top, on top of what the title bar already takes.
 
- The grid is moved by its own edge constraints rather than by the scroll view's content insets,
- because NSScrollView offers no animation for those and would put the content in its new place in one
- jump whilst whatever claimed the space was still sliding.
+ The grid itself fills the window, so the podcasts pass behind the title bar and give it something to
+ frost. What changes is only how far the first row can be scrolled clear of whatever sits above it.
 
- @param inset    How much room to leave, in points. The search bar asks for its own height.
- @param animated Pass YES from inside an NSAnimationContext group and the grid slides in step with
-                 whatever is claiming the space. Pass NO to move it at once.
+ @param inset How much room to leave, in points. The search bar asks for its own height.
  */
-- (void)setAdditionalTopInset:(CGFloat)inset animated:(BOOL)animated;
+- (void)setAdditionalTopInset:(CGFloat)inset;
 
 /**
  Leaves `inset` points of room to scroll past the bottom of the grid, where the player floats.

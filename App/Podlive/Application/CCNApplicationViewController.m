@@ -424,9 +424,9 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
     [self setSearchBarVisible:NO];
 }
 
-// The bar slides down from behind the title bar whilst the grid gives up the same amount of room at
-// its top. Both move on the one animation timeline, so the first row travels with the bar rather than
-// arriving at its new place in a single jump.
+// The bar slides down from behind the title bar and the podcasts pass behind it, as they do behind the
+// title bar and the player. The grid stays where it is and only the room to scroll the first row clear
+// of the bar changes.
 - (void)setSearchBarVisible:(BOOL)searchVisible {
     if (self.searchViewController.isVisible == searchVisible) {
         return;
@@ -437,7 +437,7 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
     // Hidden, the bar sits its own height above the window so the translucent toolbar cannot show it
     // through. Visible, it sits directly below the title bar.
     let newConstant = (searchVisible ? self.view.window.titlebarHeight : -kCCNSearchViewHeight);
-    let gridTopInset = (searchVisible ? kCCNSearchViewHeight : 0.0);
+    [self.gridViewController setAdditionalTopInset:(searchVisible ? kCCNSearchViewHeight : 0.0)];
 
     @weakify(self);
     [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
@@ -446,7 +446,6 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
 
         @strongify(self);
         self.searchViewTopConstraint.animator.constant = newConstant;
-        [self.gridViewController setAdditionalTopInset:gridTopInset animated:YES];
 
     } completionHandler:^{
         @strongify(self);
