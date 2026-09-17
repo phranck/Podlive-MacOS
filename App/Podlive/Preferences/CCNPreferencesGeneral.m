@@ -5,6 +5,7 @@
 
 #import "CCNPreferencesGeneral.h"
 #import "NSAppearance+Podlive.h"
+#import "NSImage+Podlive.h"
 #import "NSTextField+Tools.h"
 
 static const CGFloat kThumbnailWidth  = 76.0;
@@ -223,7 +224,9 @@ static const CGFloat kLabelSpacing  = 4.0;
 - (NSString *)preferenceTitle       { return NSLocalizedString(@"General", @"Preferences ViewController Title"); }
 
 - (NSImage *)preferenceIcon {
-    return [CCNPreferencesBase preferenceSymbolNamed:@"gearshape" description:NSLocalizedString(@"General settings", @"Preferences toolbar symbol")];
+    return [NSImage hierarchicalSymbolNamed:@"gearshape"
+                                  pointSize:kCCNToolbarSymbolPointSize
+                                description:NSLocalizedString(@"General settings", @"Preferences toolbar symbol")];
 }
 
 @end

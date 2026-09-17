@@ -4,6 +4,7 @@
 //
 
 #import "CCNPreferencesAudio.h"
+#import "NSImage+Podlive.h"
 
 #import "NSUserDefaults+Podlive.h"
 
@@ -89,7 +90,9 @@
 - (NSString *)preferenceTitle       { return NSLocalizedString(@"Audio", @"Preferences ViewController Title"); }
 
 - (NSImage *)preferenceIcon {
-    return [CCNPreferencesBase preferenceSymbolNamed:@"speaker.wave.2" description:NSLocalizedString(@"Audio settings", @"Preferences toolbar symbol")];
+    return [NSImage hierarchicalSymbolNamed:@"speaker.wave.2"
+                                  pointSize:kCCNToolbarSymbolPointSize
+                                description:NSLocalizedString(@"Audio settings", @"Preferences toolbar symbol")];
 }
 
 @end

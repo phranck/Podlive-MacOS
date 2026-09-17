@@ -17,9 +17,6 @@ static const CGFloat kPaneWidth = 520.0;
 // the case that needs it.
 static const CGFloat kMinimumPaneHeight = 110.0;
 
-// Large enough to carry a hierarchical symbol's detail at the size a preferences toolbar shows it.
-static const CGFloat kToolbarSymbolPointSize = 18.0;
-
 static const CGFloat kSettingsGridRowSpacing    = 10.0;
 static const CGFloat kSettingsGridColumnSpacing = 8.0;
 
@@ -114,20 +111,6 @@ static const CGFloat kSettingsLabelColumnWidth = 180.0;
     [description.widthAnchor constraintEqualToConstant:descriptionWidth].active = YES;
 
     return description;
-}
-
-+ (NSImage *)preferenceSymbolNamed:(NSString *)symbolName description:(NSString *)description {
-    let symbol = [NSImage imageWithSystemSymbolName:symbolName accessibilityDescription:description];
-    if (!symbol) {
-        CCNLogError(@"no SF Symbol named '%@' on this system", symbolName);
-        return nil;
-    }
-
-    let sizeConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:kToolbarSymbolPointSize
-                                                                           weight:NSFontWeightRegular];
-    let configuration = [sizeConfiguration configurationByApplyingConfiguration:NSImageSymbolConfiguration.configurationPreferringHierarchical];
-
-    return [symbol imageWithSymbolConfiguration:configuration] ?: symbol;
 }
 
 // MARK: - Custom Accessors

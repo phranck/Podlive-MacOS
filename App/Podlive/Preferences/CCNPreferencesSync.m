@@ -6,6 +6,7 @@
 #import "CCNPreferencesSync.h"
 #import "NSApplication+Tools.h"
 #import "NSButton+Tools.h"
+#import "NSImage+Podlive.h"
 
 static const CGFloat kButtonRowSpacing = 8.0;
 
@@ -108,7 +109,9 @@ static const CGFloat kButtonRowSpacing = 8.0;
 - (NSString *)preferenceTitle       { return NSLocalizedString(@"Sync", @"Preferences ViewController Title"); }
 
 - (NSImage *)preferenceIcon {
-    return [CCNPreferencesBase preferenceSymbolNamed:@"arrow.triangle.2.circlepath" description:NSLocalizedString(@"Sync settings", @"Preferences toolbar symbol")];
+    return [NSImage hierarchicalSymbolNamed:@"arrow.triangle.2.circlepath"
+                                  pointSize:kCCNToolbarSymbolPointSize
+                                description:NSLocalizedString(@"Sync settings", @"Preferences toolbar symbol")];
 }
 
 @end

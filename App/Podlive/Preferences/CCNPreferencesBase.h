@@ -49,18 +49,5 @@ typedef NS_ENUM(NSInteger, CCNPreferencesId) {
  */
 + (NSTextField *_Nonnull)settingsDescriptionWithString:(NSString *_Nonnull)descriptionText;
 
-/**
- The symbol a pane shows in the toolbar.
-
- Drawn hierarchically, so the parts of the symbol keep their own weights instead of flattening into one
- flat silhouette. A symbol with no hierarchical variant comes back monochrome, which is what it would
- have been anyway.
-
- @param symbolName  The SF Symbol name.
- @param description What the symbol shows, read out by VoiceOver.
- @return The symbol, or nil when this system carries no symbol under that name.
- */
-+ (NSImage *_Nullable)preferenceSymbolNamed:(NSString *_Nonnull)symbolName
-                               description:(NSString *_Nonnull)description;
 
 @end

@@ -206,19 +206,18 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
     dispatch_once(&_onceToken, ^{
         @strongify(self);
 
-        let _imageNames = @[
-            @"segment-podcasts",
-            @"segment-subscribed"
+        // The two segments are system symbols, so they follow the appearance and the accent on their
+        // own and there is no bitmap to redraw for either.
+        let segmentSymbols = @[
+            [NSImage hierarchicalSymbolNamed:@"square.grid.2x2"
+                                   pointSize:kCCNToolbarSymbolPointSize
+                                 description:NSLocalizedString(@"All podcasts", @"Toolbar symbol")],
+            [NSImage hierarchicalSymbolNamed:@"star"
+                                   pointSize:kCCNToolbarSymbolPointSize
+                                 description:NSLocalizedString(@"Subscribed podcasts", @"Toolbar symbol")]
         ];
 
-        var _images = NSMutableArray.new;
-        for (NSInteger idx = 0; idx < _imageNames.count; idx++) {
-            let _image = [NSImage imageNamed:_imageNames[idx]];
-            [_image setTemplate:YES];
-            [_images addObject:_image];
-        }
-
-        _segmentedControl = [NSSegmentedControl segmentedControlWithImages:_images
+        _segmentedControl = [NSSegmentedControl segmentedControlWithImages:segmentSymbols
                                                               trackingMode:NSSegmentSwitchTrackingSelectOne
                                                                     target:self
                                                                     action:@selector(handleSegmentedControl:)];

@@ -74,6 +74,7 @@ const CGFloat kOuterEdgeMargin       = 20.0;
 const CGFloat kInnerEdgeMargin       = 8.0;
 const CGFloat kInnerEdgeDoubleMargin = kInnerEdgeMargin * 2;
 const CGFloat kCCNCornerRadius       = 5.0;
+const CGFloat kCCNToolbarSymbolPointSize = 16.0;
 
 
 
