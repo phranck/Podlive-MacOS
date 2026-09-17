@@ -36,6 +36,127 @@ typedef void(^CCNLoginLogoutButtonAction)(__kindof NSButton *actionButton);
 // The toolbar avatar is a fixed size because it sits in a toolbar item that never resizes.
 static const CGFloat kToolbarAvatarEdgeLength = 30.0;
 
+#pragma mark - CCNChannelFilterControl
+
+// AppKit has no control that draws a pill behind a symbol with its label centred underneath: a
+// segmented control has no labels below, and a toolbar item group places its labels against the group
+// rather than under each symbol, which leaves them visibly off to one side. So this draws it.
+static const CGFloat kFilterSymbolPointSize = 21.0;
+static const CGFloat kFilterPillWidth       = 58.0;
+static const CGFloat kFilterPillHeight      = 30.0;
+static const CGFloat kFilterLabelSpacing    = 3.0;
+static const CGFloat kFilterSegmentSpacing  = 6.0;
+
+@interface CCNChannelFilterSegment : NSObject
+@property (nonatomic, assign) CCNChannelFilterCriteria criteria;
+@property (nonatomic, strong) NSImage *symbol;
+@property (nonatomic, copy) NSString *label;
+@property (nonatomic, assign) BOOL enabled;
+@end
+
+@implementation CCNChannelFilterSegment
+@end
+
+
+@interface CCNChannelFilterControl : NSView
+@property (nonatomic, copy) NSArray<CCNChannelFilterSegment *> *segments;
+@property (nonatomic, assign) CCNChannelFilterCriteria selectedCriteria;
+@property (nonatomic, copy) void (^selectionHandler)(CCNChannelFilterCriteria criteria);
+@end
+
+@implementation CCNChannelFilterControl
+
+- (instancetype)initWithSegments:(NSArray<CCNChannelFilterSegment *> *)segments {
+    let labelHeight = ceil([NSFont systemFontOfSize:NSFont.smallSystemFontSize].capHeight * 2.4);
+    let height = kFilterPillHeight + kFilterLabelSpacing + labelHeight;
+    let width = (segments.count * kFilterPillWidth) + ((segments.count - 1) * kFilterSegmentSpacing);
+
+    self = [super initWithFrame:NSMakeRect(0, 0, width, height)];
+    if (!self) return nil;
+
+    _segments = [segments copy];
+    _selectedCriteria = CCNChannelFilterCriteriaAvailable;
+
+    return self;
+}
+
+- (void)setSelectedCriteria:(CCNChannelFilterCriteria)selectedCriteria {
+    if (_selectedCriteria == selectedCriteria) {
+        return;
+    }
+
+    _selectedCriteria = selectedCriteria;
+    [self setNeedsDisplay:YES];
+}
+
+// Every segment is the same width, so the two sit evenly whatever their labels say.
+- (NSRect)pillRectForSegmentAtIndex:(NSInteger)index {
+    let originX = index * (kFilterPillWidth + kFilterSegmentSpacing);
+
+    return NSMakeRect(originX, NSMaxY(self.bounds) - kFilterPillHeight, kFilterPillWidth, kFilterPillHeight);
+}
+
+- (void)mouseUp:(NSEvent *)event {
+    let point = [self convertPoint:event.locationInWindow fromView:nil];
+
+    for (NSInteger index = 0; index < self.segments.count; index++) {
+        let segment = self.segments[index];
+        let segmentRect = NSMakeRect(index * (kFilterPillWidth + kFilterSegmentSpacing), 0, kFilterPillWidth, NSHeight(self.bounds));
+
+        if (NSPointInRect(point, segmentRect) && segment.enabled) {
+            self.selectedCriteria = segment.criteria;
+            if (self.selectionHandler) {
+                self.selectionHandler(segment.criteria);
+            }
+            return;
+        }
+    }
+}
+
+- (void)drawRect:(NSRect)dirtyRect {
+    let labelFont = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
+
+    for (NSInteger index = 0; index < self.segments.count; index++) {
+        let segment = self.segments[index];
+        let pillRect = [self pillRectForSegmentAtIndex:index];
+        let isSelected = (segment.criteria == self.selectedCriteria);
+
+        if (isSelected) {
+            let pillPath = [NSBezierPath bezierPathWithRoundedRect:pillRect
+                                                           xRadius:NSHeight(pillRect) / 2
+                                                           yRadius:NSHeight(pillRect) / 2];
+            [NSColor.unemphasizedSelectedContentBackgroundColor setFill];
+            [pillPath fill];
+        }
+
+        let symbolColor = (segment.enabled
+                           ? (isSelected ? NSColor.labelColor : NSColor.secondaryLabelColor)
+                           : NSColor.tertiaryLabelColor);
+
+        let symbol = [segment.symbol imageWithSymbolConfiguration:
+                      [NSImageSymbolConfiguration configurationWithHierarchicalColor:symbolColor]];
+        let symbolRect = NSMakeRect(NSMidX(pillRect) - symbol.size.width / 2,
+                                    NSMidY(pillRect) - symbol.size.height / 2,
+                                    symbol.size.width,
+                                    symbol.size.height);
+        [symbol drawInRect:symbolRect];
+
+        let attributes = @{
+            NSFontAttributeName: labelFont,
+            NSForegroundColorAttributeName: symbolColor
+        };
+        let labelSize = [segment.label sizeWithAttributes:attributes];
+        let labelRect = NSMakeRect(NSMidX(pillRect) - labelSize.width / 2,
+                                   NSMinY(pillRect) - kFilterLabelSpacing - labelSize.height,
+                                   labelSize.width,
+                                   labelSize.height);
+        [segment.label drawInRect:labelRect withAttributes:attributes];
+    }
+}
+
+@end
+
+
 @interface CCNApplicationViewController () <NSPopoverDelegate, NSToolbarDelegate, NSMenuItemValidation, CCNUserInfoViewDelegate, CCNSearchViewControllerDelegate>
 @property (nonatomic, strong) CCNPlayerViewController *playerViewController;
 @property (nonatomic, strong) NSLayoutConstraint *playerViewBottomConstraint;
@@ -48,8 +169,7 @@ static const CGFloat kToolbarAvatarEdgeLength = 30.0;
 @property (nonatomic, readonly) CCNLoginLogoutButton *authenticateButton;
 @property (nonatomic, readonly) CCNLoginLogoutButtonAction authenticateButtonLoggedOutStateAction;
 @property (nonatomic, readonly) CCNLoginLogoutButtonAction authenticateButtonLoggedInStateAction;
-@property (nonatomic, strong) NSToolbarItem *filterAllItem;
-@property (nonatomic, strong) NSToolbarItem *filterSubscribedItem;
+@property (nonatomic, strong) CCNChannelFilterControl *channelFilterControl;
 
 @property (nonatomic, strong) NSPopover *userInfoPopover;
 @property (nonatomic, strong) CCNUserInfoViewController *userInfoViewController;
@@ -203,72 +323,56 @@ static const CGFloat kToolbarAvatarEdgeLength = 30.0;
 
 // MARK: - Custom Accessors
 
-// Two toolbar items rather than one group. AppKit centres each label under its own symbol, where a
-// group places its labels against the group as a whole and they end up visibly off to one side.
-- (NSToolbarItem *)filterItemWithIdentifier:(NSToolbarItemIdentifier)identifier
-                                 symbolName:(NSString *)symbolName
-                                      label:(NSString *)label {
-    let item = [[NSToolbarItem alloc] initWithItemIdentifier:identifier];
-    item.image = [NSImage hierarchicalSymbolNamed:symbolName
-                                        pointSize:kCCNToolbarSymbolPointSize
-                                      description:label];
-    item.label = label;
-    item.paletteLabel = label;
-    item.toolTip = label;
-    item.target = self;
-    item.action = @selector(handleChannelFilterItem:);
-
-    // Enabling is decided here, by whether the account follows anything, rather than by the responder
-    // chain being asked on every pass.
-    item.autovalidates = NO;
-
-    return item;
-}
-
-- (NSToolbarItem *)filterAllItem {
-    if (!_filterAllItem) {
-        _filterAllItem = [self filterItemWithIdentifier:kCCNChannelFilterAllIdentifier
-                                             symbolName:@"square.grid.3x3.topleft.filled"
-                                                  label:NSLocalizedString(@"All", @"Toolbar label, every podcast")];
+- (CCNChannelFilterControl *)channelFilterControl {
+    if (_channelFilterControl) {
+        return _channelFilterControl;
     }
 
-    return _filterAllItem;
-}
+    let all = CCNChannelFilterSegment.new;
+    all.criteria = CCNChannelFilterCriteriaAvailable;
+    all.label = NSLocalizedString(@"All", @"Toolbar label, every podcast");
+    all.enabled = YES;
+    all.symbol = [NSImage hierarchicalSymbolNamed:@"square.grid.3x3.topleft.filled"
+                                        pointSize:kFilterSymbolPointSize
+                                      description:all.label];
 
-- (NSToolbarItem *)filterSubscribedItem {
-    if (!_filterSubscribedItem) {
-        _filterSubscribedItem = [self filterItemWithIdentifier:kCCNChannelFilterSubscribedIdentifier
-                                                    symbolName:@"star.square.on.square"
-                                                         label:NSLocalizedString(@"Subscribed", @"Toolbar label, the podcasts this account follows")];
-    }
+    let subscribed = CCNChannelFilterSegment.new;
+    subscribed.criteria = CCNChannelFilterCriteriaSubscribed;
+    subscribed.label = NSLocalizedString(@"Subscribed", @"Toolbar label, the podcasts this account follows");
+    subscribed.enabled = PFUser.currentUser.hasSubscribedChannels;
+    subscribed.symbol = [NSImage hierarchicalSymbolNamed:@"star.square.on.square"
+                                               pointSize:kFilterSymbolPointSize
+                                             description:subscribed.label];
 
-    return _filterSubscribedItem;
+    @weakify(self);
+    _channelFilterControl = [[CCNChannelFilterControl alloc] initWithSegments:@[ all, subscribed ]];
+    _channelFilterControl.selectedCriteria = CCNChannelManager.sharedManager.channelFilterCriteria;
+    _channelFilterControl.selectionHandler = ^(CCNChannelFilterCriteria criteria) {
+        @strongify(self);
+        [self applyChannelFilterCriteria:criteria];
+    };
+
+    return _channelFilterControl;
 }
 
 - (void)setChannelFilterCriteria:(CCNChannelFilterCriteria)criteria enabled:(BOOL)enabled {
-    if (criteria == CCNChannelFilterCriteriaSubscribed) {
-        self.filterSubscribedItem.enabled = enabled;
+    for (CCNChannelFilterSegment *theSegment in self.channelFilterControl.segments) {
+        if (theSegment.criteria == criteria) {
+            theSegment.enabled = enabled;
+        }
     }
-    else {
-        self.filterAllItem.enabled = enabled;
-    }
+
+    [self.channelFilterControl setNeedsDisplay:YES];
 }
 
-// Which one is marked is the toolbar's own business, so it is told rather than each item being asked
-// to draw itself differently.
 - (void)showChannelFilterCriteriaAsSelected:(CCNChannelFilterCriteria)criteria {
-    let identifier = (criteria == CCNChannelFilterCriteriaSubscribed
-                      ? kCCNChannelFilterSubscribedIdentifier
-                      : kCCNChannelFilterAllIdentifier);
-
-    self.view.window.toolbar.selectedItemIdentifier = identifier;
+    self.channelFilterControl.selectedCriteria = criteria;
 }
 
 - (NSArray<NSString *> *)defaultToolbarItemIdentifiers {
     return @[
         NSToolbarFlexibleSpaceItemIdentifier,
-        kCCNChannelFilterAllIdentifier,
-        kCCNChannelFilterSubscribedIdentifier,
+        kCCNChannelFilterIdentifier,
         NSToolbarFlexibleSpaceItemIdentifier,
         kCCNToolbarLoginButtonIdentifier,
     ];
@@ -276,8 +380,7 @@ static const CGFloat kToolbarAvatarEdgeLength = 30.0;
 
 - (NSArray<NSString *> *)selectableToolbarItemIdentifiers {
     return @[
-        kCCNChannelFilterAllIdentifier,
-        kCCNChannelFilterSubscribedIdentifier,
+        kCCNChannelFilterIdentifier,
     ];
 }
 
@@ -386,7 +489,7 @@ static const CGFloat kToolbarAvatarEdgeLength = 30.0;
 - (void)resetSegmentedControlToAvailable {
     [self showChannelFilterCriteriaAsSelected:CCNChannelFilterCriteriaAvailable];
     [self setChannelFilterCriteria:CCNChannelFilterCriteriaSubscribed enabled:PFUser.currentUser.hasSubscribedChannels];
-    [self handleChannelFilterItem:self.filterAllItem];
+    [self applyChannelFilterCriteria:CCNChannelFilterCriteriaAvailable];
 }
 
 - (void)handleChannelSubscriptionUpdatedNotification:(NSNotification *)note {
@@ -539,11 +642,8 @@ static const CGFloat kToolbarAvatarEdgeLength = 30.0;
 
 // MARK: - Actions
 
-- (void)handleChannelFilterItem:(NSToolbarItem *)item {
+- (void)applyChannelFilterCriteria:(CCNChannelFilterCriteria)filterCriteria {
     let channelManager = CCNChannelManager.sharedManager;
-    let filterCriteria = ([item.itemIdentifier isEqualToString:kCCNChannelFilterSubscribedIdentifier]
-                          ? CCNChannelFilterCriteriaSubscribed
-                          : CCNChannelFilterCriteriaAvailable);
     if (channelManager.channelFilterCriteria != filterCriteria) {
         channelManager.channelFilterCriteria = filterCriteria;
     }
@@ -590,11 +690,8 @@ static const CGFloat kToolbarAvatarEdgeLength = 30.0;
 - (NSToolbarItem *)toolbar:(NSToolbar *)toolbar itemForItemIdentifier:(NSString *)itemIdentifier willBeInsertedIntoToolbar:(BOOL)flag {
     let toolbarItem = [[NSToolbarItem alloc] initWithItemIdentifier:itemIdentifier];
 
-    if ([itemIdentifier isEqualToString:kCCNChannelFilterAllIdentifier]) {
-        return self.filterAllItem;
-    }
-    else if ([itemIdentifier isEqualToString:kCCNChannelFilterSubscribedIdentifier]) {
-        return self.filterSubscribedItem;
+    if ([itemIdentifier isEqualToString:kCCNChannelFilterIdentifier]) {
+        toolbarItem.view = self.channelFilterControl;
     }
     else if ([itemIdentifier isEqualToString:kCCNToolbarLoginButtonIdentifier]) {
         toolbarItem.view = self.authenticateButton;

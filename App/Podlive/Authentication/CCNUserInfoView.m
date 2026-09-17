@@ -45,7 +45,9 @@ static const CGFloat kAvatarEdgeLength = 64.0;
     avatar.layer.cornerRadius = kAvatarEdgeLength/2;
     avatar.layer.masksToBounds = YES;
     avatar.layer.borderWidth = 2.0;
-    avatar.layer.borderColor = NSColor.userLoggedOutStatusColor.CGColor;
+    avatar.layer.borderColor = (CCNUserManager.sharedManager.userIsAuthenticated
+                                ? NSColor.userLoggedInStatusColor.CGColor
+                                : NSColor.userLoggedOutStatusColor.CGColor);
     self.avatar = avatar;
     [self addSubview:self.avatar];
 

@@ -126,7 +126,6 @@ NSString *const kUserInfoListenerCountKey                  = @"listenerCount";
 
 
 // main windiw toolbar item identifiers
-NSString *const kCCNChannelFilterAllIdentifier            = @"ChannelFilterAllIdentifier";
-NSString *const kCCNChannelFilterSubscribedIdentifier     = @"ChannelFilterSubscribedIdentifier";
+NSString *const kCCNChannelFilterIdentifier               = @"ChannelFilterIdentifier";
 NSString *const kCCNToolbarLoginButtonIdentifier = @"ToolbarLoginButtonIdentifier";
 
