@@ -65,7 +65,7 @@ NSString *const CCNPrefsCurrentAppearance = @"CCNCurrentAppearance";
 }
 
 + (void)setApplicationAppearanceName:(NSString *)applicationAppearance {
-    NSAssert((![applicationAppearance isEqualToString:NSAppearanceNameAqua] || ![applicationAppearance isEqualToString:NSAppearanceNameVibrantDark]), @"** ERROR: The parameter 'applicationAppearance' can only be NSAppearanceNameAqua or NSAppearanceNameVibrantDark **");
+    NSAssert(([applicationAppearance isEqualToString:NSAppearanceNameAqua] || [applicationAppearance isEqualToString:NSAppearanceNameVibrantDark]), @"** ERROR: The parameter 'applicationAppearance' can only be NSAppearanceNameAqua or NSAppearanceNameVibrantDark **");
 
     NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
     [defaults setObject:applicationAppearance forKey:CCNPrefsCurrentAppearance];

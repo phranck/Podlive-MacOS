@@ -16,6 +16,7 @@ const CGFloat kCCNPlayerViewHeight = 65.0;
 @property (nonatomic, strong) CCNChannel *replacedChannel;
 @property (nonatomic, strong) id playingTimeObserver;
 @property (nonatomic, strong) AVPlayerItem *observedPlayerItem;
+@property (nonatomic, assign) BOOL playbackEnded;
 @end
 
 @implementation CCNPlayer
@@ -63,6 +64,7 @@ const CGFloat kCCNPlayerViewHeight = 65.0;
     }
 
     self.observedPlayerItem = playerItem;
+    self.playbackEnded = NO;
 
     if (!playerItem) {
         return;
@@ -75,6 +77,8 @@ const CGFloat kCCNPlayerViewHeight = 65.0;
 }
 
 - (void)handlePlayerItemDidPlayToEndTimeNotification:(NSNotification *)note {
+    self.playbackEnded = YES;
+
     if ([self.delegate respondsToSelector:@selector(playerItemDidPlayToEndTime:)]) {
         let playerItem = (AVPlayerItem *)note.object;
         [self.delegate playerItemDidPlayToEndTime:playerItem];
@@ -103,7 +107,26 @@ const CGFloat kCCNPlayerViewHeight = 65.0;
     }
 }
 
+// The stream URL comes from the backend and can be absent or empty, and +[AVPlayerItem
+// playerItemWithURL:] raises on a nil URL rather than failing, so the channel is turned away before
+// anything is built from it.
+- (BOOL)canPlayChannel:(CCNChannel *)channel {
+    if (channel.streamURL) {
+        return YES;
+    }
+
+    CCNLogError(@"channel '%@' carries no stream URL", channel.name);
+    [NSNotificationCenter.defaultCenter postNotificationName:CCNPlayerErrorPlayingNotification
+                                                      object:nil
+                                                    userInfo:@{ kUserInfoPlayingChannelKey: channel }];
+    return NO;
+}
+
 - (void)setupPlayerWithChannel:(nonnull CCNChannel *)channel {
+    if (![self canPlayChannel:channel]) {
+        return;
+    }
+
     let notificationCenter = NSNotificationCenter.defaultCenter;
     __block var userInfo = NSMutableDictionary.new;
     __block var playerItem = (AVPlayerItem *)nil;
@@ -237,9 +260,14 @@ const CGFloat kCCNPlayerViewHeight = 65.0;
     }
 
     [self.player pause];
-    [self.player removeTimeObserver:self.playingTimeObserver];
-    self.playingTimeObserver = nil;
-    
+
+    // -removeTimeObserver: raises NSInvalidArgumentException on a nil observer, and -stop runs even
+    // when playback never got as far as installing one.
+    if (self.playingTimeObserver) {
+        [self.player removeTimeObserver:self.playingTimeObserver];
+        self.playingTimeObserver = nil;
+    }
+
     [self observeNotificationsForPlayerItem:nil];
     [self.player replaceCurrentItemWithPlayerItem:nil];
     self.player = nil;
@@ -253,8 +281,30 @@ const CGFloat kCCNPlayerViewHeight = 65.0;
 
 // MARK: - Custom Accessors
 
+// AVPlayerTimeControlStatus and CCNPlayerStatus agree on their first three raw values and diverge
+// afterwards, so the mapping is spelled out and Ended comes from the end-time notification, which
+// AVFoundation does not express through timeControlStatus at all.
 - (CCNPlayerStatus)status {
-    return (self.player ? (CCNPlayerStatus)self.player.timeControlStatus : CCNPlayerStatusUndefined);
+    if (!self.player) {
+        return CCNPlayerStatusUndefined;
+    }
+
+    if (self.playbackEnded) {
+        return CCNPlayerStatusEnded;
+    }
+
+    switch (self.player.timeControlStatus) {
+        case AVPlayerTimeControlStatusPaused:
+            return CCNPlayerStatusPaused;
+
+        case AVPlayerTimeControlStatusWaitingToPlayAtSpecifiedRate:
+            return CCNPlayerStatusWaiting;
+
+        case AVPlayerTimeControlStatusPlaying:
+            return CCNPlayerStatusPlaying;
+    }
+
+    return CCNPlayerStatusUndefined;
 }
 
 - (void)setVolume:(float)volume {

@@ -131,8 +131,14 @@ NSString *const CCNChannelFieldIsEnabled            = @"isEnabled";
 }
 
 - (NSURL *)streamURL {
-    let streamURL = [NSURL URLWithString:self.parseObject[CCNChannelFieldStreamUrl]];
-    return streamURL;
+    if (self.parseObject[CCNChannelFieldStreamUrl] != NSNull.null) {
+        NSString *_string = [self.parseObject[CCNChannelFieldStreamUrl] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        if (_string && [_string isNotEmptyString]) {
+            let streamURL = [NSURL URLWithString:_string];
+            return streamURL;
+        }
+    }
+    return nil;
 }
 
 - (CCNChannelState)state {

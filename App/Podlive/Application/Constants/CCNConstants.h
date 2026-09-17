@@ -23,7 +23,6 @@ FOUNDATION_EXPORT const CGFloat kInnerEdgeDoubleMargin;
 
 // Notifications
 FOUNDATION_EXPORT NSString *const CCNUserUpdatedNotification;
-FOUNDATION_EXPORT NSString *const CCNRealtimeNotifications;
 FOUNDATION_EXPORT NSString *const CCNPushNotificationChannelStateUpdated;
 FOUNDATION_EXPORT NSString *const CCNChannelSubscriptionUpdatedNotification;
 FOUNDATION_EXPORT NSString *const CCNPushNotificationChannelListenerCountUpdated;

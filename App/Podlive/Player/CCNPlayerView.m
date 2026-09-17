@@ -187,8 +187,7 @@
     let channelId     = (NSString *)userInfo[kRemoteNotificationChannelIdKey];
 
     if ([self.channel.channelId isEqualToString:channelId] && self.channel.listenerCount != listenerCount) {
-        [self.listenerTextField setStringValue:[NSString stringWithFormat:[self listenerCountTextForCount:listenerCount], listenerCount]
-                                      animated:YES];
+        [self.listenerTextField setStringValue:[self listenerCountTextForCount:listenerCount] animated:YES];
     }
 }
 

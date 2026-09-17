@@ -27,15 +27,15 @@
     _window.releasedWhenClosed    = NO;
     _window.alphaValue            = 0.0;
 
-    // handle automatic frame save
+    // The autosave name is set first so every later move and resize is written back under it.
+    // -setFrameUsingName: answers NO when nothing was saved yet, which is the only case that needs
+    // the initial frame.
     NSString *windowFrameAutosaveName = [NSString stringWithFormat:@"%@ %@", NSApplication.applicationName , @"Application Window"];
-    if ([_window.stringWithSavedFrame isEqualToString:windowFrameAutosaveName]) {
-        [_window setFrameFromString:_window.stringWithSavedFrame];
-    }
-    else {
+    [_window setFrameAutosaveName:windowFrameAutosaveName];
+
+    if (![_window setFrameUsingName:windowFrameAutosaveName]) {
         [_window setFrame:windowInitialFrame display:YES];
         [_window center];
-        [_window setFrameAutosaveName:windowFrameAutosaveName];
     }
 
     let toolbar = [[NSToolbar alloc] initWithIdentifier:@"mainToolBar"];

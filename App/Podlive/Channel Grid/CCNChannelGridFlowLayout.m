@@ -88,7 +88,7 @@ NSCollectionViewSupplementaryElementKind const CCNSelectedItemFrameKeyPath      
     if (self.selectedIndexPath) {
         // and find the selected item
         for (NSCollectionViewLayoutAttributes *layoutAttributes in attributes) {
-            if (layoutAttributes.indexPath == self.selectedIndexPath) {
+            if ([layoutAttributes.indexPath isEqual:self.selectedIndexPath]) {
                 if (layoutAttributes.representedElementCategory == NSCollectionElementCategoryItem) {
                     self.selectedItemFrame = layoutAttributes.frame;
                 }
@@ -222,7 +222,6 @@ NSCollectionViewSupplementaryElementKind const CCNSelectedItemFrameKeyPath      
         CGFloat currentHeight = [(NSNumber *)self.animatableHeightValues[self.currentStep] doubleValue];
         CGFloat alphaValue = currentHeight  / kDetailViewExpandedHeight;
         detailView.container.alphaValue = alphaValue;
-        [detailView.container.subviews makeObjectsPerformSelector:@selector(alphaValue) withObject:@(alphaValue)];
     }
     else {
         [self _releaseDisplayLink];

@@ -11,6 +11,9 @@
 #import "NSViewController+Podlive.h"
 #import "NSWindow+Podlive.h"
 
+// How long the app waits for Parse to finish its closing saves before it quits regardless.
+static const NSTimeInterval kTerminationTimeout = 3.0;
+
 @interface CCNApplicationDelegate ()
 @property (nonatomic, strong) NSWindow *window;
 @property (nonatomic, strong) CCNApplicationViewController *appViewController;
@@ -49,18 +52,41 @@
 }
 
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender {
-    [PFPush unsubscribeFromChannelInBackground:CCNParseRealtimeNotifications block:^(BOOL succeeded, NSError * _Nullable error) {
-        [PFUser.currentUser saveInBackgroundWithBlock:^(BOOL succeeded, NSError *error) {
-            if (succeeded) {
-                [PFInstallation.currentInstallation saveInBackgroundWithBlock:^(BOOL succeeded, NSError *error) {
-                    [NSApp replyToApplicationShouldTerminate:YES];
-                }];
+    __block BOOL didReply = NO;
+    void (^replyToTermination)(void) = ^{
+        if (didReply) {
+            return;
+        }
+        didReply = YES;
+        [NSApp replyToApplicationShouldTerminate:YES];
+    };
+
+    // Every step below waits on Parse over the network. A request that never comes back would leave
+    // the app sitting in NSTerminateLater with no window and no way to quit, so the timeout answers
+    // in its place and costs at most one unsaved installation.
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kTerminationTimeout * NSEC_PER_SEC)), dispatch_get_main_queue(), replyToTermination);
+
+    [PFPush unsubscribeFromChannelInBackground:CCNParseRealtimeNotifications block:^(BOOL unsubscribed, NSError * _Nullable unsubscribeError) {
+        if (!unsubscribed) {
+            CCNLogError(@"could not unsubscribe from channel '%@': %@", CCNParseRealtimeNotifications, unsubscribeError.localizedDescription);
+        }
+
+        [PFUser.currentUser saveInBackgroundWithBlock:^(BOOL userSaved, NSError *userError) {
+            if (!userSaved) {
+                CCNLogError(@"could not save the current user on termination: %@", userError.localizedDescription);
+                replyToTermination();
+                return;
             }
-            else {
-                [NSApp replyToApplicationShouldTerminate:YES];
-            }
+
+            [PFInstallation.currentInstallation saveInBackgroundWithBlock:^(BOOL installationSaved, NSError *installationError) {
+                if (!installationSaved) {
+                    CCNLogError(@"could not save the current installation on termination: %@", installationError.localizedDescription);
+                }
+                replyToTermination();
+            }];
         }];
     }];
+
     return NSTerminateLater;
 }
 

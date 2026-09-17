@@ -201,18 +201,24 @@
     }];
 }
 
+// -delete is the synchronous deleter and the caller runs this on the main queue, so the interface
+// would sit still for the length of the round trip.
 - (void)deleteAccountWithCompletion:(CCNDeleteAccountResultHandler)completion {
-    if (PFUser.currentUser.delete) {
-        [self logOutInBackgroundWithCompletion:^(NSError *error) {
-            if (error != nil) {
+    [PFUser.currentUser deleteInBackgroundWithBlock:^(BOOL succeeded, NSError *error) {
+        if (!succeeded) {
+            CCNLogError(@"could not delete the current user: %@", error.localizedDescription);
+            if (completion) {
                 completion(NO);
-                return;
             }
-            completion(YES);
+            return;
+        }
+
+        [self logOutInBackgroundWithCompletion:^(NSError *logOutError) {
+            if (completion) {
+                completion(logOutError == nil);
+            }
         }];
-    } else {
-        completion(NO);
-    }
+    }];
 }
 
 // MARK: - User Content

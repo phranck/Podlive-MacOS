@@ -187,9 +187,12 @@ static NSSize CCNPreferencesToolbarSegmentedControlItemInset;
 #pragma mark - Custom Accessors
 
 - (void)setKeepWindowAlwaysOnTop:(BOOL)keepWindowAlwaysOnTop {
-    if (_keepWindowAlwaysOnTop != keepWindowAlwaysOnTop) {
-        [self.window setLevel:NSStatusWindowLevel];
+    if (_keepWindowAlwaysOnTop == keepWindowAlwaysOnTop) {
+        return;
     }
+
+    _keepWindowAlwaysOnTop = keepWindowAlwaysOnTop;
+    self.window.level = (keepWindowAlwaysOnTop ? NSStatusWindowLevel : NSNormalWindowLevel);
 }
 
 - (void)setTitlebarAppearsTransparent:(BOOL)titlebarAppearsTransparent {
@@ -198,8 +201,11 @@ static NSSize CCNPreferencesToolbarSegmentedControlItemInset;
 
 - (void)setTitleVisibility:(BOOL)titleVisibility {
     if (_titleVisibility == titleVisibility) {
-        self.window.titleVisibility = NSWindowTitleHidden;
+        return;
     }
+
+    _titleVisibility = titleVisibility;
+    self.window.titleVisibility = (titleVisibility ? NSWindowTitleVisible : NSWindowTitleHidden);
 }
 
 - (void)setCenterToolbarItems:(BOOL)centerToolbarItems {

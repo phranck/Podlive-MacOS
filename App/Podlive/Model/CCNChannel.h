@@ -16,10 +16,9 @@ typedef NS_ENUM(NSInteger, CCNChannelState) {
     CCNChannelStateTest      = 6
 };
 
-typedef NS_ENUM(NSUInteger, CCNStreamingBackend) {
+typedef NS_ENUM(NSInteger, CCNStreamingBackend) {
     CCNStreamingBackendUndefined  = -1,
-    CCNStreamingBackendXenim      = 0,
-    CCNStreamingBackendStudioLink = 1
+    CCNStreamingBackendStudioLink = 0
 };
 
 typedef void (^CCNChannelCoverartCompletion)(NSImage *_Nonnull fetchedImage);

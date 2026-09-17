@@ -258,6 +258,9 @@
                                                                                        style:NSAlertStyleWarning];
                                                                  [responder becomeFirstResponder];
                                                              }
+
+                                                             sender.enabled = YES;
+                                                             [self.contentView.authProgress stopAnimation:self];
                                                          }];
 }
 
