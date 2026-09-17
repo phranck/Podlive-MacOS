@@ -17,6 +17,7 @@
 
 #import "NSButton+Tools.h"
 #import "NSColor+Podlive.h"
+#import "NSImage+Podlive.h"
 #import "NSFont+Podlive.h"
 #import "NSString+Podlive.h"
 #import "PFUser+Podlive.h"
@@ -295,13 +296,18 @@
 
     let result = NSMutableAttributedString.new;
     if (subscribed) {
-        let starAttributes = @{
-            NSForegroundColorAttributeName: NSColor.subscriptionColor,
-            NSFontAttributeName: [NSFont fontWithName:NSFont.podliveRegularFontName size:11.0]
-        };
+        // A symbol rather than a character, so the mark is the same one the overlay offers and does not
+        // depend on the typeface carrying a star.
+        let badge = [NSImage paletteSymbolNamed:@"hand.thumbsup.fill"
+                                      pointSize:kCCNSubscribeBadgePointSize
+                                  paletteColors:@[ NSColor.subscriptionColor ]
+                                    description:NSLocalizedString(@"Subscribed", @"Grid item label badge")];
 
-        let star = [[NSAttributedString alloc] initWithString:NSLocalizedString(@"★ ", nil) attributes:starAttributes];
-        [result appendAttributedString:star];
+        let attachment = NSTextAttachment.new;
+        attachment.image = badge;
+
+        [result appendAttributedString:[NSAttributedString attributedStringWithAttachment:attachment]];
+        [result appendAttributedString:[[NSAttributedString alloc] initWithString:@" " attributes:channelNameAttributes]];
     }
     [result appendAttributedString:[[NSAttributedString alloc] initWithString:channel.name attributes:channelNameAttributes]];
     [result addAttributes:textAlignmentAttributes range:NSMakeRange(0, result.length)];

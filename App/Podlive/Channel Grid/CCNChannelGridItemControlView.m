@@ -10,6 +10,7 @@
 #import "NSButton+Tools.h"
 #import "NSColor+Podlive.h"
 #import "NSImage+Podlive.h"
+#import "PFUser+Podlive.h"
 #import "NSImage+Tools.h"
 #import "NSView+Podlive.h"
 
@@ -54,16 +55,7 @@ static const CGFloat kOverlayHeight = 55.0;
 
     // Large enough to hold the symbol at its point size without clipping it.
     let buttonSize = NSMakeSize(48.0, 48.0);
-    // A rim round the star rather than a shape behind it, so it stays a mark on the cover and not a
-    // button stuck onto it, whilst still being legible on artwork of any colour.
-    let subscribeSymbol = [NSImage outlinedSymbolNamed:@"star.fill"
-                                             pointSize:kCCNSubscribeSymbolPointSize
-                                             fillColor:NSColor.subscriptionColor
-                                          outlineColor:NSColor.whiteColor
-                                          outlineWidth:kCCNSubscribeOutlineWidth
-                                           description:NSLocalizedString(@"Subscribe to this podcast", @"Grid item overlay symbol")];
-
-    let subscribeButton = [NSButton buttonWithImage:subscribeSymbol actionHandler:nil];
+    let subscribeButton = [NSButton buttonWithImage:nil actionHandler:nil];
     subscribeButton.translatesAutoresizingMaskIntoConstraints = NO;
     subscribeButton.alternateImage = nil;
     subscribeButton.bordered   = NO;
@@ -80,6 +72,7 @@ static const CGFloat kOverlayHeight = 55.0;
     [nc addObserver:self selector:@selector(performPlayPauseButtonOffState:)            name:CCNPlayerDidPausePlayingNotification       object:nil];
     [nc addObserver:self selector:@selector(performPlayPauseButtonOffState:)            name:CCNPlayerDidStopPlayingNotification        object:nil];
     [nc addObserver:self selector:@selector(handlePlayerDidChangedChannelNotification:) name:CCNPlayerDidChangedChannelNotification     object:nil];
+    [nc addObserver:self selector:@selector(handleChannelSubscriptionUpdatedNotification:) name:CCNChannelSubscriptionUpdatedNotification object:nil];
 }
 
 - (void)setupConstraints {
@@ -94,6 +87,27 @@ static const CGFloat kOverlayHeight = 55.0;
         [self.subscribeButton.widthAnchor constraintEqualToConstant:NSWidth(self.subscribeButton.frame)],
         [self.subscribeButton.heightAnchor constraintEqualToAnchor:self.subscribeButton.widthAnchor],
     ]];
+}
+
+// The button offers the action that is available rather than the state it is in: a thumb up whilst the
+// podcast is not subscribed, a thumb down whilst it is.
+//
+// A rim round the symbol rather than a shape behind it, so it stays a mark on the cover and not a
+// button stuck onto it, whilst staying legible on artwork of any colour.
+- (void)updateSubscribeButton {
+    let isSubscribed = [PFUser.currentUser isSubscribedToChannel:self.channel];
+    let symbolName = (isSubscribed ? @"hand.thumbsdown.circle.fill" : @"hand.thumbsup.circle.fill");
+    let description = (isSubscribed
+                       ? NSLocalizedString(@"Unsubscribe from this podcast", @"Grid item overlay symbol")
+                       : NSLocalizedString(@"Subscribe to this podcast", @"Grid item overlay symbol"));
+
+    self.subscribeButton.image = [NSImage outlinedSymbolNamed:symbolName
+                                                    pointSize:kCCNSubscribeSymbolPointSize
+                                                    fillColor:NSColor.subscriptionColor
+                                                 outlineColor:NSColor.whiteColor
+                                                 outlineWidth:kCCNSubscribeOutlineWidth
+                                                  description:description];
+    self.subscribeButton.toolTip = description;
 }
 
 // MARK: - Notifications
@@ -123,11 +137,16 @@ static const CGFloat kOverlayHeight = 55.0;
     }
 }
 
+- (void)handleChannelSubscriptionUpdatedNotification:(NSNotification *)note {
+    [self updateSubscribeButton];
+}
+
 // MARK: - Custom Accessors
 
 - (void)setChannel:(CCNChannel *)channel {
     _channel = channel;
     self.playPauseButton.hidden = !channel.isLive;
+    [self updateSubscribeButton];
 }
 
 - (void)setNeedsDisplay:(BOOL)needsDisplay {
