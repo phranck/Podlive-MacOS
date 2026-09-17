@@ -226,19 +226,10 @@
 "Podcast Overview" = "Podcast Übersicht";
 
 /* Main Menu Item Title */
-"Find Next" = "Nächsten finden";
-
-/* Main Menu Item Title */
-"Find Previous" = "Vorherigen finden";
-
-/* Main Menu Item Title */
 "Find…" = "Finden…";
 
 /* Main Menu Item Title */
 "Find" = "Finden";
-
-/* Main Menu Item Title */
-"Jump to Selection" = "Springe zur Auswahl";
 
 /* nil */
 "Paste and Match Style" = "Einfügen und Stil beibehalten";
@@ -254,9 +245,6 @@
 
 /* Main Menu Item Title */
 "Subscribed Podcasts" = "Podcast Favoriten";
-
-/* Main Menu Item Title */
-"Use Selection for Find" = "Auswahl finden";
 
 /* The View menu */
 "View" = "Ansicht";
@@ -332,3 +320,6 @@
 
 /* Grid Section Header, plural */
 "%@ offline streams" = "%@ Offline Streams";
+
+/* Search Field Placeholder */
+"Search podcasts" = "Podcasts durchsuchen";

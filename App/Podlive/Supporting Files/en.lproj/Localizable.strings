@@ -226,19 +226,10 @@
 "Podcast Overview" = "Podcast Overview";
 
 /* Main Menu Item Title */
-"Find Next" = "Find Next";
-
-/* Main Menu Item Title */
-"Find Previous" = "Find Previous";
-
-/* Main Menu Item Title */
 "Find…" = "Find…";
 
 /* Main Menu Item Title */
 "Find" = "Find";
-
-/* Main Menu Item Title */
-"Jump to Selection" = "Jump to Selection";
 
 /* nil */
 "Paste and Match Style" = "Paste and Match Style";
@@ -257,9 +248,6 @@
 
 /* LicenseTrialView Subtitle */
 "Thank you for downloading a trial of %@. I hope you enjoy it!" = "Thank you for downloading a trial of %@. I hope you enjoy it!";
-
-/* Main Menu Item Title */
-"Use Selection for Find" = "Use Selection for Find";
 
 /* The View menu */
 "View" = "View";
@@ -365,3 +353,6 @@
 
 /* Grid Section Header, plural */
 "%@ offline streams" = "%@ offline streams";
+
+/* Search Field Placeholder */
+"Search podcasts" = "Search podcasts";

@@ -25,6 +25,15 @@ typedef NS_ENUM(NSInteger, CCNChannelFilterCriteria) {
 
 @property (nonatomic, assign) CCNChannelFilterCriteria channelFilterCriteria;
 
+/**
+ Narrows the channel list to those whose name or creator contains this text.
+
+ Matching ignores case and diacritics. Setting nil or whitespace only clears the search, which is how
+ closing the search field puts the grid back. A change posts
+ CCNDidChangeChannelSearchTermNotification; setting the same text again posts nothing.
+ */
+@property (nullable, nonatomic, copy) NSString *searchTerm;
+
 - (void)updateWithCompletion:(CCNEmptyHandler)completion;
 - (NSDictionary<NSNumber *,NSArray<CCNChannel *> *> *_Nullable)channelsForCurrentFilterCriteria;
 - (CCNChannel *_Nullable)channelWithId:(NSString *_Nonnull)channelId;
@@ -32,5 +41,6 @@ typedef NS_ENUM(NSInteger, CCNChannelFilterCriteria) {
 @end
 
 FOUNDATION_EXPORT NSString *const CCNDidChangeChannelFilterCriteriaNotification;
+FOUNDATION_EXPORT NSString *const CCNDidChangeChannelSearchTermNotification;
 
 NS_ASSUME_NONNULL_END

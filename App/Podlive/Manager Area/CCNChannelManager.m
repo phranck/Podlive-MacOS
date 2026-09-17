@@ -13,6 +13,9 @@
 
 typedef void (^CCNChannelManagerFetchObjectsCompletion)(NSArray *_Nullable objects, NSError *_Nullable error);
 NSString *const CCNDidChangeChannelFilterCriteriaNotification = @"CCNDidChangeChannelFilterCriteriaNotification";
+NSString *const CCNDidChangeChannelSearchTermNotification     = @"CCNDidChangeChannelSearchTermNotification";
+
+static const NSStringCompareOptions kSearchCompareOptions = (NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch);
 
 
 @interface CCNChannelManager ()
@@ -44,40 +47,50 @@ CCN_SINGLETON(sharedManager)
 }
 
 - (NSDictionary<NSNumber *,NSArray<CCNChannel *> *> *_Nullable)channelsForCurrentFilterCriteria {
-    NSDictionary<NSNumber *,NSArray<CCNChannel *> *> *_channels = nil;
+    return @{
+        @(CCNChannelSectionLive):    [self visibleChannelsFrom:self.liveChannels],
+        @(CCNChannelSectionOffline): [self visibleChannelsFrom:self.offlineChannels]
+    };
+}
 
-    switch (self.channelFilterCriteria) {
-        case CCNChannelFilterCriteriaAvailable: {
-            _channels = @{
-                @(CCNChannelSectionLive): self.liveChannels,
-                @(CCNChannelSectionOffline): self.offlineChannels
-            };
-            break;
+// The segment in the toolbar and the search field narrow the same list, so both are applied here and
+// every caller sees the result of the two together rather than having to combine them again.
+- (NSArray<CCNChannel *> *)visibleChannelsFrom:(NSArray<CCNChannel *> *)channels {
+    let visibleChannels = NSMutableArray.new;
+
+    for (CCNChannel *theChannel in channels) {
+        if (self.channelFilterCriteria == CCNChannelFilterCriteriaSubscribed && ![PFUser.currentUser isSubscribedToChannel:theChannel]) {
+            continue;
         }
-        case CCNChannelFilterCriteriaSubscribed: {
-            let _subscribedLiveChannels = NSMutableArray.new;
-            [self.liveChannels enumerateObjectsUsingBlock:^(CCNChannel *theChannel, NSUInteger idx, BOOL *stop) {
-                if ([PFUser.currentUser isSubscribedToChannel:theChannel]) {
-                    [_subscribedLiveChannels addObject:theChannel];
-                }
-            }];
 
-            let _subscribedOfflineChannels = NSMutableArray.new;
-            [self.offlineChannels enumerateObjectsUsingBlock:^(CCNChannel *theChannel, NSUInteger idx, BOOL *stop) {
-                if ([PFUser.currentUser isSubscribedToChannel:theChannel]) {
-                    [_subscribedOfflineChannels addObject:theChannel];
-                }
-            }];
+        if (![self channelMatchesSearchTerm:theChannel]) {
+            continue;
+        }
 
-            _channels = @{
-                @(CCNChannelSectionLive): _subscribedLiveChannels,
-                @(CCNChannelSectionOffline): _subscribedOfflineChannels
-            };
-            break;
+        [visibleChannels addObject:theChannel];
+    }
+
+    return [NSArray arrayWithArray:visibleChannels];
+}
+
+// Name and creator are the two fields a grid item puts on screen, so they are the two worth
+// searching. A Parse field is absent or NSNull rather than an empty string when it was never filled.
+- (BOOL)channelMatchesSearchTerm:(CCNChannel *)channel {
+    if (self.searchTerm.length == 0) {
+        return YES;
+    }
+
+    for (id field in @[ channel.name ?: NSNull.null, channel.creator ?: NSNull.null ]) {
+        if (![field isKindOfClass:NSString.class]) {
+            continue;
+        }
+
+        if ([(NSString *)field rangeOfString:self.searchTerm options:kSearchCompareOptions].location != NSNotFound) {
+            return YES;
         }
     }
 
-    return _channels;
+    return NO;
 }
 
 - (CCNChannel *_Nullable)channelWithId:(NSString *_Nonnull)channelId {
@@ -117,6 +130,21 @@ CCN_SINGLETON(sharedManager)
     _channelFilterCriteria = channelFilterCriteria;
     NSUserDefaults.standardUserDefaults.channelFilterCriteria = _channelFilterCriteria;
     [NSNotificationCenter.defaultCenter postNotificationName:CCNDidChangeChannelFilterCriteriaNotification object:nil];
+}
+
+// The search field sends every keystroke, and most of them leave the visible list alone: leading
+// spaces, a trailing space, or the same text arriving twice. Those are turned away here so the grid
+// is not rebuilt for a result that has not changed.
+- (void)setSearchTerm:(NSString *)searchTerm {
+    let trimmedTerm = [searchTerm stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    NSString *newTerm = (trimmedTerm.length > 0 ? trimmedTerm : nil);
+
+    if (newTerm == _searchTerm || [newTerm isEqualToString:_searchTerm]) {
+        return;
+    }
+
+    _searchTerm = [newTerm copy];
+    [NSNotificationCenter.defaultCenter postNotificationName:CCNDidChangeChannelSearchTermNotification object:nil];
 }
 
 // MARK: - Private Helper

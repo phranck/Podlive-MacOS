@@ -129,24 +129,11 @@
 
     [menu addItem:NSMenuItem.separatorItem];
 
-    // Find SubMenu
-    let findSubMenuItem = [menu addItemWithTitle:NSLocalizedString(@"Find", @"Main Menu Item Title") action:nil keyEquivalent:@""];
-    let findMenu = [[NSMenu alloc] initWithTitle:NSLocalizedString(@"Find", @"Main Menu Item Title")];
-
-    var findMenuItem = [findMenu addItemWithTitle:NSLocalizedString(@"Find", @"Main Menu Item Title") action:@selector(performFindPanelAction:) keyEquivalent:@"f"];
-    findMenuItem.tag = NSFindPanelActionShowFindPanel;
-
-    findMenuItem = [findMenu addItemWithTitle:NSLocalizedString(@"Find Next", @"Main Menu Item Title") action:@selector(performFindPanelAction:) keyEquivalent:@"g"];
-    findMenuItem.tag = NSFindPanelActionNext;
-
-    findMenuItem = [findMenu addItemWithTitle:NSLocalizedString(@"Find Previous", @"Main Menu Item Title") action:@selector(performFindPanelAction:) keyEquivalent:@"G"];
-    findMenuItem.tag = NSFindPanelActionPrevious;
-
-    findMenuItem = [findMenu addItemWithTitle:NSLocalizedString(@"Use Selection for Find", @"Main Menu Item Title") action:@selector(performFindPanelAction:) keyEquivalent:@"e"];
-    findMenuItem.tag = NSFindPanelActionSetFindString;
-
-    [findMenu addItemWithTitle:NSLocalizedString(@"Jump to Selection", @"Main Menu Item Title") action:@selector(centerSelectionInVisibleArea:) keyEquivalent:@"j"];
-    [menu setSubmenu:findMenu forItem:findSubMenuItem];
+    // One Find item rather than the usual submenu, because the app searches its channel grid and not
+    // a text view. -performFindPanelAction: would be the conventional action and is deliberately not
+    // used: the field editor of the search field itself answers it first and would put Apple's find
+    // panel on screen instead. CCNApplicationViewController implements -showSearchBar:.
+    [menu addItemWithTitle:NSLocalizedString(@"Find", @"Main Menu Item Title") action:@selector(showSearchBar:) keyEquivalent:@"f"];
 
     let menuItem = NSMenuItem.new;
     menuItem.submenu = menu;

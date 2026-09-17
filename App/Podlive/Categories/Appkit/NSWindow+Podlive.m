@@ -52,4 +52,10 @@
     return _window;
 }
 
+// -contentRectForFrameRect: answers with the whole frame for a full-size content view and would
+// report zero here, so the difference to the layout rect is what gives the real figure.
+- (CGFloat)titlebarHeight {
+    return NSHeight(self.contentView.bounds) - NSHeight(self.contentLayoutRect);
+}
+
 @end

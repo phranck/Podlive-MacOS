@@ -36,7 +36,7 @@ typedef void(^CCNLoginLogoutButtonAction)(__kindof NSButton *actionButton);
 // The toolbar avatar is a fixed size because it sits in a toolbar item that never resizes.
 static const CGFloat kToolbarAvatarEdgeLength = 25.0;
 
-@interface CCNApplicationViewController () <NSPopoverDelegate, NSToolbarDelegate, NSMenuItemValidation, CCNUserInfoViewDelegate>
+@interface CCNApplicationViewController () <NSPopoverDelegate, NSToolbarDelegate, NSMenuItemValidation, CCNUserInfoViewDelegate, CCNSearchViewControllerDelegate>
 @property (nonatomic, strong) CCNPlayerViewController *playerViewController;
 @property (nonatomic, strong) NSLayoutConstraint *playerViewBottomConstraint;
 @property (nonatomic, strong) CCNChannelGridViewController *gridViewController;
@@ -97,6 +97,7 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
     [self.view addSubview:self.playerViewController.view];
     
     self.searchViewController = CCNSearchViewController.viewController;
+    self.searchViewController.delegate = self;
     [self addChildViewController:self.searchViewController];
     [self.view addSubview:self.searchViewController.view];
 }
@@ -110,7 +111,6 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
     [nc addObserver:self selector:@selector(handleChannelSubscriptionUpdatedNotification:)  name:CCNChannelSubscriptionUpdatedNotification  object:nil];
     [nc addObserver:self selector:@selector(handlePlayerDidStartPlayingNotification:)       name:CCNPlayerDidStartPlayingNotification       object:nil];
     [nc addObserver:self selector:@selector(handlePlayerDidStopPlayingNotification:)        name:CCNPlayerDidStopPlayingNotification        object:nil];
-    [nc addObserver:self selector:@selector(handleSearchViewShouldDisappearNotification:)   name:CCNSearchViewShouldDisappearNotification   object:nil];
 }
 
 // MARK: - Auto Layout
@@ -352,8 +352,71 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
     } completionHandler:nil];
 }
 
-- (void)handleSearchViewShouldDisappearNotification:(NSNotification *)note {
-    CCNLogInfo(@"** Hide Search");
+// MARK: - Search
+
+// Sent by the Find item in the Edit menu, so Command-F works whatever holds focus.
+- (void)showSearchBar:(id)sender {
+    if (self.searchViewController.isVisible) {
+        [self.searchViewController beginEditing];
+        return;
+    }
+
+    [self setSearchBarVisible:YES];
+}
+
+- (void)searchViewControllerWantsDismissal:(CCNSearchViewController *)searchViewController {
+    [self dismissSearchBar];
+}
+
+// Escape reaches the controller through the responder chain, so the bar closes whether or not the
+// caret still sits in the search field. A detail view that is open takes Escape first through
+// -performKeyEquivalent:, which is the order the two should happen in.
+- (void)cancelOperation:(id)sender {
+    if (self.searchViewController.isVisible) {
+        [self dismissSearchBar];
+    }
+}
+
+- (void)dismissSearchBar {
+    [self.searchViewController reset];
+    [self setSearchBarVisible:NO];
+}
+
+// The bar slides down from behind the title bar and the grid takes a top inset of the same height, so
+// the first row ends up below the bar rather than behind it.
+- (void)setSearchBarVisible:(BOOL)searchVisible {
+    if (self.searchViewController.isVisible == searchVisible) {
+        return;
+    }
+
+    self.searchViewController.isVisible = searchVisible;
+
+    let titlebarHeight = self.view.window.titlebarHeight;
+    let newConstant = (searchVisible ? titlebarHeight : -kCCNSearchViewHeight);
+
+    var contentInsets = self.gridViewController.scrollView.contentInsets;
+    contentInsets.top = (searchVisible ? kCCNSearchViewHeight : 0.0);
+
+    @weakify(self);
+    [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
+        context.duration = 0.25;
+        context.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+
+        @strongify(self);
+        self.searchViewTopConstraint.animator.constant = newConstant;
+        self.gridViewController.scrollView.animator.contentInsets = contentInsets;
+
+    } completionHandler:^{
+        @strongify(self);
+        if (searchVisible) {
+            [self.searchViewController beginEditing];
+        }
+        else {
+            // The field editor has to let go, otherwise it keeps taking key events for a bar that is
+            // no longer on screen.
+            [self.view.window makeFirstResponder:nil];
+        }
+    }];
 }
 
 // MARK: - Actions
@@ -475,6 +538,7 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
     if ([menuItem isEqual:NSApp.subscribedPodcastsMenuItem]) {
         return PFUser.currentUser.hasSubscribedChannels;
     }
+
     return YES;
 }
 

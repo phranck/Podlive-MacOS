@@ -7,11 +7,10 @@
 #import "CCNSearchViewController_Private.h"
 #import "CCNSearchView.h"
 
-#import "NSView+Podlive.h"
-
 const CGFloat kCCNSearchViewHeight = 56.0;
 
-@interface CCNSearchViewController ()
+@interface CCNSearchViewController () <NSSearchFieldDelegate>
+@property (nonatomic, readonly) CCNSearchView *contentView;
 @end
 
 @implementation CCNSearchViewController
@@ -23,7 +22,44 @@ const CGFloat kCCNSearchViewHeight = 56.0;
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    // Do view setup here.
+
+    self.contentView.searchField.delegate = self;
+}
+
+// MARK: - Public API
+
+- (void)beginEditing {
+    [self.view.window makeFirstResponder:self.contentView.searchField];
+}
+
+- (void)reset {
+    self.contentView.searchField.stringValue = @"";
+    CCNChannelManager.sharedManager.searchTerm = nil;
+}
+
+// MARK: - Custom Accessors
+
+- (CCNSearchView *)contentView {
+    return (CCNSearchView *)self.view;
+}
+
+// MARK: - NSSearchFieldDelegate
+
+- (void)controlTextDidChange:(NSNotification *)note {
+    CCNChannelManager.sharedManager.searchTerm = self.contentView.searchField.stringValue;
+}
+
+- (BOOL)control:(NSControl *)control textView:(NSTextView *)textView doCommandBySelector:(SEL)commandSelector {
+    // Without this the field editor takes Escape for itself and only empties the field, which leaves
+    // the bar sitting open with nothing in it.
+    if (commandSelector == @selector(cancelOperation:)) {
+        if ([self.delegate respondsToSelector:@selector(searchViewControllerWantsDismissal:)]) {
+            [self.delegate searchViewControllerWantsDismissal:self];
+        }
+        return YES;
+    }
+
+    return NO;
 }
 
 @end

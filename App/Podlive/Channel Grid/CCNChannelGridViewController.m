@@ -16,6 +16,7 @@
 #import "NSImage+Podlive.h"
 #import "NSImageView+Podlive.h"
 #import "NSView+Podlive.h"
+#import "NSWindow+Podlive.h"
 
 #import "PFUser+Podlive.h"
 
@@ -32,7 +33,6 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
 @property (nonatomic, strong) NSScrollView *scrollView;
 @property (nonatomic, strong) NSLayoutConstraint *scrollViewTopConstraint;
 @property (nonatomic, strong) NSCollectionView *collectionView;
-@property (nonatomic, readonly) CGFloat titlebarHeight;
 
 @property (nonatomic, readonly) NSArray<CCNChannel *> *liveChannels;
 @property (nonatomic, readonly) NSArray<CCNChannel *> *offlineChannels;
@@ -83,24 +83,12 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
 - (void)viewDidLayout {
     [super viewDidLayout];
 
-    self.scrollViewTopConstraint.constant = self.titlebarHeight;
+    // The window draws its content behind the title bar, so the grid keeps clear of it by hand.
+    self.scrollViewTopConstraint.constant = self.view.window.titlebarHeight;
 }
 
 - (void)dealloc {
     [NSNotificationCenter.defaultCenter removeObserver:self];
-}
-
-// The main window carries NSWindowStyleMaskFullSizeContentView, so its content view reaches up behind
-// the title bar and the grid has to keep clear of that band itself. How tall it is depends on the
-// toolbar and on the system, and -contentRectForFrameRect: answers with the full frame for a window
-// like this one, so the layout rect is what gives the real figure.
-- (CGFloat)titlebarHeight {
-    let window = self.view.window;
-    if (!window) {
-        return 0.0;
-    }
-
-    return NSHeight(window.contentView.bounds) - NSHeight(window.contentLayoutRect);
 }
 
 // MARK: - Setup
@@ -109,6 +97,7 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
     let nc = NSNotificationCenter.defaultCenter;
     [nc addObserver:self selector:@selector(handlePushNotificationChannelStateUpdated:)         name:CCNPushNotificationChannelStateUpdated object:nil];
     [nc addObserver:self selector:@selector(handleDidChangeChannelFilterCriteriaNotification:)  name:CCNDidChangeChannelFilterCriteriaNotification object:nil];
+    [nc addObserver:self selector:@selector(handleDidChangeChannelSearchTermNotification:)      name:CCNDidChangeChannelSearchTermNotification object:nil];
 }
 
 - (void)setupUI {
@@ -309,6 +298,31 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
             });
         });
     }];
+}
+
+// Every keystroke in the search field lands here, so the grid is rebuilt outright rather than through
+// the insert and delete arithmetic the segment switch uses. That arithmetic assumes the two lists
+// differ by whole entries, which stops being true once an arbitrary filter reorders what is left.
+- (void)handleDidChangeChannelSearchTermNotification:(NSNotification *)note {
+    @weakify(self);
+    let reloadHandler = ^{
+        @strongify(self);
+
+        self.channels = CCNChannelManager.sharedManager.channelsForCurrentFilterCriteria;
+        [self.collectionView reloadData];
+        [self updateHeaderViews];
+    };
+
+    // A detail view that is open belongs to an item the filter may be about to remove, and the layout
+    // would keep animating against an index path that no longer points anywhere.
+    let layout = (CCNChannelGridFlowLayout *)self.collectionView.collectionViewLayout;
+    if (!layout.selectedIndexPath) {
+        reloadHandler();
+        return;
+    }
+
+    [self.collectionView deselectAll:self];
+    [layout collapseDetailViewWithCompletion:reloadHandler];
 }
 
 - (void)handleDidChangeChannelFilterCriteriaNotification:(NSNotification *)note {

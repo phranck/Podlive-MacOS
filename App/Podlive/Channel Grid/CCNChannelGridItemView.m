@@ -3,8 +3,6 @@
 //  Copyright © 2017 cocoa:naut. All rights reserved.
 //
 
-@import Carbon;
-
 #import "CCNApplicationDelegate.h"
 #import "CCNApplicationViewController.h"
 #import "CCNChannelGridItemView.h"
@@ -75,21 +73,6 @@ static const CGFloat kLabelTopConstraintConstant = 2.0;
     channelStatusLabel.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:13.0];
     self.channelStatusLabel = channelStatusLabel;
     [self addSubview:self.channelStatusLabel];
-}
-
-// MARK: - Handle Keyboard Events
-
-- (BOOL)performKeyEquivalent:(NSEvent *)event {
-    let flags = event.modifierFlags & NSEventModifierFlagDeviceIndependentFlagsMask;
-    let keyCode = event.keyCode;
-
-    // Search triggered: command+F
-    if (NSEventModifierFlagCommand == flags && kVK_ANSI_F == keyCode) {
-        [NSNotificationCenter.defaultCenter postNotificationName:CCNSearchViewShouldAppearNotification object:nil];
-        return YES;
-    }
-    
-    return [super performKeyEquivalent:event];
 }
 
 // MARK: - Auto Layout

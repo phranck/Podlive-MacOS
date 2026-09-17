@@ -5,7 +5,12 @@
 
 #import "CCNSearchView.h"
 
+#import "NSFont+Podlive.h"
 #import "NSView+Podlive.h"
+
+@interface CCNSearchView ()
+@property (nonatomic, strong) NSSearchField *searchField;
+@end
 
 @implementation CCNSearchView
 
@@ -19,20 +24,26 @@
 
     [self setupUI];
     [self setupConstraints];
-    [self setupNotifications];
 
     return self;
 }
 
 - (void)setupUI {
-}
+    let searchField = NSSearchField.new;
+    searchField.translatesAutoresizingMaskIntoConstraints = NO;
+    searchField.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:15.0];
+    searchField.placeholderString = NSLocalizedString(@"Search podcasts", @"Search Field Placeholder");
 
-- (void)setupNotifications {
-    
+    self.searchField = searchField;
+    [self addSubview:self.searchField];
 }
 
 - (void)setupConstraints {
-    
+    [NSLayoutConstraint activateConstraints:@[
+        [self.searchField.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
+        [self.searchField.leftAnchor constraintEqualToAnchor:self.leftAnchor constant:kOuterEdgeMargin],
+        [self.searchField.rightAnchor constraintEqualToAnchor:self.rightAnchor constant:-kOuterEdgeMargin],
+    ]];
 }
 
 @end

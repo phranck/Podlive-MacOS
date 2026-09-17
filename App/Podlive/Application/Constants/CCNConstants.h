@@ -58,8 +58,6 @@ FOUNDATION_EXPORT NSString *const CCNPlayerDidResumePlayingNotification;
 
 // Posted when a channel cannot be played at all, with the channel under kUserInfoPlayingChannelKey.
 FOUNDATION_EXPORT NSString *const CCNPlayerErrorPlayingNotification;
-FOUNDATION_EXPORT NSString *const CCNSearchViewShouldAppearNotification;
-FOUNDATION_EXPORT NSString *const CCNSearchViewShouldDisappearNotification;
 
 typedef NS_ENUM(NSInteger, CCNPlayerVolumeLevelPersistenceBehaviour) {
     CCNPlayerVolumeLevelPersistenceBehaviourGlobal,
