@@ -14,6 +14,10 @@ static const CGFloat kRingWidth = 2.0;
 + (instancetype)buttonWithImage:(NSImage *)image actionHandler:(CCNButtonActionhandler)actionHandler {
     let theButton = CCNLoginLogoutButton.new;
     theButton.bordered      = NO;
+
+    // An avatar arrives at whatever size the server sent it, so the button scales it to its own rather
+    // than showing whatever part of it happens to fit.
+    theButton.imageScaling  = NSImageScaleProportionallyUpOrDown;
     theButton.wantsLayer    = YES;
     theButton.loggedIn      = NO;
     theButton.image         = image;

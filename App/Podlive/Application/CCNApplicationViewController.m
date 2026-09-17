@@ -259,8 +259,6 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
             CCNPreferencesAudio.new
         ]];
     });
-    [_preferences.window setAppearance:[NSAppearance appearanceNamed:NSAppearance.applicationAppearanceName]];
-
     return _preferences;
 }
 

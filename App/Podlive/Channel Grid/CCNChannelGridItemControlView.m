@@ -64,7 +64,7 @@ static const CGFloat kOverlayHeight = 55.0;
     subscribeButton.frame = NSMakeRect(0, 0, buttonSize.width, buttonSize.height);
     subscribeButton.layer.cornerRadius  = buttonSize.height/2;
     subscribeButton.layer.masksToBounds = YES;
-    subscribeButton.backgroundColor = [NSColor.gridItemSubscriptionBadgeColor colorWithAlphaComponent:0.85];
+    subscribeButton.backgroundColor = [NSColor.subscriptionColor colorWithAlphaComponent:0.85];
     self.subscribeButton = subscribeButton;
     [self addSubview:self.subscribeButton];
 }

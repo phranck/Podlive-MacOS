@@ -5,60 +5,67 @@
 
 #import "NSAppearance+Podlive.h"
 
-NSString *const CCNPrefsCurrentAppearance = @"CCNCurrentAppearance";
+static NSString *const kAppearanceModeKey = @"CCNAppearanceMode";
+
+// Installations from before this setting became a mode hold an appearance name under this key. It is
+// read once, translated, and removed.
+static NSString *const kLegacyAppearanceNameKey = @"CCNCurrentAppearance";
 
 @implementation NSAppearance (Podlive)
 
 + (CCNApplicationAppearance)applicationAppearance {
-    NSString *appearance = [NSAppearance applicationAppearanceName];
-    if ([appearance isEqualToString:NSAppearanceNameAqua]) {
-        return CCNApplicationAppearanceAqua;
+    let defaults = NSUserDefaults.standardUserDefaults;
+
+    if (![defaults objectForKey:kAppearanceModeKey]) {
+        self.applicationAppearance = [self appearanceCarriedOverFromDefaults];
     }
-    else if ([appearance isEqualToString:NSAppearanceNameVibrantDark]) {
-        return CCNApplicationAppearanceDark;
-    }
-    else {
-        return CCNApplicationAppearanceAqua;
-    }
+
+    return [defaults integerForKey:kAppearanceModeKey];
 }
 
 + (void)setApplicationAppearance:(CCNApplicationAppearance)applicationAppearance {
-    switch (applicationAppearance) {
-        case CCNApplicationAppearanceAqua:
-            [self setApplicationAppearanceName:NSAppearanceNameAqua];
+    [NSUserDefaults.standardUserDefaults setInteger:applicationAppearance forKey:kAppearanceModeKey];
+
+    [self applyApplicationAppearance];
+}
+
+// One appearance for the whole application. AppKit hands it down to every window, sheet and popover,
+// including the ones opened afterwards, so there is nothing to set per window.
++ (void)applyApplicationAppearance {
+    switch (self.applicationAppearance) {
+        case CCNApplicationAppearanceLight:
+            NSApp.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
             break;
+
         case CCNApplicationAppearanceDark:
-            [self setApplicationAppearanceName:NSAppearanceNameVibrantDark];
+            NSApp.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+            break;
+
+        case CCNApplicationAppearanceAuto:
+            // No appearance of its own is what makes an application follow the system, and keep
+            // following it when it switches at sunset.
+            NSApp.appearance = nil;
             break;
     }
 }
 
-// MARK: - Manipulate Application Appearance
+// MARK: - Private Helper
 
-+ (void)setApplicationAppearanceName:(NSString *)appearance forWindow:(__kindof NSWindow *)window {
-    [window setAppearance:[NSAppearance appearanceNamed:appearance]];
-    [window setViewsNeedDisplay:YES];
-}
++ (CCNApplicationAppearance)appearanceCarriedOverFromDefaults {
+    let defaults = NSUserDefaults.standardUserDefaults;
+    let storedName = [defaults stringForKey:kLegacyAppearanceNameKey];
 
-+ (NSString *)applicationAppearanceName {
-    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-    NSString *appearance = NSAppearanceNameAqua;
-    if ([defaults stringForKey:CCNPrefsCurrentAppearance]) {
-        appearance = [defaults stringForKey:CCNPrefsCurrentAppearance];
+    if (!storedName) {
+        return CCNApplicationAppearanceAuto;
     }
-    else {
-        [defaults setObject:appearance forKey:CCNPrefsCurrentAppearance];
-        [defaults synchronize];
-    }
-    return appearance;
-}
 
-+ (void)setApplicationAppearanceName:(NSString *)applicationAppearance {
-    NSAssert(([applicationAppearance isEqualToString:NSAppearanceNameAqua] || [applicationAppearance isEqualToString:NSAppearanceNameVibrantDark]), @"** ERROR: The parameter 'applicationAppearance' can only be NSAppearanceNameAqua or NSAppearanceNameVibrantDark **");
+    [defaults removeObjectForKey:kLegacyAppearanceNameKey];
 
-    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-    [defaults setObject:applicationAppearance forKey:CCNPrefsCurrentAppearance];
-    [defaults synchronize];
+    // NSAppearanceNameVibrantDark is what the dark choice used to be written as.
+    let choseDark = ([storedName isEqualToString:NSAppearanceNameVibrantDark] ||
+                     [storedName isEqualToString:NSAppearanceNameDarkAqua]);
+
+    return (choseDark ? CCNApplicationAppearanceDark : CCNApplicationAppearanceLight);
 }
 
 @end

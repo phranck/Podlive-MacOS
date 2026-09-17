@@ -120,7 +120,7 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
 
     let title = [self defaultTextField];
     title.font = [NSFont fontWithName:NSFont.podliveBoldFontName size:26.0];
-    title.textColor = NSColor.gridItemDetailTextColor;
+    title.textColor = NSColor.labelColor;
     title.stringValue = self.channel.name;
     title.lineBreakMode = NSLineBreakByTruncatingMiddle;
     [title sizeToFit];
@@ -144,7 +144,7 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
     if (self.channel.channelDescription) {
         let channelDescriptionLabel = [self defaultTextField];
         channelDescriptionLabel.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:16.0];
-        channelDescriptionLabel.textColor = NSColor.gridItemDetailTextColor;
+        channelDescriptionLabel.textColor = NSColor.labelColor;
         channelDescriptionLabel.stringValue = [self.channel.channelDescription copy];
         channelDescriptionLabel.usesSingleLineMode = NO;
         channelDescriptionLabel.maximumNumberOfLines = 7;
@@ -306,7 +306,7 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
 
 - (NSButton *)defaultButtonWithImageName:(NSString *)imageName {
     var _image = [NSImage imageNamed:imageName];
-    _image = [_image imageTintedWithColor:NSColor.gridItemDetailTextColor];
+    _image = [_image imageTintedWithColor:NSColor.labelColor];
     _image.size = NSMakeSize(24.0, 24.0);
 
     let _button = [NSButton buttonWithImage:_image actionHandler:nil];
@@ -348,10 +348,10 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
     [backgroundPath lineToPoint:NSMakePoint(NSMinX(backgroundRect), NSMinY(backgroundRect))];
     [backgroundPath closePath];
 
-    [NSColor.gridItemDetailColor setFill];
+    [NSColor.controlBackgroundColor setFill];
     [backgroundPath fill];
 
-    [NSColor.gridItemDetailTopLineColor setStroke];
+    [NSColor.separatorColor setStroke];
     [backgroundPath stroke];
 
 
@@ -360,7 +360,7 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
     [bottomLinePath moveToPoint:NSMakePoint(NSMinX(backgroundRect), NSMinY(backgroundRect)+bottomLinePath.lineWidth/2)];
     [bottomLinePath lineToPoint:NSMakePoint(NSMaxX(backgroundRect), NSMinY(backgroundRect)+bottomLinePath.lineWidth/2)];
 
-    [NSColor.gridItemDetailBottomLineColor setStroke];
+    [NSColor.separatorColor setStroke];
     [bottomLinePath stroke];
 }
 

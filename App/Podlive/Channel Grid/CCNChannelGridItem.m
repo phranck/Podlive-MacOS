@@ -282,7 +282,7 @@
     NSParameterAssert(channel);
 
     let channelNameAttributes = @{
-        NSForegroundColorAttributeName: (self.selected ? NSColor.gridItemSelectionForegroundColor: NSColor.controlTextColor),
+        NSForegroundColorAttributeName: (self.selected ? NSColor.labelColor: NSColor.controlTextColor),
         NSFontAttributeName: [NSFont fontWithName:NSFont.podliveRegularFontName size:14.0]
     };
 
@@ -296,7 +296,7 @@
     let result = NSMutableAttributedString.new;
     if (subscribed) {
         let starAttributes = @{
-            NSForegroundColorAttributeName: NSColor.gridItemSubscriptionBadgeColor,
+            NSForegroundColorAttributeName: NSColor.subscriptionColor,
             NSFontAttributeName: [NSFont fontWithName:NSFont.podliveRegularFontName size:11.0]
         };
 

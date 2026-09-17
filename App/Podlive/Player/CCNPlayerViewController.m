@@ -53,7 +53,6 @@
 - (void)viewWillAppear {
     [super viewWillAppear];
 
-    [NSAppearance setApplicationAppearanceName:NSAppearance.applicationAppearanceName forWindow:self.view.window];
 }
 
 - (void)setupUI {

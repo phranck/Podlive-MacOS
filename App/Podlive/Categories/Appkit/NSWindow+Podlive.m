@@ -50,7 +50,6 @@
     toolbar.centeredItemIdentifier = kCCNChannelFilterSegmentControlIdentifier;
 
     _window.toolbar = toolbar;
-    _window.appearance = [NSAppearance appearanceNamed:NSAppearance.applicationAppearanceName];
 
     [_window makeKeyAndOrderFront:nil];
 

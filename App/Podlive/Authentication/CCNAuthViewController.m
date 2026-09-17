@@ -52,7 +52,6 @@
 - (void)viewWillAppear {
     [super viewWillAppear];
 
-    [NSAppearance setApplicationAppearanceName:NSAppearance.applicationAppearanceName forWindow:self.view.window];
 
     // navigation conroller config
     self.navigationController.configuration.transitionDuration = 0.25;

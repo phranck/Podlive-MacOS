@@ -10,6 +10,7 @@
 #import "CCNNotificationCoordinator.h"
 #import "CCNChannel.h"
 
+#import "NSAppearance+Podlive.h"
 #import "NSApplication+MainMenu.h"
 #import "NSViewController+Podlive.h"
 #import "NSWindow+Podlive.h"
@@ -26,24 +27,11 @@ static const NSTimeInterval kTerminationTimeout = 3.0;
 
 @implementation CCNApplicationDelegate
 
-+ (void)load {
-    @autoreleasepool {
-        let defaults = NSUserDefaults.standardUserDefaults;
-        var currentAppearance = NSAppearanceNameAqua;
-
-        // now we check if system is set to "Dark menu bar and Dock"
-        let dict = [defaults persistentDomainForName:NSGlobalDomain];
-        id interfaceStyle = [dict objectForKey:@"AppleInterfaceStyle"];
-        if ([interfaceStyle isKindOfClass:[NSString class]] && [interfaceStyle caseInsensitiveCompare:@"dark"] == NSOrderedSame) {
-            currentAppearance = NSAppearanceNameVibrantDark;
-        }
-
-        let userDefaults = @{ CCNCurrentAppearance: currentAppearance };
-        [defaults registerDefaults:userDefaults];
-    }
-}
-
 - (void)applicationDidFinishLaunching:(NSNotification *)aNotification {
+    // Before the first window is built, so nothing is ever drawn in the wrong appearance and corrected
+    // afterwards.
+    [NSAppearance applyApplicationAppearance];
+
     [self setupParse];
     [self setupNotifications];
 

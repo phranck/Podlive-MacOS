@@ -99,7 +99,6 @@ NSString *const CCNParseRealtimeNotifications                       = @"realtime
 
 
 // NSUserDefaults
-NSString *const CCNCurrentAppearance                       = @"CCNCurrentAppearance";
 
 
 // Player

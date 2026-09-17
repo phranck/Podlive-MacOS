@@ -44,7 +44,7 @@ static const NSTimeInterval kCrossfadeDuration = 0.25;
     let titleTextField = NSTextField.podliveLabel;
     titleTextField.font = [NSFont fontWithName:NSFont.podliveMediumFontName size:16.0];
     titleTextField.alignment = NSTextAlignmentLeft;
-    titleTextField.textColor = NSColor.gridSectionHeaderTextColor;
+    titleTextField.textColor = NSColor.secondaryLabelColor;
     self.titleTextField = titleTextField;
     [self addSubview:self.titleTextField];
 
@@ -142,7 +142,7 @@ static const NSTimeInterval kCrossfadeDuration = 0.25;
 
 // Text and icon follow the control text colour, which changes with the appearance.
 - (void)drawRect:(NSRect)dirtyRect {
-    self.titleTextField.textColor = NSColor.gridSectionHeaderTextColor;
+    self.titleTextField.textColor = NSColor.secondaryLabelColor;
     self.placeholderTextField.textColor = NSColor.controlTextColor;
     self.placeholderIcon.image = [self.placeholderIconSourceImage imageTintedWithColor:NSColor.controlTextColor];
 }

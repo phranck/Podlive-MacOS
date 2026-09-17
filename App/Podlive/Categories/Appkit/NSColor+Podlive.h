@@ -3,28 +3,28 @@
 //  Copyright © 2017 cocoa:naut. All rights reserved.
 //
 
+/**
+ The handful of colours Podlive decides for itself.
+
+ Everything else comes straight from AppKit at the place it is used, because a system colour follows
+ the appearance, the accent, and the accessibility settings for contrast on its own. Only a colour that
+ carries a decision of the app's own belongs here.
+ */
 @interface NSColor (Podlive)
 
-// MARK: - Window Toolbar
+// MARK: - Account status
+
+/** The ring around the avatar whilst somebody is signed in. */
 + (NSColor *)userLoggedInStatusColor;
+
+/** The ring around the avatar whilst nobody is. */
 + (NSColor *)userLoggedOutStatusColor;
 
 
-// MARK: - Grid Items
-+ (NSColor *)gridItemSubscriptionBadgeColor;
-+ (NSColor *)gridItemSelectionForegroundColor;
+// MARK: - Subscriptions
 
-
-// MARK: - Grid Section
-+ (NSColor *)gridSectionHeaderColor;
-+ (NSColor *)gridSectionHeaderTextColor;
-
-
-// MARK: - Grid DetailView
-+ (NSColor *)gridItemDetailColor;
-+ (NSColor *)gridItemDetailTextColor;
-+ (NSColor *)gridItemDetailTopLineColor;
-+ (NSColor *)gridItemDetailBottomLineColor;
+/** The star on a subscribed podcast, and the button that puts it there. */
++ (NSColor *)subscriptionColor;
 
 
 // MARK: - Player
@@ -51,6 +51,5 @@
  The same colour again, faint enough to read as a groove behind the filled part.
  */
 + (NSColor *)playerTrackColor;
-
 
 @end

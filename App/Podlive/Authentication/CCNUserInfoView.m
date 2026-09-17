@@ -9,8 +9,9 @@
 #import "NSImage+Podlive.h"
 #import "NSTextField+Tools.h"
 
-static const CGFloat kAvatarImageEdgeLength = 128.0;
-static const CGFloat kAvatarImageViewEdgeLength = 64.0;
+// One size for the picture and for the view that shows it. Two of them meant a 128 point image
+// drawn into a 64 point view, so only its middle was ever visible.
+static const CGFloat kAvatarEdgeLength = 64.0;
 
 @interface CCNUserInfoView ()
 @property (nonatomic, strong) NSImageView *avatar;
@@ -35,12 +36,13 @@ static const CGFloat kAvatarImageViewEdgeLength = 64.0;
 }
 
 - (void)setupUI {
-    let avatarImage = [NSImage anonymousAvatarWithSize:NSMakeSize(kAvatarImageEdgeLength, kAvatarImageEdgeLength)];
+    let avatarImage = [NSImage anonymousAvatarWithSize:NSMakeSize(kAvatarEdgeLength, kAvatarEdgeLength)];
     let avatar = [NSImageView imageViewWithImage:avatarImage];
     avatar.translatesAutoresizingMaskIntoConstraints = NO;
     avatar.wantsLayer = YES;
     avatar.imageFrameStyle = NSImageFrameNone;
-    avatar.layer.cornerRadius = kAvatarImageViewEdgeLength/2;
+    avatar.imageScaling = NSImageScaleProportionallyUpOrDown;
+    avatar.layer.cornerRadius = kAvatarEdgeLength/2;
     avatar.layer.masksToBounds = YES;
     avatar.layer.borderWidth = 2.0;
     avatar.layer.borderColor = NSColor.userLoggedOutStatusColor.CGColor;
@@ -125,7 +127,7 @@ static const CGFloat kAvatarImageViewEdgeLength = 64.0;
     [NSLayoutConstraint activateConstraints:@[
         [self.avatar.topAnchor constraintEqualToAnchor:self.avatar.superview.topAnchor constant:kOuterEdgeMargin],
         [self.avatar.centerXAnchor constraintEqualToAnchor:self.avatar.superview.centerXAnchor],
-        [self.avatar.widthAnchor constraintEqualToConstant:kAvatarImageViewEdgeLength],
+        [self.avatar.widthAnchor constraintEqualToConstant:kAvatarEdgeLength],
         [self.avatar.heightAnchor constraintEqualToAnchor:self.avatar.widthAnchor],
 
         [self.usernameLabel.topAnchor constraintEqualToAnchor:self.avatar.bottomAnchor constant:kOuterEdgeMargin],
