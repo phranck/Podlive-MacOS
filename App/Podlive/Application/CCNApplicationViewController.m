@@ -24,6 +24,7 @@
 #import "NSImage+Podlive.h"
 #import "NSImage+Tools.h"
 #import "NSString+UILabels.h"
+#import "NSView+Podlive.h"
 #import "NSViewController+Podlive.h"
 #import "NSWindow+Podlive.h"
 
@@ -55,6 +56,9 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
 @property (nonatomic, strong) CCNSearchViewController *searchViewController;
 @property (nonatomic, strong) NSLayoutConstraint *searchViewTopConstraint;
 
+@property (nonatomic, strong) NSVisualEffectView *frostedHeader;
+@property (nonatomic, strong) NSLayoutConstraint *frostedHeaderHeightConstraint;
+
 @property (nullable, nonatomic, strong) id playbackKeyMonitor;
 @end
 
@@ -82,6 +86,12 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
     [self.segmentedControl setEnabled:currentUserHasSubscribedChannels forSegment:CCNChannelFilterCriteriaSubscribed];
 }
 
+- (void)viewDidLayout {
+    [super viewDidLayout];
+
+    self.frostedHeaderHeightConstraint.constant = self.view.window.titlebarHeight;
+}
+
 - (void)dealloc {
     // -populateMainWindow in CCNApplicationDelegate builds a fresh controller whenever the main
     // window is gone, so the registrations of the previous one must go with it.
@@ -97,6 +107,11 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
 - (void)setupUI {
     self.gridViewController = CCNChannelGridViewController.viewController;
     [self.view addSubview:self.gridViewController.view];
+
+    // Sits where the title bar is and frosts the podcasts passing behind it, exactly as the player
+    // does. It goes in above the grid and below everything else, so the search bar slides over it.
+    self.frostedHeader = NSView.frostedBackgroundView;
+    [self.view addSubview:self.frostedHeader];
 
     self.playerViewController = CCNPlayerViewController.viewController;
     [self addChildViewController:self.playerViewController];
@@ -131,7 +146,18 @@ static const CGFloat kToolbarAvatarEdgeLength = 25.0;
         self.searchViewTopConstraint.constant = -kCCNSearchViewHeight;
     }
 
+    // How tall the title bar is only settles once the toolbar has, so the height is read back on every
+    // layout pass in -viewDidLayout rather than set here.
+    if (!self.frostedHeaderHeightConstraint) {
+        self.frostedHeaderHeightConstraint = [self.frostedHeader.heightAnchor constraintEqualToConstant:0.0];
+    }
+
     [NSLayoutConstraint activateConstraints:@[
+        [self.frostedHeader.topAnchor constraintEqualToAnchor:self.frostedHeader.superview.topAnchor],
+        [self.frostedHeader.leftAnchor constraintEqualToAnchor:self.frostedHeader.superview.leftAnchor],
+        [self.frostedHeader.rightAnchor constraintEqualToAnchor:self.frostedHeader.superview.rightAnchor],
+        self.frostedHeaderHeightConstraint,
+
         [self.gridViewController.view.topAnchor constraintEqualToAnchor:self.gridViewController.view.superview.topAnchor],
         [self.gridViewController.view.leftAnchor constraintEqualToAnchor:self.gridViewController.view.superview.leftAnchor],
         [self.gridViewController.view.rightAnchor constraintEqualToAnchor:self.gridViewController.view.superview.rightAnchor],

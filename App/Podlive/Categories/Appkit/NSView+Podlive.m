@@ -77,6 +77,16 @@
 
 // MARK: - Managing Views
 
++ (NSVisualEffectView *)frostedBackgroundView {
+    let frostedView = NSVisualEffectView.new;
+    frostedView.translatesAutoresizingMaskIntoConstraints = NO;
+    frostedView.material = NSVisualEffectMaterialHUDWindow;
+    frostedView.blendingMode = NSVisualEffectBlendingModeWithinWindow;
+    frostedView.state = NSVisualEffectStateActive;
+
+    return frostedView;
+}
+
 - (void)addVibrancyBlendingMode:(NSVisualEffectBlendingMode)mode {
     Class vibrantClass = [NSVisualEffectView class];
     if (vibrantClass) {

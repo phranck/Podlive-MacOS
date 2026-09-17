@@ -22,6 +22,11 @@
     _window.contentViewController = contentViewController;
     _window.delegate              = contentViewController;
     _window.titleVisibility       = NSWindowTitleHidden;
+
+    // The title bar draws no background of its own, so the frosted header in CCNApplicationViewController
+    // is what shows there. The system's own material blurs the desktop behind the window rather than the
+    // grid inside it, which is a different look from the player.
+    _window.titlebarAppearsTransparent = YES;
     _window.tabbingMode           = NSWindowTabbingModeDisallowed;
     _window.showsToolbarButton    = NO;
     _window.releasedWhenClosed    = NO;
