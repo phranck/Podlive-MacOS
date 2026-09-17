@@ -41,10 +41,9 @@ static const CGFloat kToolbarAvatarEdgeLength = 30.0;
 // AppKit has no control that draws a pill behind a symbol with its label centred underneath: a
 // segmented control has no labels below, and a toolbar item group places its labels against the group
 // rather than under each symbol, which leaves them visibly off to one side. So this draws it.
-static const CGFloat kFilterSymbolPointSize = 20.0;
-static const CGFloat kFilterPillWidth       = 60.0;
-static const CGFloat kFilterPillHeight      = 30.0;
-static const CGFloat kFilterLabelSpacing    = 2.0;
+static const CGFloat kFilterSymbolPointSize = 26.0;
+static const CGFloat kFilterPillWidth       = 66.0;
+static const CGFloat kFilterPillHeight      = 34.0;
 static const CGFloat kFilterSegmentSpacing  = 6.0;
 
 @interface CCNChannelFilterSegment : NSObject
@@ -81,11 +80,7 @@ static const CGFloat kFilterSegmentSpacing  = 6.0;
 - (NSSize)intrinsicContentSize {
     let width = (self.segments.count * kFilterPillWidth) + ((self.segments.count - 1) * kFilterSegmentSpacing);
 
-    return NSMakeSize(width, kFilterPillHeight + kFilterLabelSpacing + [self labelHeight]);
-}
-
-- (CGFloat)labelHeight {
-    return ceil([NSFont systemFontOfSize:NSFont.smallSystemFontSize].boundingRectForFont.size.height);
+    return NSMakeSize(width, kFilterPillHeight);
 }
 
 - (void)setSelectedCriteria:(CCNChannelFilterCriteria)selectedCriteria {
@@ -99,11 +94,20 @@ static const CGFloat kFilterSegmentSpacing  = 6.0;
 
 // Every segment is the same width, so the two sit evenly whatever their labels say.
 - (NSRect)pillRectForSegmentAtIndex:(NSInteger)index {
-    let contentHeight = kFilterPillHeight + kFilterLabelSpacing + [self labelHeight];
-    let contentTop = NSMidY(self.bounds) + contentHeight / 2;
     let originX = index * (kFilterPillWidth + kFilterSegmentSpacing);
 
-    return NSMakeRect(originX, contentTop - kFilterPillHeight, kFilterPillWidth, kFilterPillHeight);
+    return NSMakeRect(originX, NSMidY(self.bounds) - kFilterPillHeight / 2, kFilterPillWidth, kFilterPillHeight);
+}
+
+- (void)updateTrackingAreas {
+    [super updateTrackingAreas];
+    [self removeAllToolTips];
+
+    for (NSInteger index = 0; index < self.segments.count; index++) {
+        [self addToolTipRect:[self pillRectForSegmentAtIndex:index]
+                       owner:self.segments[index].label
+                    userData:NULL];
+    }
 }
 
 - (void)mouseUp:(NSEvent *)event {
@@ -124,8 +128,6 @@ static const CGFloat kFilterSegmentSpacing  = 6.0;
 }
 
 - (void)drawRect:(NSRect)dirtyRect {
-    let labelFont = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
-
     for (NSInteger index = 0; index < self.segments.count; index++) {
         let segment = self.segments[index];
         let pillRect = [self pillRectForSegmentAtIndex:index];
@@ -151,16 +153,6 @@ static const CGFloat kFilterSegmentSpacing  = 6.0;
                                     symbol.size.height);
         [symbol drawInRect:symbolRect];
 
-        let attributes = @{
-            NSFontAttributeName: labelFont,
-            NSForegroundColorAttributeName: symbolColor
-        };
-        let labelSize = [segment.label sizeWithAttributes:attributes];
-        let labelRect = NSMakeRect(NSMidX(pillRect) - labelSize.width / 2,
-                                   NSMinY(pillRect) - kFilterLabelSpacing - labelSize.height,
-                                   labelSize.width,
-                                   labelSize.height);
-        [segment.label drawInRect:labelRect withAttributes:attributes];
     }
 }
 
@@ -180,7 +172,6 @@ static const CGFloat kFilterSegmentSpacing  = 6.0;
 @property (nonatomic, readonly) CCNLoginLogoutButtonAction authenticateButtonLoggedOutStateAction;
 @property (nonatomic, readonly) CCNLoginLogoutButtonAction authenticateButtonLoggedInStateAction;
 @property (nonatomic, strong) CCNChannelFilterControl *channelFilterControl;
-@property (nonatomic, strong) NSTitlebarAccessoryViewController *titlebarSpacerViewController;
 
 @property (nonatomic, strong) NSPopover *userInfoPopover;
 @property (nonatomic, strong) CCNUserInfoViewController *userInfoViewController;
