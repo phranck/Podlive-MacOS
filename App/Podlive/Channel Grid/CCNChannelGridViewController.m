@@ -7,6 +7,7 @@
 #import "CCNChannelGridSectionHeaderView.h"
 #import "CCNChannelGridItemDetailView.h"
 #import "CCNChannelGridItem.h"
+#import "CCNChannelGridItemView.h"
 #import "CCNChannelGridFlowLayout.h"
 #import "CCNChannel.h"
 
@@ -28,6 +29,7 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
 
 
 @interface CCNChannelGridViewController () <NSCollectionViewDelegate, NSCollectionViewDataSource, CCNChannelGridItemDelegate, CCNChannelGridItemDetailViewDelegate>
+@property (nonatomic, strong) NSView *gridClipView;
 @property (nonatomic, strong) NSScrollView *scrollView;
 @property (nonatomic, strong) NSCollectionView *collectionView;
 
@@ -77,6 +79,21 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
     [super viewDidLoad];
 }
 
+// The window's corners are rounded, and the grid stops short of the bottom edge whilst reaching the
+// sides, so it is the two bottom corners of the grid that meet a curve. Rounding them by the same
+// figure the items take keeps a row being scrolled past from poking into the window's corner.
+- (void)viewDidLayout {
+    [super viewDidLayout];
+
+    // On a plain view of this controller's own rather than on the scroll view, because a scroll view
+    // manages the layers of its clip view for responsive scrolling and does not leave a rounding on
+    // them.
+    self.gridClipView.layer.cornerRadius = CCNGridClipCornerRadius(self.view.window);
+    self.gridClipView.layer.maskedCorners = (kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner);
+    self.gridClipView.layer.masksToBounds = YES;
+
+}
+
 // The scroller is inset along with the content, otherwise its knob ends up under the player where
 // nobody can reach it.
 - (void)setTopInset:(CGFloat)topInset bottomInset:(CGFloat)bottomInset {
@@ -122,6 +139,16 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
     self.scrollView = scrollView;
 
 
+    let gridClipView = NSView.new;
+    gridClipView.translatesAutoresizingMaskIntoConstraints = NO;
+    gridClipView.wantsLayer = YES;
+
+    // The view's own property rather than the layer's masksToBounds. AppKit writes this onto the layer
+    // on every display pass, so a layer told to mask directly is told not to again a moment later.
+    gridClipView.clipsToBounds = YES;
+    self.gridClipView = gridClipView;
+
+
     NSCollectionView *collectionView = NSCollectionView.new;
     collectionView.wantsLayer = YES;
     collectionView.collectionViewLayout = CCNChannelGridFlowLayout.new;
@@ -141,17 +168,34 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
 
 
     self.scrollView.documentView = self.collectionView;
-    [self.view addSubview:self.scrollView];
+    [self.view addSubview:self.gridClipView];
+    [self.gridClipView addSubview:self.scrollView];
 }
 
 // The scroll view fills the window edge to edge and never moves. What the title bar and the player
 // need is kept as content insets instead, in -updateContentInsets.
 - (void)setupConstraints {
     [NSLayoutConstraint activateConstraints:@[
-        [self.scrollView.topAnchor constraintEqualToAnchor:self.scrollView.superview.topAnchor],
-        [self.scrollView.bottomAnchor constraintEqualToAnchor:self.scrollView.superview.bottomAnchor],
-        [self.scrollView.leftAnchor constraintEqualToAnchor:self.scrollView.superview.leftAnchor],
-        [self.scrollView.rightAnchor constraintEqualToAnchor:self.scrollView.superview.rightAnchor],
+        [self.gridClipView.topAnchor constraintEqualToAnchor:self.gridClipView.superview.topAnchor],
+        // The same distance from the window on three sides, which is what lets the rounding below be
+        // concentric with the window's own corner. Only the top is left flush, because the grid passes
+        // behind the title bar there on purpose.
+        //
+        // It sits on the scroll view rather than on this controller's view, because that view carries
+        // the vibrant backdrop and shortening it would leave the window's own colour showing as a
+        // stripe. A section inset would not do it either: that belongs to the content, so it shows at
+        // the end of the list and nowhere else, whilst a row being scrolled past runs into the edge.
+        [self.gridClipView.bottomAnchor constraintEqualToAnchor:self.gridClipView.superview.bottomAnchor
+                                                       constant:-kCCNGridEdgePadding],
+        [self.gridClipView.leftAnchor constraintEqualToAnchor:self.gridClipView.superview.leftAnchor
+                                                     constant:kCCNGridClipInset],
+        [self.gridClipView.rightAnchor constraintEqualToAnchor:self.gridClipView.superview.rightAnchor
+                                                      constant:-kCCNGridClipInset],
+
+        [self.scrollView.topAnchor constraintEqualToAnchor:self.gridClipView.topAnchor],
+        [self.scrollView.bottomAnchor constraintEqualToAnchor:self.gridClipView.bottomAnchor],
+        [self.scrollView.leftAnchor constraintEqualToAnchor:self.gridClipView.leftAnchor],
+        [self.scrollView.rightAnchor constraintEqualToAnchor:self.gridClipView.rightAnchor],
     ]];
 }
 

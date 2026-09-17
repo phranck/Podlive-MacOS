@@ -50,7 +50,15 @@ NSCollectionViewSupplementaryElementKind const CCNSelectedItemFrameKeyPath      
     self = [super init];
     if (!self) return nil;
 
-    self.sectionInset            = NSEdgeInsetsMake(kSectionInsetYPadding, kSectionInsetXPadding, kSectionInsetYPadding, kSectionInsetXPadding);
+    // The gap under the title bar at the top, and at the sides the part of the window's padding the
+    // clip does not keep. Those two add up to kCCNGridEdgePadding, so the covers stand where they
+    // always did whilst the clip sits far enough out for the badge on the last column to keep its
+    // circle. Nothing at the bottom, where the clip alone holds the full padding: a row scrolling past
+    // is cut at the clip's edge, so that edge is the gap the eye sees and no inset can stand in for it.
+    self.sectionInset            = NSEdgeInsetsMake(kCCNGridEdgePadding,
+                                                    kCCNSubscribeBadgeOverhang,
+                                                    0.0,
+                                                    kCCNSubscribeBadgeOverhang);
     self.minimumInteritemSpacing = kGridItemPadding;
     self.minimumLineSpacing      = kLinePadding;
     self.itemSize                = NSMakeSize(kGridItemWidth, kGridItemHeight);
