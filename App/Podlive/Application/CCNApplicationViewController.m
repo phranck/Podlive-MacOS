@@ -9,8 +9,6 @@
 #import "CCNPlayerViewController.h"
 #import "CCNUserInfoViewController.h"
 #import "CCNAuthViewController.h"
-#import "CCNSearchViewController.h"
-#import "CCNSearchViewController_Private.h"
 #import "CCNLoginLogoutButton.h"
 
 #import "CCNPreferencesWindowController.h"
@@ -33,8 +31,14 @@
 
 typedef void(^CCNLoginLogoutButtonAction)(__kindof NSButton *actionButton);
 
-// The toolbar avatar is a fixed size because it sits in a toolbar item that never resizes.
-static const CGFloat kToolbarAvatarEdgeLength = 30.0;
+// Everything in the title bar stands this tall: the two filter pills, the search button and the
+// avatar. The pill is the reference and the other two take their size from it, so the bar reads as one
+// row of controls rather than as three things that happen to sit beside each other.
+static const CGFloat kToolbarItemHeight = 34.0;
+
+// How finely the player's arrival is handed to Core Animation. At this many the step between two
+// samples is under a tenth of a point, which is less than a screen can draw.
+static const NSUInteger kPlayerArrivalSampleCount = 240;
 
 #pragma mark - CCNChannelFilterControl
 
@@ -43,12 +47,11 @@ static const CGFloat kToolbarAvatarEdgeLength = 30.0;
 // rather than under each symbol, which leaves them visibly off to one side. So this draws it.
 static const CGFloat kFilterSymbolPointSize = 24.0;
 static const CGFloat kFilterPillWidth       = 66.0;
-static const CGFloat kFilterPillHeight      = 34.0;
 static const CGFloat kFilterSegmentSpacing  = 6.0;
 
 @interface CCNChannelFilterSegment : NSObject
 @property (nonatomic, assign) CCNChannelFilterCriteria criteria;
-@property (nonatomic, strong) NSImage *symbol;
+@property (nonatomic, copy) NSString *symbolName;
 @property (nonatomic, copy) NSString *label;
 @property (nonatomic, assign) BOOL enabled;
 @end
@@ -80,7 +83,7 @@ static const CGFloat kFilterSegmentSpacing  = 6.0;
 - (NSSize)intrinsicContentSize {
     let width = (self.segments.count * kFilterPillWidth) + ((self.segments.count - 1) * kFilterSegmentSpacing);
 
-    return NSMakeSize(width, kFilterPillHeight);
+    return NSMakeSize(width, kToolbarItemHeight);
 }
 
 - (void)setSelectedCriteria:(CCNChannelFilterCriteria)selectedCriteria {
@@ -96,7 +99,7 @@ static const CGFloat kFilterSegmentSpacing  = 6.0;
 - (NSRect)pillRectForSegmentAtIndex:(NSInteger)index {
     let originX = index * (kFilterPillWidth + kFilterSegmentSpacing);
 
-    return NSMakeRect(originX, NSMidY(self.bounds) - kFilterPillHeight / 2, kFilterPillWidth, kFilterPillHeight);
+    return NSMakeRect(originX, NSMidY(self.bounds) - kToolbarItemHeight / 2, kFilterPillWidth, kToolbarItemHeight);
 }
 
 - (void)updateTrackingAreas {
@@ -145,13 +148,10 @@ static const CGFloat kFilterSegmentSpacing  = 6.0;
                            ? (isSelected ? NSColor.labelColor : NSColor.secondaryLabelColor)
                            : NSColor.tertiaryLabelColor);
 
-        // The size has to be applied together with the colour. Handing a symbol a colour configuration
-        // on its own replaces everything it was configured with, and it falls back to the default size.
-        let sizeConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:kFilterSymbolPointSize
-                                                                               weight:NSFontWeightRegular];
-        let configuration = [sizeConfiguration configurationByApplyingConfiguration:
-                             [NSImageSymbolConfiguration configurationWithHierarchicalColor:symbolColor]];
-        let symbol = [segment.symbol imageWithSymbolConfiguration:configuration];
+        let symbol = [NSImage hierarchicalSymbolNamed:segment.symbolName
+                                            pointSize:kFilterSymbolPointSize
+                                                color:symbolColor
+                                          description:segment.label];
         let symbolRect = NSMakeRect(NSMidX(pillRect) - symbol.size.width / 2,
                                     NSMidY(pillRect) - symbol.size.height / 2,
                                     symbol.size.width,
@@ -164,7 +164,287 @@ static const CGFloat kFilterSegmentSpacing  = 6.0;
 @end
 
 
-@interface CCNApplicationViewController () <NSPopoverDelegate, NSToolbarDelegate, NSMenuItemValidation, CCNUserInfoViewDelegate, CCNSearchViewControllerDelegate>
+#pragma mark - CCNToolbarSearchControl
+
+// Open, the control is wide enough for a podcast name and still leaves the filter in the middle of the
+// title bar. Shut, it is as wide as it is tall, which is what makes it a round button.
+static const CGFloat kToolbarSearchOpenWidth    = 200.0;
+static const CGFloat kSearchSymbolPointSize     = 18.0;
+static const CGFloat kSearchSymbolLeftInset     = 10.0;
+static const CGFloat kSearchTextGap             = 8.0;
+
+static NSString *const kSearchSymbolName = @"waveform.badge.magnifyingglass";
+
+/**
+ The round button in the title bar that opens sideways into a search field.
+
+ Shut it holds nothing but its symbol, and the text field is not on screen at all. A click on it, or
+ Command-F, widens it and brings the field with it.
+
+ It draws itself rather than being an NSSearchField, because a search field brings its own bezel, which
+ on this system is glass, and its own idea of how wide it is, which is two points either side of
+ whatever it is asked for. Neither leaves a circle that matches the pills beside it.
+ */
+@interface CCNToolbarSearchControl : NSButton
+
+@property (nonatomic, readonly, getter=isOpen) BOOL open;
+
+/** Where what is typed goes. It is hidden whilst the control is shut. */
+@property (nonatomic, readonly) NSTextField *textField;
+
+/** Opens the control and puts the caret in the field. */
+- (void)beginSearchInteraction;
+
+/** Shuts it again, or opens it without the caret following. */
+- (void)setOpen:(BOOL)open animated:(BOOL)animated;
+
+@end
+
+
+@interface CCNToolbarSearchControl ()
+@property (nonatomic, strong) NSLayoutConstraint *widthConstraint;
+@property (nonatomic, strong) NSImage *symbol;
+@property (nonatomic, assign) NSRect symbolInk;
+
+// Whilst it is opening, the width is stepped once per frame rather than handed to an animator.
+@property (nonatomic, strong) CADisplayLink *openingLink;
+@property (nonatomic, assign) CFTimeInterval openingBegan;
+@property (nonatomic, assign) CGFloat openingFromWidth;
+@property (nonatomic, copy) void (^openingCompletion)(void);
+@end
+
+@implementation CCNToolbarSearchControl
+
+- (instancetype)init {
+    self = [super initWithFrame:NSZeroRect];
+    if (!self) return nil;
+
+    self.translatesAutoresizingMaskIntoConstraints = NO;
+
+    // A button rather than a plain view, and the difference is not cosmetic. A toolbar wraps an item
+    // holding a plain view in a glass platter of its own, which is a capsule two points taller than
+    // the item and drawn behind whatever the item draws. Around a round button that capsule reads as
+    // an egg. An item holding a button is left alone, which is why the avatar has never had one.
+    self.bordered = NO;
+    self.title = @"";
+
+    let textField = NSTextField.new;
+    textField.bezeled = NO;
+    textField.drawsBackground = NO;
+    textField.focusRingType = NSFocusRingTypeNone;
+    textField.font = [NSFont systemFontOfSize:NSFont.systemFontSize];
+    // Dimmer than the placeholder colour a text field reaches for on its own, so it sits behind the
+    // symbol rather than beside it in weight.
+    textField.placeholderAttributedString = [[NSAttributedString alloc]
+        initWithString:NSLocalizedString(@"Search podcasts", @"Search Field Placeholder")
+            attributes:@{ NSForegroundColorAttributeName: NSColor.tertiaryLabelColor,
+                          NSFontAttributeName: [NSFont systemFontOfSize:NSFont.systemFontSize] }];
+    textField.hidden = YES;
+    _textField = textField;
+    [self addSubview:textField];
+
+    self.widthConstraint = [self.widthAnchor constraintEqualToConstant:kToolbarItemHeight];
+    [NSLayoutConstraint activateConstraints:@[
+        self.widthConstraint,
+        [self.heightAnchor constraintEqualToConstant:kToolbarItemHeight]
+    ]];
+
+    [self rebuildSymbol];
+
+    return self;
+}
+
+// MARK: - Opening and shutting
+
+- (void)beginSearchInteraction {
+    if (self.isOpen) {
+        [self.window makeFirstResponder:self.textField];
+        return;
+    }
+
+    // The field comes in at the end rather than travelling with the animation: it has nowhere to sit
+    // whilst the pill is still a circle, and a view that is hidden cannot take the caret.
+    @weakify(self);
+    [self setOpen:YES animated:YES completion:^{
+        @strongify(self);
+        self.textField.hidden = NO;
+        [self.window makeFirstResponder:self.textField];
+    }];
+}
+
+- (void)setOpen:(BOOL)open animated:(BOOL)animated {
+    [self setOpen:open animated:animated completion:nil];
+}
+
+- (void)setOpen:(BOOL)open animated:(BOOL)animated completion:(void (^)(void))completion {
+    if (_open == open) {
+        if (completion) {
+            completion();
+        }
+        return;
+    }
+
+    _open = open;
+    [self setNeedsDisplay:YES];
+
+    // Shutting whilst it is still opening drops what was to happen once it had opened, which is the
+    // caret going into a field that is on its way off screen again.
+    [self endOpening];
+
+    if (!open) {
+        self.textField.hidden = YES;
+    }
+
+    let targetWidth = (open ? kToolbarSearchOpenWidth : kToolbarItemHeight);
+
+    if (!animated) {
+        self.widthConstraint.constant = targetWidth;
+        if (completion) {
+            completion();
+        }
+        return;
+    }
+
+    if (open) {
+        [self beginOpeningWithCompletion:completion];
+        return;
+    }
+
+    @weakify(self);
+    [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
+        context.duration = kCCNDepartureDuration;
+        context.timingFunction = CCNDepartureCurve();
+
+        @strongify(self);
+        self.widthConstraint.animator.constant = targetWidth;
+
+    } completionHandler:completion];
+}
+
+// It opens on the same spring the player rises on, and for the same reason it cannot be handed to an
+// animator: what travels here is the width, and a constraint stops dead at its new value. So the
+// constant is stepped in time with the display instead.
+- (void)beginOpeningWithCompletion:(void (^)(void))completion {
+    self.openingFromWidth = self.widthConstraint.constant;
+    self.openingBegan = 0.0;
+    self.openingCompletion = completion;
+
+    self.openingLink = [self displayLinkWithTarget:self selector:@selector(stepOpening:)];
+    [self.openingLink addToRunLoop:NSRunLoop.currentRunLoop forMode:NSRunLoopCommonModes];
+}
+
+- (void)stepOpening:(CADisplayLink *)link {
+    if (self.openingBegan == 0.0) {
+        self.openingBegan = link.timestamp;
+    }
+
+    let elapsed = link.timestamp - self.openingBegan;
+    let settled = (elapsed >= kCCNArrivalDuration);
+    let remainder = (settled ? 0.0 : CCNArrivalRemainder(elapsed));
+
+    self.widthConstraint.constant = kToolbarSearchOpenWidth - ((kToolbarSearchOpenWidth - self.openingFromWidth) * remainder);
+
+    // The field comes in the moment the pill first has room for it, which is a good deal before the
+    // spring has stopped moving: what is left by then is the overshoot coming back, and text that
+    // rides that back in reads better than a caret arriving a third of a second after the click.
+    if (remainder <= 0.0 && self.openingCompletion) {
+        let completion = self.openingCompletion;
+        self.openingCompletion = nil;
+        completion();
+    }
+
+    if (settled) {
+        [self endOpening];
+    }
+}
+
+- (void)endOpening {
+    [self.openingLink invalidate];
+    self.openingLink = nil;
+    self.openingCompletion = nil;
+}
+
+// A symbol holds the colour it was made with, so it is built again whenever the appearance changes
+// rather than once and for all. Where its ink sits inside it is measured at the same time, because
+// that is what the drawing below centres and it costs a bitmap to find out.
+- (void)rebuildSymbol {
+    self.symbol = [NSImage hierarchicalSymbolNamed:kSearchSymbolName
+                                         pointSize:kSearchSymbolPointSize
+                                             color:NSColor.labelColor
+                                       description:NSLocalizedString(@"Search podcasts", @"Search Field Placeholder")];
+    self.symbolInk = self.symbol.inkBounds;
+
+    [self setNeedsLayout:YES];
+    [self setNeedsDisplay:YES];
+}
+
+- (void)viewDidChangeEffectiveAppearance {
+    [super viewDidChangeEffectiveAppearance];
+
+    [self rebuildSymbol];
+}
+
+- (void)mouseDown:(NSEvent *)event {
+    [self beginSearchInteraction];
+}
+
+// MARK: - Layout and drawing
+
+// The symbol sits in the middle of the button whilst it is one, and against the left edge once there
+// is a field beside it. In between it follows the width, so it slides across rather than jumping.
+//
+// What gets placed is the ink rather than the image around it. This symbol's ink stands a point higher
+// in its image than it does low, and centring the image therefore leaves a point more space under the
+// glyph than over it, which is enough to make a round button read as an egg.
+- (NSRect)symbolRect {
+    let travel = kToolbarSearchOpenWidth - kToolbarItemHeight;
+    let progress = MIN(MAX((travel > 0.0 ? (NSWidth(self.bounds) - kToolbarItemHeight) / travel : 0.0), 0.0), 1.0);
+
+    let centredInkX = NSMidX(self.bounds);
+    let insetInkX = NSMinX(self.bounds) + kSearchSymbolLeftInset + NSWidth(self.symbolInk) / 2;
+    let inkCentre = NSMakePoint(centredInkX + ((insetInkX - centredInkX) * progress), NSMidY(self.bounds));
+
+    return NSMakeRect(inkCentre.x - NSMidX(self.symbolInk),
+                      inkCentre.y - NSMidY(self.symbolInk),
+                      self.symbol.size.width,
+                      self.symbol.size.height);
+}
+
+// Where the ink ends, which is what the field beside it keeps its distance from.
+- (CGFloat)symbolInkMaxX {
+    return NSMinX(self.symbolRect) + NSMaxX(self.symbolInk);
+}
+
+// The field is given the height its line needs and no more, so centring the box centres the text. It
+// is laid out on every pass, which is what carries it along whilst the pill is still widening.
+- (void)layout {
+    [super layout];
+
+    let lineHeight = ceil(self.textField.font.ascender - self.textField.font.descender + self.textField.font.leading);
+    let originX = self.symbolInkMaxX + kSearchTextGap;
+    let maxX = NSMaxX(self.bounds) - kSearchSymbolLeftInset;
+
+    self.textField.frame = NSMakeRect(originX,
+                                      NSMidY(self.bounds) - lineHeight / 2,
+                                      MAX(0.0, maxX - originX),
+                                      lineHeight);
+}
+
+// The same pill the filter draws, at the same height, so the two read as one row of controls.
+- (void)drawRect:(NSRect)dirtyRect {
+    let pillPath = [NSBezierPath bezierPathWithRoundedRect:self.bounds
+                                                   xRadius:NSHeight(self.bounds) / 2
+                                                   yRadius:NSHeight(self.bounds) / 2];
+    [NSColor.unemphasizedSelectedContentBackgroundColor setFill];
+    [pillPath fill];
+
+    [self.symbol drawInRect:self.symbolRect];
+}
+
+@end
+
+
+@interface CCNApplicationViewController () <NSPopoverDelegate, NSToolbarDelegate, NSMenuItemValidation, NSTextFieldDelegate, CCNUserInfoViewDelegate>
 @property (nonatomic, strong) CCNPlayerViewController *playerViewController;
 @property (nonatomic, strong) NSLayoutConstraint *playerViewBottomConstraint;
 @property (nonatomic, strong) CCNChannelGridViewController *gridViewController;
@@ -177,16 +457,13 @@ static const CGFloat kFilterSegmentSpacing  = 6.0;
 @property (nonatomic, readonly) CCNLoginLogoutButtonAction authenticateButtonLoggedOutStateAction;
 @property (nonatomic, readonly) CCNLoginLogoutButtonAction authenticateButtonLoggedInStateAction;
 @property (nonatomic, strong) CCNChannelFilterControl *channelFilterControl;
+@property (nonatomic, strong) CCNToolbarSearchControl *searchControl;
 
 @property (nonatomic, strong) NSPopover *userInfoPopover;
 @property (nonatomic, strong) CCNUserInfoViewController *userInfoViewController;
 
-@property (nonatomic, strong) CCNSearchViewController *searchViewController;
-@property (nonatomic, strong) NSLayoutConstraint *searchViewTopConstraint;
-
 @property (nonatomic, strong) NSVisualEffectView *frostedHeader;
 @property (nonatomic, strong) NSLayoutConstraint *frostedHeaderBottomConstraint;
-@property (nonatomic, assign) CGFloat searchBarInset;
 @property (nonatomic, assign) CGFloat playerInset;
 
 @property (nullable, nonatomic, strong) id playbackKeyMonitor;
@@ -244,8 +521,7 @@ static const CGFloat kFilterSegmentSpacing  = 6.0;
 - (void)viewDidLayout {
     [super viewDidLayout];
 
-    [self.gridViewController setTopInset:NSHeight(self.frostedHeader.frame) + self.searchBarInset
-                             bottomInset:self.playerInset];
+    [self.gridViewController setTopInset:NSHeight(self.frostedHeader.frame) bottomInset:self.playerInset];
 }
 
 - (void)dealloc {
@@ -265,18 +541,13 @@ static const CGFloat kFilterSegmentSpacing  = 6.0;
     [self.view addSubview:self.gridViewController.view];
 
     // Sits where the title bar is and frosts the podcasts passing behind it, exactly as the player
-    // does. It goes in above the grid and below everything else, so the search bar slides over it.
+    // does. It goes in above the grid and below everything else.
     self.frostedHeader = NSView.frostedBackgroundView;
     [self.view addSubview:self.frostedHeader];
 
     self.playerViewController = CCNPlayerViewController.viewController;
     [self addChildViewController:self.playerViewController];
     [self.view addSubview:self.playerViewController.view];
-    
-    self.searchViewController = CCNSearchViewController.viewController;
-    self.searchViewController.delegate = self;
-    [self addChildViewController:self.searchViewController];
-    [self.view addSubview:self.searchViewController.view];
 }
 
 - (void)setupNotifications {
@@ -297,11 +568,6 @@ static const CGFloat kFilterSegmentSpacing  = 6.0;
         self.playerViewBottomConstraint.constant = kCCNPlayerViewHeight;
     }
 
-    if (!self.searchViewTopConstraint) {
-        self.searchViewTopConstraint = [self.searchViewController.view.topAnchor constraintEqualToAnchor:self.searchViewController.view.superview.topAnchor];
-        self.searchViewTopConstraint.constant = -kCCNSearchViewHeight;
-    }
-
     // The header's bottom is pinned to the window's content layout guide in -viewDidAppear, which is
     // what makes it exactly as tall as the title bar and keeps it that way.
     [NSLayoutConstraint activateConstraints:@[
@@ -318,13 +584,8 @@ static const CGFloat kFilterSegmentSpacing  = 6.0;
         [self.playerViewController.view.leftAnchor constraintEqualToAnchor:self.playerViewController.view.superview.leftAnchor constant:kOuterEdgeMargin],
         [self.playerViewController.view.rightAnchor constraintEqualToAnchor:self.playerViewController.view.superview.rightAnchor constant:-kOuterEdgeMargin],
         [self.playerViewController.view.heightAnchor constraintEqualToConstant:kCCNPlayerViewHeight],
-        
-        [self.searchViewController.view.leftAnchor constraintEqualToAnchor:self.searchViewController.view.superview.leftAnchor],
-        [self.searchViewController.view.rightAnchor constraintEqualToAnchor:self.searchViewController.view.superview.rightAnchor],
-        [self.searchViewController.view.heightAnchor constraintEqualToConstant:kCCNSearchViewHeight],
 
-        self.playerViewBottomConstraint,
-        self.searchViewTopConstraint
+        self.playerViewBottomConstraint
     ]];
 }
 
@@ -339,17 +600,13 @@ static const CGFloat kFilterSegmentSpacing  = 6.0;
     all.criteria = CCNChannelFilterCriteriaAvailable;
     all.label = NSLocalizedString(@"All", @"Toolbar label, every podcast");
     all.enabled = YES;
-    all.symbol = [NSImage hierarchicalSymbolNamed:@"square.grid.3x3.topleft.filled"
-                                        pointSize:kFilterSymbolPointSize
-                                      description:all.label];
+    all.symbolName = @"square.grid.3x3.topleft.filled";
 
     let subscribed = CCNChannelFilterSegment.new;
     subscribed.criteria = CCNChannelFilterCriteriaSubscribed;
     subscribed.label = NSLocalizedString(@"Subscribed", @"Toolbar label, the podcasts this account follows");
     subscribed.enabled = PFUser.currentUser.hasSubscribedChannels;
-    subscribed.symbol = [NSImage hierarchicalSymbolNamed:@"star.square.on.square"
-                                               pointSize:kFilterSymbolPointSize
-                                             description:subscribed.label];
+    subscribed.symbolName = @"star.square.on.square";
 
     @weakify(self);
     _channelFilterControl = [[CCNChannelFilterControl alloc] initWithSegments:@[ all, subscribed ]];
@@ -376,11 +633,23 @@ static const CGFloat kFilterSegmentSpacing  = 6.0;
     self.channelFilterControl.selectedCriteria = criteria;
 }
 
+- (CCNToolbarSearchControl *)searchControl {
+    if (_searchControl) {
+        return _searchControl;
+    }
+
+    _searchControl = CCNToolbarSearchControl.new;
+    _searchControl.textField.delegate = self;
+
+    return _searchControl;
+}
+
 - (NSArray<NSString *> *)defaultToolbarItemIdentifiers {
     return @[
         NSToolbarFlexibleSpaceItemIdentifier,
         kCCNChannelFilterIdentifier,
         NSToolbarFlexibleSpaceItemIdentifier,
+        kCCNToolbarSearchFieldIdentifier,
         kCCNToolbarLoginButtonIdentifier,
     ];
 }
@@ -439,7 +708,7 @@ static const CGFloat kFilterSegmentSpacing  = 6.0;
 // The toolbar avatar is built at first draw, on login and on logout, and all three need the same
 // size. Two of them also need the muted tint that says nobody is signed in.
 - (NSImage *)toolbarAvatarPlaceholder {
-    return [NSImage anonymousAvatarWithSize:NSMakeSize(kToolbarAvatarEdgeLength, kToolbarAvatarEdgeLength)];
+    return [NSImage anonymousAvatarWithSize:NSMakeSize(kToolbarItemHeight, kToolbarItemHeight)];
 }
 
 - (NSImage *)loggedOutToolbarAvatar {
@@ -527,15 +796,42 @@ static const CGFloat kFilterSegmentSpacing  = 6.0;
     self.playerInset = (playerBarVisible ? kCCNPlayerViewHeight + (2 * kOuterEdgeMargin) : 0.0);
     [self.view setNeedsLayout:YES];
 
-    @weakify(self);
-    [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
-        context.duration = 0.25;
-        context.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+    let playerView = self.playerViewController.view;
+    let travel = kCCNPlayerViewHeight + kOuterEdgeMargin;
 
-        @strongify(self);
-        self.playerViewBottomConstraint.animator.constant = newConstant;
+    if (!playerBarVisible) {
+        @weakify(self);
+        [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
+            context.duration = kCCNDepartureDuration;
+            context.timingFunction = CCNDepartureCurve();
 
-    } completionHandler:nil];
+            @strongify(self);
+            self.playerViewBottomConstraint.animator.constant = newConstant;
+
+        } completionHandler:nil];
+
+        return;
+    }
+
+    // The constraint is moved without animating and the travel is done by the layer instead, which is
+    // what leaves the spring somewhere it can overshoot.
+    self.playerViewBottomConstraint.constant = newConstant;
+    [self.view layoutSubtreeIfNeeded];
+
+    // Core Animation animates keyframes and knows no curve of this shape, so the curve is handed to it
+    // as a list of where the player stands at even moments along the way.
+    let rise = [CAKeyframeAnimation animationWithKeyPath:@"transform.translation.y"];
+    let positions = [NSMutableArray arrayWithCapacity:kPlayerArrivalSampleCount];
+    for (NSNumber *remainder in CCNArrivalRemainderSamples(kPlayerArrivalSampleCount)) {
+        [positions addObject:@(-travel * remainder.doubleValue)];
+    }
+
+    rise.values = positions;
+    rise.duration = kCCNArrivalDuration;
+    rise.calculationMode = kCAAnimationLinear;
+
+    playerView.wantsLayer = YES;
+    [playerView.layer addAnimation:rise forKey:@"CCNPlayerArrival"];
 }
 
 // MARK: - Playback Key
@@ -578,73 +874,50 @@ static const CGFloat kFilterSegmentSpacing  = 6.0;
 
 // MARK: - Search
 
-// Sent by the Find item in the Edit menu, so Command-F works whatever holds focus.
-- (void)showSearchBar:(id)sender {
-    if (self.searchViewController.isVisible) {
-        [self.searchViewController beginEditing];
-        return;
-    }
-
-    [self setSearchBarVisible:YES];
+// Sent by the Find item in the Edit menu, so Command-F reaches the field whatever holds focus.
+- (void)focusSearchField:(id)sender {
+    [self.searchControl beginSearchInteraction];
 }
 
-- (void)searchViewControllerWantsDismissal:(CCNSearchViewController *)searchViewController {
-    [self dismissSearchBar];
+// Empties the field, puts the grid back and shuts the pill. The term has to be cleared here, because
+// emptying the field in code is not an edit and never reaches -controlTextDidChange:.
+- (void)dismissSearchField {
+    self.searchControl.textField.stringValue = @"";
+    CCNChannelManager.sharedManager.searchTerm = nil;
+
+    [self.view.window makeFirstResponder:nil];
+    [self.searchControl setOpen:NO animated:YES];
 }
 
-// Escape reaches the controller through the responder chain, so it works whether or not the caret
-// still sits in the search field. An expanded channel gives way before the search bar does, because it
-// is the inner of the two, and a second Escape then closes the bar.
+// Escape reaches the controller through the responder chain and closes an expanded channel. Whilst the
+// caret sits in the search field the field editor answers it first, which is the delegate method below.
 - (void)cancelOperation:(id)sender {
-    if ([self.gridViewController collapseOpenDetailView]) {
-        return;
-    }
+    [self.gridViewController collapseOpenDetailView];
+}
 
-    if (self.searchViewController.isVisible) {
-        [self dismissSearchBar];
+// MARK: - NSTextFieldDelegate
+
+- (void)controlTextDidChange:(NSNotification *)note {
+    CCNChannelManager.sharedManager.searchTerm = self.searchControl.textField.stringValue;
+}
+
+// The field is left open whilst something is in it, however focus was lost. Shutting it there would
+// take a filtered grid and remove the one thing on screen that says why it is filtered.
+- (void)controlTextDidEndEditing:(NSNotification *)note {
+    if (self.searchControl.textField.stringValue.length == 0) {
+        [self.searchControl setOpen:NO animated:YES];
     }
 }
 
-- (void)dismissSearchBar {
-    [self.searchViewController reset];
-    [self setSearchBarVisible:NO];
-}
-
-// The bar slides down from behind the title bar and the podcasts pass behind it, as they do behind the
-// title bar and the player. The grid stays where it is and only the room to scroll the first row clear
-// of the bar changes.
-- (void)setSearchBarVisible:(BOOL)searchVisible {
-    if (self.searchViewController.isVisible == searchVisible) {
-        return;
+// Escape empties the field on its own, and the field editor keeps it for itself rather than passing it
+// on, so the rest of what Escape means for the search happens here.
+- (BOOL)control:(NSControl *)control textView:(NSTextView *)textView doCommandBySelector:(SEL)commandSelector {
+    if (commandSelector == @selector(cancelOperation:)) {
+        [self dismissSearchField];
+        return YES;
     }
 
-    self.searchViewController.isVisible = searchVisible;
-
-    // Hidden, the bar sits its own height above the window so the translucent toolbar cannot show it
-    // through. Visible, it sits directly below the title bar.
-    let newConstant = (searchVisible ? self.view.window.titlebarHeight : -kCCNSearchViewHeight);
-    self.searchBarInset = (searchVisible ? kCCNSearchViewHeight : 0.0);
-    [self.view setNeedsLayout:YES];
-
-    @weakify(self);
-    [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
-        context.duration = 0.25;
-        context.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
-
-        @strongify(self);
-        self.searchViewTopConstraint.animator.constant = newConstant;
-
-    } completionHandler:^{
-        @strongify(self);
-        if (searchVisible) {
-            [self.searchViewController beginEditing];
-        }
-        else {
-            // The field editor has to let go, otherwise it keeps taking key events for a bar that is
-            // no longer on screen.
-            [self.view.window makeFirstResponder:nil];
-        }
-    }];
+    return NO;
 }
 
 // MARK: - Actions
@@ -699,6 +972,9 @@ static const CGFloat kFilterSegmentSpacing  = 6.0;
 
     if ([itemIdentifier isEqualToString:kCCNChannelFilterIdentifier]) {
         toolbarItem.view = self.channelFilterControl;
+    }
+    else if ([itemIdentifier isEqualToString:kCCNToolbarSearchFieldIdentifier]) {
+        toolbarItem.view = self.searchControl;
     }
     else if ([itemIdentifier isEqualToString:kCCNToolbarLoginButtonIdentifier]) {
         toolbarItem.view = self.authenticateButton;

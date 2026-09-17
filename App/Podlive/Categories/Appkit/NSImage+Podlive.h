@@ -29,6 +29,23 @@ NS_ASSUME_NONNULL_BEGIN
                                   description:(NSString *)description;
 
 /**
+ The same symbol in a colour of your choosing.
+
+ A colour is baked into the image, so a caller whose colour follows the appearance builds the symbol
+ whilst drawing rather than keeping one.
+
+ @param symbolName  The SF Symbol name.
+ @param pointSize   How large to draw it.
+ @param color       The colour its layers are shaded from.
+ @param description What the symbol shows, read out by VoiceOver.
+ @return The symbol, or nil when this system carries no symbol under that name.
+ */
++ (nullable NSImage *)hierarchicalSymbolNamed:(NSString *)symbolName
+                                    pointSize:(CGFloat)pointSize
+                                        color:(NSColor *)color
+                                  description:(NSString *)description;
+
+/**
  A system symbol drawn in more than one colour.
 
  The colours are handed to the symbol's layers in order, so a symbol of two layers takes the first two.
@@ -66,6 +83,33 @@ NS_ASSUME_NONNULL_BEGIN
                              outlineColor:(NSColor *)outlineColor
                              outlineWidth:(CGFloat)outlineWidth
                               description:(NSString *)description;
+
+/**
+ The part of the image that carries ink, in the image's own coordinates.
+
+ A symbol does not fill the image it arrives in, and it is rarely centred in it either. Anything that
+ centres a symbol against something else centres this rather than the image, or the symbol sits off to
+ one side by however far the two differ.
+
+ @return The inked rectangle, or the whole image where nothing could be measured.
+ */
+@property (nonatomic, readonly) NSRect inkBounds;
+
+/**
+ The mark a subscription carries, in the one colouring it has everywhere it appears.
+
+ The button in a grid item's overlay and the badge on the corner of a cover are the same mark at two
+ sizes, so how it is drawn is decided here and neither of them repeats it.
+
+ @param symbolName  The SF Symbol name, which differs by the action offered: a thumb up to subscribe, a
+                    thumb down to unsubscribe.
+ @param pointSize   How large to draw it.
+ @param description What the symbol shows, read out by VoiceOver.
+ @return The symbol, or nil when this system carries no symbol under that name.
+ */
++ (nullable NSImage *)subscriptionSymbolNamed:(NSString *)symbolName
+                                    pointSize:(CGFloat)pointSize
+                                  description:(NSString *)description;
 
 @end
 

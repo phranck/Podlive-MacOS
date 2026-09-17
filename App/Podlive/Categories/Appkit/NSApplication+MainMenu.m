@@ -132,8 +132,8 @@
     // One Find item rather than the usual submenu, because the app searches its channel grid and not
     // a text view. -performFindPanelAction: would be the conventional action and is deliberately not
     // used: the field editor of the search field itself answers it first and would put Apple's find
-    // panel on screen instead. CCNApplicationViewController implements -showSearchBar:.
-    [menu addItemWithTitle:NSLocalizedString(@"Find", @"Main Menu Item Title") action:@selector(showSearchBar:) keyEquivalent:@"f"];
+    // panel on screen instead. CCNApplicationViewController implements -focusSearchField:.
+    [menu addItemWithTitle:NSLocalizedString(@"Find", @"Main Menu Item Title") action:@selector(focusSearchField:) keyEquivalent:@"f"];
 
     let menuItem = NSMenuItem.new;
     menuItem.submenu = menu;
