@@ -5,7 +5,7 @@
 
 // Picks which half of Parse.plist the app talks to: 1 is the staging server, 0 is production.
 // Anything that ships is built with 0.
-#define TESTSERVER 1
+#define TESTSERVER 0
 
 /**
  The shape the round things in the interface are drawn in: the avatar, the podcast covers and the
