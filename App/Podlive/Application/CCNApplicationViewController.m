@@ -41,7 +41,7 @@ static const CGFloat kToolbarAvatarEdgeLength = 30.0;
 // AppKit has no control that draws a pill behind a symbol with its label centred underneath: a
 // segmented control has no labels below, and a toolbar item group places its labels against the group
 // rather than under each symbol, which leaves them visibly off to one side. So this draws it.
-static const CGFloat kFilterSymbolPointSize = 26.0;
+static const CGFloat kFilterSymbolPointSize = 24.0;
 static const CGFloat kFilterPillWidth       = 66.0;
 static const CGFloat kFilterPillHeight      = 34.0;
 static const CGFloat kFilterSegmentSpacing  = 6.0;
@@ -145,8 +145,13 @@ static const CGFloat kFilterSegmentSpacing  = 6.0;
                            ? (isSelected ? NSColor.labelColor : NSColor.secondaryLabelColor)
                            : NSColor.tertiaryLabelColor);
 
-        let symbol = [segment.symbol imageWithSymbolConfiguration:
-                      [NSImageSymbolConfiguration configurationWithHierarchicalColor:symbolColor]];
+        // The size has to be applied together with the colour. Handing a symbol a colour configuration
+        // on its own replaces everything it was configured with, and it falls back to the default size.
+        let sizeConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:kFilterSymbolPointSize
+                                                                               weight:NSFontWeightRegular];
+        let configuration = [sizeConfiguration configurationByApplyingConfiguration:
+                             [NSImageSymbolConfiguration configurationWithHierarchicalColor:symbolColor]];
+        let symbol = [segment.symbol imageWithSymbolConfiguration:configuration];
         let symbolRect = NSMakeRect(NSMidX(pillRect) - symbol.size.width / 2,
                                     NSMidY(pillRect) - symbol.size.height / 2,
                                     symbol.size.width,
