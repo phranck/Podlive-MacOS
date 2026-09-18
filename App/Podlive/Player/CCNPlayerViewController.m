@@ -159,12 +159,12 @@
 - (void)installSpectrumHandler {
     if (!NSUserDefaults.standardUserDefaults.showsSpectrumAnalyzer) {
         self.player.spectrumHandler = nil;
-        self.contentView.spectrumView.hidden = YES;
+        [self.contentView setSpectrumVisible:NO];
         self.contentView.spectrumView.bands = @[];
         return;
     }
 
-    self.contentView.spectrumView.hidden = NO;
+    [self.contentView setSpectrumVisible:YES];
 
     @weakify(self);
     self.player.spectrumHandler = ^(NSArray<NSNumber *> *bands) {

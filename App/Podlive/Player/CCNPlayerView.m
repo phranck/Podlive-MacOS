@@ -12,6 +12,7 @@
 #import "CCNPlayerVolumeControl.h"
 #import "CCNPlayerImageView.h"
 #import "CCNPlayerTint.h"
+#import "CCNScrollingLabel.h"
 #import "CCNImageCache.h"
 
 #import "NSColor+Podlive.h"
@@ -32,6 +33,10 @@ static const CGFloat kShadowOffset  = 3.0;
 // How firmly the colour of what is playing is laid over the frosted glass.
 static const CGFloat kTintWashOpacity = 0.62;
 
+// How tall the analyser stands, centred in the bar. Taller than the room between the title and the top
+// edge it used to fill, and no longer tied to either, so the row of bars reads as a thing of its own.
+static const CGFloat kSpectrumHeight = 30.0;
+
 
 @interface CCNPlayerView ()
 @property (nonatomic) NSView *contentContainer;
@@ -39,11 +44,16 @@ static const CGFloat kTintWashOpacity = 0.62;
 @property (nonatomic) CCNPlayerImageView *listenerIcon;
 @property (nonatomic) CCNPlayerImageView *timeIcon;
 @property (nonatomic) NSTextField *listenerTextField;
-@property (nonatomic) NSTextField *titleTextField;
+@property (nonatomic) CCNScrollingLabel *titleLabel;
 @property (nonatomic) NSTextField *timeTextField;
 @property (nonatomic) CCNPlayerPlayPauseButton *playPauseButton;
 @property (nonatomic) CCNPlayerVolumeControl *volumeControl;
 @property (nonatomic) NSView *tintWash;
+
+// One of the two is in force at any moment: the title ends at the analyser whilst it is shown, and at
+// the play button whilst it is not.
+@property (nonatomic) NSLayoutConstraint *titleEndsAtSpectrum;
+@property (nonatomic) NSLayoutConstraint *titleEndsAtButtons;
 @end
 
 /**
@@ -225,11 +235,9 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
     [self.contentContainer addSubview:_volumeControl];
 
 
-    _titleTextField = [self defaultTextField];
-    _titleTextField.font = [NSFont fontWithName:NSFont.podliveMediumFontName size:18.0];
-    _titleTextField.cell.wraps = YES;
-    _titleTextField.cell.lineBreakMode = NSLineBreakByTruncatingTail;
-    [self.contentContainer addSubview:_titleTextField];
+    _titleLabel = CCNScrollingLabel.new;
+    _titleLabel.font = [NSFont fontWithName:NSFont.podliveMediumFontName size:18.0];
+    [self.contentContainer addSubview:_titleLabel];
 
 
     _spectrumView = CCNSpectrumView.new;
@@ -285,9 +293,8 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
         [self.playPauseButton.widthAnchor constraintEqualToConstant:self.playPauseButton.buttonSize.width],
         [self.playPauseButton.heightAnchor constraintEqualToAnchor:self.playPauseButton.widthAnchor],
 
-        [self.titleTextField.leftAnchor constraintEqualToAnchor:self.coverart.rightAnchor constant:kOuterEdgeMargin/2],
-        [self.titleTextField.rightAnchor constraintEqualToAnchor:self.playPauseButton.leftAnchor constant:-kInnerEdgeMargin],
-        [self.titleTextField.bottomAnchor constraintEqualToAnchor:self.titleTextField.superview.bottomAnchor constant:-kOuterEdgeMargin/2],
+        [self.titleLabel.leftAnchor constraintEqualToAnchor:self.coverart.rightAnchor constant:kOuterEdgeMargin/2],
+        [self.titleLabel.bottomAnchor constraintEqualToAnchor:self.titleLabel.superview.bottomAnchor constant:-kOuterEdgeMargin/2],
 
         // Symbol and text meet on the line the capitals stand between, not on the middles of their
         // boxes: a text field's box holds room for descenders that "12:34" never uses, so centring the
@@ -306,14 +313,31 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
         [self.listenerTextField.firstBaselineAnchor constraintEqualToAnchor:self.listenerIcon.centerYAnchor
                                                                    constant:self.listenerTextField.font.capHeight/2],
 
-        // The room left beside what is being counted, between it and the buttons. The bars stand on the
-        // line the title begins at and reach up to the top edge of the bar, so the strip is as tall as
-        // the bar allows rather than as tall as the row of figures it starts beside.
+        // The room left beside what is being counted, between it and the buttons, and in the middle of
+        // the bar rather than in its upper half.
         [self.spectrumView.leftAnchor constraintEqualToAnchor:self.listenerTextField.rightAnchor constant:kOuterEdgeMargin],
         [self.spectrumView.rightAnchor constraintEqualToAnchor:self.playPauseButton.leftAnchor constant:-kOuterEdgeMargin],
-        [self.spectrumView.topAnchor constraintEqualToAnchor:self.spectrumView.superview.topAnchor constant:kOuterEdgeMargin/2],
-        [self.spectrumView.bottomAnchor constraintEqualToAnchor:self.titleTextField.topAnchor],
+        [self.spectrumView.centerYAnchor constraintEqualToAnchor:self.spectrumView.superview.centerYAnchor],
+        [self.spectrumView.heightAnchor constraintEqualToConstant:kSpectrumHeight],
     ]];
+
+    // Held apart from the rest, because which of the two is in force changes whilst the bar is standing.
+    self.titleEndsAtSpectrum = [self.titleLabel.rightAnchor constraintEqualToAnchor:self.spectrumView.leftAnchor constant:-kInnerEdgeMargin];
+    self.titleEndsAtButtons = [self.titleLabel.rightAnchor constraintEqualToAnchor:self.playPauseButton.leftAnchor constant:-kInnerEdgeMargin];
+
+    [self setSpectrumVisible:!self.spectrumView.isHidden];
+}
+
+/**
+ Shows or hides the analyser, and gives the title the room that leaves.
+
+ @param visible Whether the analyser is being shown.
+ */
+- (void)setSpectrumVisible:(BOOL)visible {
+    self.spectrumView.hidden = !visible;
+
+    self.titleEndsAtSpectrum.active = visible;
+    self.titleEndsAtButtons.active = !visible;
 }
 
 // MARK: - Notifications
@@ -389,7 +413,7 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
     _channel = channel;
 
     self.timeTextField.stringValue = @"00:00:00";
-    [self.titleTextField setStringValue:self.channel.name animated:YES];
+    [self.titleLabel setStringValue:(self.channel.name ?: @"") animated:YES];
 
     @weakify(self);
     [NSImage loadFromURL:self.channel.coverartThumbnail200URL
@@ -426,7 +450,7 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
     self.timeIcon.tintColor                 = foregroundColor;
     self.listenerIcon.tintColor             = foregroundColor;
 
-    self.titleTextField.textColor           = foregroundColor;
+    self.titleLabel.textColor               = foregroundColor;
     self.listenerTextField.textColor        = foregroundColor;
     self.timeTextField.textColor            = foregroundColor;
 

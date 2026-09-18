@@ -18,4 +18,13 @@
 @property (nonatomic, readonly) NSTextField *timeTextField;
 @property (nonatomic, readonly) NSTextField *listenerTextField;
 
+/**
+ Shows or hides the analyser, and gives the title the room that leaves.
+
+ Asked for here rather than by hiding the view, because how much room the title has follows from it.
+
+ @param visible Whether the analyser is being shown.
+ */
+- (void)setSpectrumVisible:(BOOL)visible;
+
 @end

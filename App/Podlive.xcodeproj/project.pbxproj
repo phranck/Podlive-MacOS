@@ -12,6 +12,7 @@
 		1559A8095F4E0858C2F37935 /* CCNSegmentedControl.m in Sources */ = {isa = PBXBuildFile; fileRef = E29407B4A1FC6750803043C8 /* CCNSegmentedControl.m */; };
 		5A6AE5E9938944F5BD299E88 /* Notification Sounds in Resources */ = {isa = PBXBuildFile; fileRef = B4EA33A2F077FA0A3FC522C4 /* Notification Sounds */; };
 		64534663B50E1E47D8F2A457 /* CCNToolbarPillView.m in Sources */ = {isa = PBXBuildFile; fileRef = 9C8D390A840025C411487A0C /* CCNToolbarPillView.m */; };
+		7415565F0EB852C4D4D6096A /* CCNScrollingLabel.m in Sources */ = {isa = PBXBuildFile; fileRef = 18629F9444499AF643D70418 /* CCNScrollingLabel.m */; };
 		9C9F515D6BDD570C614CE8C2 /* CCNStatusMenuPanel.m in Sources */ = {isa = PBXBuildFile; fileRef = C81DE46A4B1305FEA03BC375 /* CCNStatusMenuPanel.m */; };
 		A413AFDC9145F0AC61A95BFD /* CCNStatusMenuCard.m in Sources */ = {isa = PBXBuildFile; fileRef = 975CD5D95C5F8D7E806EDCD0 /* CCNStatusMenuCard.m */; };
 		AB2623D60E23EBCEAAF0E1A4 /* CCNNotificationSound.m in Sources */ = {isa = PBXBuildFile; fileRef = F4E15A47248D1899925B77EC /* CCNNotificationSound.m */; };
@@ -115,6 +116,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		18629F9444499AF643D70418 /* CCNScrollingLabel.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = "Player Views/CCNScrollingLabel.m"; sourceTree = "<group>"; };
 		27749F07BD7C7061326E6822 /* CCNStatusItemController.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = CCNStatusItemController.m; sourceTree = "<group>"; };
 		35C4C7B460BE709A5F91838A /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.0.sdk/System/Library/Frameworks/Cocoa.framework; sourceTree = DEVELOPER_DIR; };
 		3B16AEC48C0D5260506F2B9E /* CCNStatusItemController.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = CCNStatusItemController.h; sourceTree = "<group>"; };
@@ -142,6 +144,7 @@
 		E29407B4A1FC6750803043C8 /* CCNSegmentedControl.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = CCNSegmentedControl.m; sourceTree = "<group>"; };
 		F3755656EB06A8F4ACEE441F /* CCNSpectrumView.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = "Player Views/CCNSpectrumView.h"; sourceTree = "<group>"; };
 		F4E15A47248D1899925B77EC /* CCNNotificationSound.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = CCNNotificationSound.m; sourceTree = "<group>"; };
+		F90785B3F5B030F594C45272 /* CCNScrollingLabel.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = "Player Views/CCNScrollingLabel.h"; sourceTree = "<group>"; };
 		FD0526CE1E6A216E00941EC0 /* CCNChannelGridSectionHeaderView.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = CCNChannelGridSectionHeaderView.h; sourceTree = "<group>"; };
 		FD0526CF1E6A216E00941EC0 /* CCNChannelGridSectionHeaderView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = CCNChannelGridSectionHeaderView.m; sourceTree = "<group>"; };
 		FD0722B61E5CEB35000A2860 /* main.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = main.m; sourceTree = "<group>"; };
@@ -427,6 +430,8 @@
 				FDE9F0201E79E18400D27FF6 /* CCNPlayerView.m */,
 				F3755656EB06A8F4ACEE441F /* CCNSpectrumView.h */,
 				C3E801BE11B519A613746B22 /* CCNSpectrumView.m */,
+				F90785B3F5B030F594C45272 /* CCNScrollingLabel.h */,
+				18629F9444499AF643D70418 /* CCNScrollingLabel.m */,
 			);
 			name = "Player Views";
 			sourceTree = "<group>";
@@ -1037,6 +1042,7 @@
 				A413AFDC9145F0AC61A95BFD /* CCNStatusMenuCard.m in Sources */,
 				9C9F515D6BDD570C614CE8C2 /* CCNStatusMenuPanel.m in Sources */,
 				14007EC7596BFFEF6B4405CB /* CCNPlayerTint.m in Sources */,
+				7415565F0EB852C4D4D6096A /* CCNScrollingLabel.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
