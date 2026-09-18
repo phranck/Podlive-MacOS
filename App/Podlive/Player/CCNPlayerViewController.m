@@ -54,6 +54,7 @@
 
     [self setupUI];
     [self setupNotifications];
+    [self takeUpWhateverIsPlaying];
 
     [super viewDidLoad];
 }
@@ -82,7 +83,13 @@
     };
 
 
-    self.player.volume = defaults.playerVolume;
+    // A player already playing keeps the level it is at, because a bar built whilst a podcast is running
+    // is a window being opened rather than a podcast being started. Only a player with nothing on takes
+    // the stored level.
+    if (!self.player.currentChannel) {
+        self.player.volume = defaults.playerVolume;
+    }
+
     self.contentView.volumeControl.slider.floatValue = self.player.volume;
     self.contentView.volumeControl.slider.actionHandler = ^(CCNPlayerVolumeSlider *slider) {
         @strongify(self);
@@ -97,6 +104,21 @@
                 break;
         }
     };
+}
+
+// What is playing is asked for rather than waited for. A bar built after a podcast was started from the
+// menu bar hears nothing about it, because the notification that puts a podcast on the bar was sent
+// before this controller existed.
+- (void)takeUpWhateverIsPlaying {
+    let channel = self.player.currentChannel;
+    if (!channel) {
+        return;
+    }
+
+    self.contentView.channel = channel;
+
+    let sounding = (self.player.status == CCNPlayerStatusPlaying || self.player.status == CCNPlayerStatusWaiting);
+    self.contentView.playPauseButton.state = (sounding ? NSControlStateValueOn : NSControlStateValueOff);
 }
 
 - (void)setupNotifications {

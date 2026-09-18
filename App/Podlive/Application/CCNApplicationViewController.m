@@ -416,6 +416,19 @@ static NSString *const kSearchSymbolName = @"waveform.badge.magnifyingglass";
     [self setupConstraints];
     [self setupNotifications];
     [self setupPlaybackKey];
+    [self showPlayerBarIfSomethingIsPlaying];
+}
+
+// The bar is otherwise put up by the notification a podcast sends when it starts, and a window opened
+// after that was started from the menu bar never heard it: this controller did not exist at the time.
+// So what the player is doing is asked for rather than waited for.
+- (void)showPlayerBarIfSomethingIsPlaying {
+    let player = CCNPlayer.sharedInstance;
+    if (!player.currentChannel || player.status == CCNPlayerStatusEnded || player.status == CCNPlayerStatusUndefined) {
+        return;
+    }
+
+    [self setPlayerBarVisible:YES];
 }
 
 - (void)viewWillAppear {
