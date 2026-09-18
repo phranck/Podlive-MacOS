@@ -166,8 +166,19 @@ NSString *const CCNChannelFieldIsEnabled            = @"isEnabled";
     return [self.parseObject[CCNChannelFieldListenerCount] integerValue];
 }
 
+// A count that arrives over the live connection is written back into the object it was read from, so
+// everything asking the channel afterwards gets the new figure rather than the one it was fetched with.
+// The object is never saved from here, so nothing of this reaches the backend.
+- (void)setListenerCount:(NSInteger)listenerCount {
+    self.parseObject[CCNChannelFieldListenerCount] = @(listenerCount);
+}
+
 - (NSInteger)followerCount {
     return [self.parseObject[CCNChannelFieldFollowerCount] integerValue];
+}
+
+- (void)setFollowerCount:(NSInteger)followerCount {
+    self.parseObject[CCNChannelFieldFollowerCount] = @(followerCount);
 }
 
 - (BOOL)isEnabled {

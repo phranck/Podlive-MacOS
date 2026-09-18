@@ -87,6 +87,10 @@ CCN_SINGLETON(sharedManager)
 
     let newListenerCount = [object[CCNChannelFieldListenerCount] integerValue];
     if (knownChannel.listenerCount != newListenerCount) {
+        // Into the channel first. Whoever hears the notification and asks the channel rather than
+        // reading the number out of it would otherwise be told the figure it was fetched with.
+        knownChannel.listenerCount = newListenerCount;
+
         [NSNotificationCenter.defaultCenter postNotificationName:CCNPushNotificationChannelListenerCountUpdated
                                                           object:nil
                                                         userInfo:@{

@@ -190,14 +190,15 @@
     }
 }
 
+// Nothing is fetched here. The count arrived over the live connection and the manager has already put
+// it into the channel, so the label only has to be written again. Asking the server would cost a round
+// trip to be told what is already known, and would show the older figure whenever it answered late.
 - (void)handlePushNotificationChannelListenerCountUpdated:(NSNotification *)note {
-    let userInfo = note.userInfo;
-    if ([self.channel.channelId isEqualToString:userInfo[kUserInfoChannelIdKey]]) {
-        [self.channel.parseObject fetchInBackgroundWithBlock:^(PFObject *object, NSError *error) {
-            [self updateChannelStatusLabel];
-        }];
+    if (![self.channel.channelId isEqualToString:note.userInfo[kUserInfoChannelIdKey]]) {
+        return;
     }
 
+    [self updateChannelStatusLabel];
 }
 
 // MARK: - Custom Accessors
