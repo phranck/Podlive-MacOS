@@ -34,9 +34,10 @@ static NSString *const kHoverAnimationKey = @"CCNStatusMenuCardHover";
 static const CGFloat kActionSymbolPointSize = 20.0;
 static const CGFloat kActionSymbolSpacing = 4.0;
 
-// Three of these stand side by side in the width of the panel, so the name has less room than a card
-// ordinarily gives its contents and takes what the card keeps at its sides.
-static const CGFloat kActionHorizontalPadding = 4.0;
+// What an action card keeps above and below the pair it holds. Nothing at the sides: the name spans the
+// card and is centred in it, which is what leaves three of them room in the width of the panel.
+static const CGFloat kActionVerticalPadding = 12.0;
+static const CGFloat kActionHorizontalPadding = 0.0;
 
 CGFloat CCNStatusMenuFontSize(void) {
     return [NSFont menuFontOfSize:0.0].pointSize;
@@ -148,8 +149,8 @@ CGFloat CCNStatusMenuSecondaryFontSize(void) {
 
 - (void)setupWithSymbolNamed:(NSString *)symbolName title:(NSString *)title {
     self.contentStack.spacing = kActionSymbolSpacing;
-    self.contentInsets = NSEdgeInsetsMake(kCCNStatusMenuCardPadding, kActionHorizontalPadding,
-                                          kCCNStatusMenuCardPadding, kActionHorizontalPadding);
+    self.contentInsets = NSEdgeInsetsMake(kActionVerticalPadding, kActionHorizontalPadding,
+                                          kActionVerticalPadding, kActionHorizontalPadding);
 
     let symbol = [NSImage imageWithSystemSymbolName:symbolName accessibilityDescription:title];
     if (!symbol) {
