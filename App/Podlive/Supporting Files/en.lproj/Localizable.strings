@@ -270,8 +270,14 @@
 /* Volume Level Selector Item */
 "Globally" = "Globally";
 
+/* Notification Sound Selector Label */
+"Notification Sound" = "Notification Sound";
+
 /* Volume Level Selector Item */
 "Per Podcast" = "Per Podcast";
+
+/* Prefs: Notification Sound Preview */
+"Play the selected sound" = "Play the selected sound";
 
 /* Volume Level Selector Label */
 "Save Volume Level" = "Save Volume Level";
@@ -284,6 +290,18 @@
 
 /* Prefs: Volume Level Description */
 "The current volume level will be saved globally for all channels." = "The current volume level will be saved globally for all channels.";
+
+/* Prefs: Notification Sound Description */
+"This is what Podlive plays when a podcast you follow goes live." = "This is what Podlive plays when a podcast you follow goes live.";
+
+/* Player Checkbox Label */
+"Analyzer" = "Analyzer";
+
+/* Appearance Checkbox */
+"Greyscale whilst the window is inactive" = "Greyscale whilst the window is inactive";
+
+/* Player Checkbox */
+"Show the spectrum in the player" = "Show the spectrum in the player";
 
 /* Preferences ViewController Title */
 "Interface" = "Interface";

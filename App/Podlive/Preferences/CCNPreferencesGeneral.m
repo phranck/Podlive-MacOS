@@ -7,6 +7,7 @@
 #import "NSAppearance+Podlive.h"
 #import "NSImage+Podlive.h"
 #import "NSTextField+Tools.h"
+#import "NSUserDefaults+Podlive.h"
 
 static const CGFloat kThumbnailWidth  = 76.0;
 static const CGFloat kThumbnailHeight = 48.0;
@@ -18,6 +19,9 @@ static const CGFloat kSelectionRingWidth = 3.0;
 
 static const CGFloat kOptionSpacing = 12.0;
 static const CGFloat kLabelSpacing  = 4.0;
+
+// What the checkbox under the appearance picker keeps clear of it, on top of the spacing every row has.
+static const CGFloat kAppearanceCheckboxTopPadding = 10.0;
 
 
 #pragma mark - CCNAppearanceOption
@@ -136,6 +140,7 @@ static const CGFloat kLabelSpacing  = 4.0;
 
 @interface CCNPreferencesGeneral ()
 @property (nonatomic, strong) NSArray<CCNAppearanceOption *> *appearanceOptions;
+@property (nonatomic, strong) NSButton *desaturationCheckbox;
 @end
 
 @implementation CCNPreferencesGeneral
@@ -200,6 +205,20 @@ static const CGFloat kLabelSpacing  = 4.0;
         picker
     ]];
 
+    // Under the picker rather than beside it, because it belongs to the same setting: both say how the
+    // app looks. The empty cell keeps it out of the label column.
+    let desaturationCheckbox = [NSButton checkboxWithTitle:NSLocalizedString(@"Greyscale whilst the window is inactive", @"Appearance Checkbox")
+                                                    target:self
+                                                    action:@selector(toggleDesaturation:)];
+    desaturationCheckbox.translatesAutoresizingMaskIntoConstraints = NO;
+    self.desaturationCheckbox = desaturationCheckbox;
+
+    let desaturationRow = [self.settingsGrid addRowWithViews:@[ NSGridCell.emptyContentView, desaturationCheckbox ]];
+
+    // A checkbox belonging to the picture above it still needs to stand clear of it, and the row spacing
+    // the grid uses between separate settings is not enough for that.
+    desaturationRow.topPadding = kAppearanceCheckboxTopPadding;
+
     [self updateSelection];
 }
 
@@ -211,11 +230,19 @@ static const CGFloat kLabelSpacing  = 4.0;
     [self updateSelection];
 }
 
+- (void)toggleDesaturation:(NSButton *)sender {
+    NSUserDefaults.standardUserDefaults.desaturatesWhenWindowIsInactive = (sender.state == NSControlStateValueOn);
+}
+
 - (void)updateSelection {
     let chosenAppearance = NSAppearance.applicationAppearance;
     for (CCNAppearanceOption *theOption in self.appearanceOptions) {
         theOption.selected = (theOption.appearanceMode == chosenAppearance);
     }
+
+    self.desaturationCheckbox.state = (NSUserDefaults.standardUserDefaults.desaturatesWhenWindowIsInactive
+                                       ? NSControlStateValueOn
+                                       : NSControlStateValueOff);
 }
 
 // MARK: - CCNPreferencesWindowControllerProtocol

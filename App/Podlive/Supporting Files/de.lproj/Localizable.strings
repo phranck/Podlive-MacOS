@@ -267,8 +267,14 @@
 /* Volume Level Selector Item */
 "Globally" = "Global";
 
+/* Notification Sound Selector Label */
+"Notification Sound" = "Mitteilungston";
+
 /* Volume Level Selector Item */
 "Per Podcast" = "Per Podcast";
+
+/* Prefs: Notification Sound Preview */
+"Play the selected sound" = "Den gewählten Ton abspielen";
 
 /* Volume Level Selector Label */
 "Save Volume Level" = "Speichere die Lautstärke";
@@ -281,6 +287,18 @@
 
 /* Prefs: Volume Level Description */
 "The current volume level will be saved globally for all channels." = "Die Lautstärke des aktuell streamenden Podcast wird global auch für alle anderen gespeichert.";
+
+/* Prefs: Notification Sound Description */
+"This is what Podlive plays when a podcast you follow goes live." = "Diesen Ton spielt Podlive, wenn ein Podcast, dem Du folgst, live geht.";
+
+/* Player Checkbox Label */
+"Analyzer" = "Analyzer";
+
+/* Appearance Checkbox */
+"Greyscale whilst the window is inactive" = "Graustufen, wenn das Fenster nicht aktiv ist";
+
+/* Player Checkbox */
+"Show the spectrum in the player" = "Spektrum im Player anzeigen";
 
 /* Preferences ViewController Title */
 "Interface" = "Interface";

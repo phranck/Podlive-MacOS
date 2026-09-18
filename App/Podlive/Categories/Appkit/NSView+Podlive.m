@@ -8,6 +8,7 @@
 
 #import "NSView+Podlive.h"
 #import "NSColor+Podlive.h"
+#import "NSUserDefaults+Podlive.h"
 
 @implementation NSView (Podlive)
 
@@ -98,6 +99,7 @@
     for (NSNotificationName name in names) {
         [center removeObserver:self name:name object:nil];
     }
+    [center removeObserver:self name:CCNDidChangeDesaturationSettingNotification object:nil];
 
     if (!self.window) {
         return;
@@ -107,6 +109,10 @@
         [center addObserver:self selector:@selector(updateWindowActivityDesaturation) name:name object:self.window];
     }
 
+    // The setting can be turned round whilst the window sits there, and every view that follows it has
+    // to let its colour back in at that moment rather than at the next time the window is left.
+    [center addObserver:self selector:@selector(updateWindowActivityDesaturation) name:CCNDidChangeDesaturationSettingNotification object:nil];
+
     [self updateWindowActivityDesaturation];
 }
 
@@ -114,9 +120,10 @@
     // A window that has never been on screen counts as the active one, so nothing is drawn colourless
     // before the window has even appeared.
     let active = (self.window == nil || self.window.isKeyWindow || self.window.isMainWindow);
+    let colourless = (!active && NSUserDefaults.standardUserDefaults.desaturatesWhenWindowIsInactive);
 
     self.wantsLayer = YES;
-    self.contentFilters = (active ? @[] : @[ [CIFilter filterWithName:@"CIPhotoEffectMono"] ]);
+    self.contentFilters = (colourless ? @[ [CIFilter filterWithName:@"CIPhotoEffectMono"] ] : @[]);
 }
 
 - (void)addVibrancyBlendingMode:(NSVisualEffectBlendingMode)mode {

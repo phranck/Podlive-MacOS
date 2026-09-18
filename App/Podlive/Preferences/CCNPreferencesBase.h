@@ -51,3 +51,7 @@ typedef NS_ENUM(NSInteger, CCNPreferencesId) {
 
 
 @end
+
+/// The gap between two controls standing beside one another, which is the same gap the grid leaves
+/// between its label column and its controls.
+FOUNDATION_EXPORT const CGFloat kCCNSettingsControlSpacing;

@@ -18,7 +18,8 @@ static const CGFloat kPaneWidth = 520.0;
 static const CGFloat kMinimumPaneHeight = 110.0;
 
 static const CGFloat kSettingsGridRowSpacing    = 10.0;
-static const CGFloat kSettingsGridColumnSpacing = 8.0;
+
+const CGFloat kCCNSettingsControlSpacing = 8.0;
 
 // Every label fills a column of this one width, so the line where the labels end and the controls
 // begin falls in the same place in every pane.
@@ -45,7 +46,7 @@ static const CGFloat kSettingsLabelColumnWidth = 180.0;
     let settingsGrid = [NSGridView gridViewWithNumberOfColumns:2 rows:0];
     settingsGrid.translatesAutoresizingMaskIntoConstraints = NO;
     settingsGrid.rowSpacing = kSettingsGridRowSpacing;
-    settingsGrid.columnSpacing = kSettingsGridColumnSpacing;
+    settingsGrid.columnSpacing = kCCNSettingsControlSpacing;
 
     // Labels end where the controls begin, which is what makes a column of settings read as one list
     // rather than as a set of unrelated rows.
@@ -107,7 +108,7 @@ static const CGFloat kSettingsLabelColumnWidth = 180.0;
 
     // Whatever the margins and the label column leave over. The pane has a fixed width, so text left to
     // wrap where it liked would run past the window edge.
-    let descriptionWidth = kPaneWidth - (2 * kPaneMargin) - kSettingsLabelColumnWidth - kSettingsGridColumnSpacing;
+    let descriptionWidth = kPaneWidth - (2 * kPaneMargin) - kSettingsLabelColumnWidth - kCCNSettingsControlSpacing;
     [description.widthAnchor constraintEqualToConstant:descriptionWidth].active = YES;
 
     return description;

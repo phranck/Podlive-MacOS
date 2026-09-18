@@ -8,6 +8,7 @@
 #import "CCNApplicationDelegate.h"
 #import "CCNApplicationViewController.h"
 #import "CCNNotificationCoordinator.h"
+#import "CCNNotificationSound.h"
 #import "CCNChannel.h"
 
 #import "NSAppearance+Podlive.h"
@@ -118,17 +119,71 @@ static const NSTimeInterval kTerminationTimeout = 3.0;
 
 - (void)application:(NSApplication *)application didReceiveRemoteNotification:(NSDictionary<NSString *, id> *)userInfo {
     CCNLog(@"didReceiveRemoteNotification: %@", userInfo);
+
+    // Whilst Podlive is in front the notification goes through
+    // -userNotificationCenter:willPresentNotification:, which does the same job there.
+    if (!NSApp.isActive) {
+        [self playChosenSoundUnlessTheSystemDoes:userInfo];
+    }
+
     let notificationCoordinator = [CCNNotificationCoordinator coordinatorWithRemoteNotification:userInfo];
     [notificationCoordinator handleRemoteNotification];
+}
+
+/**
+ Plays the sound somebody chose, because macOS will not.
+
+ macOS has a single alert sound for every notification on the machine and ignores the sound a payload
+ names, wherever the file is put. So the app makes the sound itself, which is the one part of this the
+ system leaves alone, and which it can only do whilst it is running. Issue #16 holds the measurements.
+
+ What it must not do is make a second sound over the system's own. Two things decide whether there will
+ be one. A payload naming no sound at all is delivered silently, which leaves the sound entirely to the
+ app. A payload naming one makes macOS play its alert sound, whatever the name says, unless that sound
+ has been switched off for Podlive in the system settings.
+
+ Since the choice is not offered in the settings at present, what plays here is the first of the sounds.
+ */
+- (void)playChosenSoundUnlessTheSystemDoes:(NSDictionary<NSString *, id> *)userInfo {
+    let aps = (NSDictionary<NSString *, id> *)userInfo[kRemoteNotificationApsKey];
+
+    // A silent push shows nothing, so nothing should be heard. Only an alert carries something to hear.
+    if (!aps[kRemoteNotificationAlertKey]) {
+        return;
+    }
+
+    if (!aps[kRemoteNotificationSoundKey]) {
+        [self playChosenSound];
+        return;
+    }
+
+    [UNUserNotificationCenter.currentNotificationCenter getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings) {
+        if (settings.soundSetting == UNNotificationSettingEnabled) {
+            return;
+        }
+
+        [self playChosenSound];
+    }];
+}
+
+- (void)playChosenSound {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [CCNNotificationSound.selectedSound play];
+    });
 }
 
 // MARK: - UNUserNotificationCenterDelegate
 
 // macOS keeps a notification to itself whilst the app it belongs to is in front. A podcast going live
 // is worth seeing either way, because the window is often behind something else rather than closed.
+//
+// The sound is asked for, and whether the app adds one of its own is decided by
+// -playChosenSoundUnlessTheSystemDoes:.
 - (void)userNotificationCenter:(UNUserNotificationCenter *)center
        willPresentNotification:(UNNotification *)notification
          withCompletionHandler:(void (^)(UNNotificationPresentationOptions options))completionHandler {
+    [self playChosenSoundUnlessTheSystemDoes:notification.request.content.userInfo];
+
     completionHandler(UNNotificationPresentationOptionBanner |
                       UNNotificationPresentationOptionList |
                       UNNotificationPresentationOptionSound);
