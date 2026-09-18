@@ -126,24 +126,21 @@ static const CGFloat kPeakMarkOpacity = 0.95;
         let bar = NSMakeRect(left, barBottom, width, barHeight);
         [[NSBezierPath bezierPathWithRoundedRect:bar xRadius:radius yRadius:MIN(radius, barHeight / 2)] fill];
 
+        // Only where the bands stand on the floor. A mark hanging over a band that reaches both ways has
+        // to be drawn twice to make sense, and two marks over a short bar are more marks than bar.
+        if (fromTheMiddle) {
+            continue;
+        }
+
         let peak = (index < self.peaks.count ? self.peaks[index].doubleValue : 0.0);
         let markReach = MIN(peak * reach, furthest - kPeakMarkHeight);
         if (markReach < barReach + kPeakMarkClearance) {
             continue;
         }
 
-        // One mark above the bar, and a second below it where the bars grow both ways, because a band
-        // that reaches in two directions has two ends to remember.
         [markColor setFill];
-        let top = NSMakeRect(left, (fromTheMiddle ? NSMidY(self.bounds) + markReach : NSMinY(self.bounds) + markReach), width, kPeakMarkHeight);
-        [[NSBezierPath bezierPathWithRoundedRect:top xRadius:radius yRadius:kPeakMarkHeight / 2] fill];
-
-        if (!fromTheMiddle) {
-            continue;
-        }
-
-        let bottom = NSMakeRect(left, NSMidY(self.bounds) - markReach - kPeakMarkHeight, width, kPeakMarkHeight);
-        [[NSBezierPath bezierPathWithRoundedRect:bottom xRadius:radius yRadius:kPeakMarkHeight / 2] fill];
+        let mark = NSMakeRect(left, NSMinY(self.bounds) + markReach, width, kPeakMarkHeight);
+        [[NSBezierPath bezierPathWithRoundedRect:mark xRadius:radius yRadius:kPeakMarkHeight / 2] fill];
     }
 }
 
