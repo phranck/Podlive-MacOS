@@ -8,6 +8,11 @@
 #import "NSFont+Podlive.h"
 #import "NSTextField+Tools.h"
 
+// What stands here is read at a glance or not at all, so the three parts take the three colours the
+// system keeps for text that is meant to be read: the title in the one text is written in, the sentence
+// under it and the symbol above it one step quieter. Held back any further, as they were, and the whole
+// notice disappears into the material it is drawn on.
+
 /**
  The two sizes this comes in.
 
@@ -93,13 +98,13 @@ static const CCNContentUnavailableMetrics kCompactMetrics = {
                         [NSImageSymbolConfiguration configurationWithPointSize:metrics.symbolPointSize
                                                                         weight:NSFontWeightRegular]] ?: symbol;
     symbolView.image.template = YES;
-    symbolView.contentTintColor = NSColor.tertiaryLabelColor;
+    symbolView.contentTintColor = NSColor.secondaryLabelColor;
     self.symbolView = symbolView;
     [self addSubview:symbolView];
 
     let titleLabel = CCNPlainLabel.podliveLabel;
     titleLabel.font = [NSFont fontWithName:NSFont.podliveMediumFontName size:metrics.titleFontSize];
-    titleLabel.textColor = NSColor.secondaryLabelColor;
+    titleLabel.textColor = NSColor.labelColor;
     titleLabel.alignment = NSTextAlignmentCenter;
     titleLabel.stringValue = title;
     self.titleLabel = titleLabel;
@@ -126,7 +131,7 @@ static const CCNContentUnavailableMetrics kCompactMetrics = {
     // across a whole window is a sentence nobody reads to the end of.
     let messageLabel = CCNPlainLabel.podliveLabel;
     messageLabel.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:metrics.messageFontSize];
-    messageLabel.textColor = NSColor.tertiaryLabelColor;
+    messageLabel.textColor = NSColor.secondaryLabelColor;
     messageLabel.alignment = NSTextAlignmentCenter;
     messageLabel.stringValue = message;
     messageLabel.maximumNumberOfLines = 0;
