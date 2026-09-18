@@ -110,9 +110,10 @@ static const CGFloat kSpectrumInset = 6.0;
     spectrumView.barWidth = kSpectrumBarWidth;
     spectrumView.style = NSUserDefaults.standardUserDefaults.spectrumStyle;
 
-    // The colour of what is playing, taken to a brightness that stands on the card behind it. The card
-    // wears the same colour as a wash, and bars in the very same colour are bars nobody can see.
-    spectrumView.tintColor = (tint.brightColor ?: NSColor.controlTextColor);
+    // The same colour the rest of the mini player is drawn in, so the setting that decides whether the
+    // player's own colour is carried by what stands on it decides this too. Tinted, that colour comes
+    // already lifted to a brightness that stands on the card, which wears the very same colour as a wash.
+    spectrumView.tintColor = (tint.color ? tint.foregroundColor : NSColor.controlTextColor);
     self.spectrumView = spectrumView;
     [self addSubview:spectrumView];
 

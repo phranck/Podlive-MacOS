@@ -49,8 +49,12 @@ NSString *const CCNPlayerVolumeSliderActionNotification = @"CCNPlayerVolumeSlide
     }
 }
 
+// The cell holds the colour and the slider is what draws, so one without the other leaves the groove in
+// whatever colour it had when it was last drawn.
 - (void)setTrackColor:(NSColor *)trackColor {
     [(CCNPlayerVolumeSliderCell *)self.cell setTrackColor:trackColor];
+
+    [self setNeedsDisplay:YES];
 }
 
 - (NSColor *)trackColor {
@@ -59,6 +63,8 @@ NSString *const CCNPlayerVolumeSliderActionNotification = @"CCNPlayerVolumeSlide
 
 - (void)setFilledTrackColor:(NSColor *)filledTrackColor {
     [(CCNPlayerVolumeSliderCell *)self.cell setFilledTrackColor:filledTrackColor];
+
+    [self setNeedsDisplay:YES];
 }
 
 - (NSColor *)filledTrackColor {
