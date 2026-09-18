@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		E27271226B4D9898BA4777FB /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 139397E2ED8FFACEF8DF20EC /* AppIcon.icon */; };
 		04AA6E748C6E9134A9A4E252 /* CCNStatusItemController.m in Sources */ = {isa = PBXBuildFile; fileRef = 27749F07BD7C7061326E6822 /* CCNStatusItemController.m */; };
 		14007EC7596BFFEF6B4405CB /* CCNPlayerTint.m in Sources */ = {isa = PBXBuildFile; fileRef = 478389AFB1A859C203018D71 /* CCNPlayerTint.m */; };
 		1559A8095F4E0858C2F37935 /* CCNSegmentedControl.m in Sources */ = {isa = PBXBuildFile; fileRef = E29407B4A1FC6750803043C8 /* CCNSegmentedControl.m */; };
@@ -119,6 +120,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		139397E2ED8FFACEF8DF20EC /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		060165D19750EC1F4BAF5844 /* CCNContentUnavailableView.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = CCNContentUnavailableView.m; sourceTree = "<group>"; };
 		168B789D7A0A61CA6849F170 /* CCNPreferencesAppearance.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = CCNPreferencesAppearance.m; sourceTree = "<group>"; };
 		18629F9444499AF643D70418 /* CCNScrollingLabel.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = "Player Views/CCNScrollingLabel.m"; sourceTree = "<group>"; };
@@ -787,6 +789,7 @@
 			isa = PBXGroup;
 			children = (
 				FD732BBC208550CE00734A48 /* Parse.plist */,
+				139397E2ED8FFACEF8DF20EC /* AppIcon.icon */,
 				FD0722BE1E5CEB56000A2860 /* Assets.xcassets */,
 				FD9D6D281EA7B2D5005ED568 /* Credits.rtf */,
 				FD634CCB1EF1EDA6006243A4 /* Fonts */,
@@ -940,6 +943,7 @@
 				FD1053A922300E6900A00C20 /* quite-impressed.caf in Resources */,
 				FD634D071EF1F7E3006243A4 /* ProximaNovaSoft-Medium.ttf in Resources */,
 				FD634D091EF1FAAD006243A4 /* ProximaNovaSoft-SemiBold.ttf in Resources */,
+				E27271226B4D9898BA4777FB /* AppIcon.icon in Resources */,
 				FD4BF8151EDC1E9B00BC15E9 /* Assets.xcassets in Resources */,
 				FD9A90792058637700B9A5BE /* .gitignore in Resources */,
 				FD9A90772058636A00B9A5BE /* README.md in Resources */,
