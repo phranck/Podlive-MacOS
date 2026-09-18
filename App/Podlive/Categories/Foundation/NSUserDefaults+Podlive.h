@@ -58,7 +58,7 @@
 /**
  How the analyser draws its bands.
 
- A new installation draws them from a line through the middle. Clicking the analyser in the player
+ A new installation draws them standing on the floor of the row. Clicking the analyser in the player
  changes it, and setting it posts CCNDidChangeSpectrumStyleNotification.
  */
 @property (nonatomic, assign) CCNSpectrumStyle spectrumStyle;

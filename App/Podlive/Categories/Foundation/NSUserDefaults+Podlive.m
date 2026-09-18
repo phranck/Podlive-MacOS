@@ -153,11 +153,12 @@ static NSString *CCNPlayerVolumeKeyForChannelId(NSString *channelId) {
     [NSNotificationCenter.defaultCenter postNotificationName:CCNDidChangeSpectrumSettingNotification object:nil];
 }
 
-// An installation that has said nothing draws from the middle, so the absent entry has to read as that
-// rather than as the nought that -integerForKey: would give.
+// The floor is what an installation that has said nothing gets, which is what -integerForKey: answers
+// for an absent entry anyway. Written out rather than left to that, because the two agreeing is a
+// coincidence of how the cases are numbered and not something to rely on.
 - (CCNSpectrumStyle)spectrumStyle {
     if (![self objectForKey:kSpectrumStyleKey]) {
-        return CCNSpectrumStyleFromTheMiddle;
+        return CCNSpectrumStyleFromTheFloor;
     }
 
     return [self integerForKey:kSpectrumStyleKey];
