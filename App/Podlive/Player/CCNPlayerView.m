@@ -32,7 +32,7 @@ static const CGFloat kShadowRadius  = 7.0;
 static const CGFloat kShadowOffset  = 3.0;
 
 // How firmly the colour of what is playing is laid over the frosted glass.
-static const CGFloat kTintWashOpacity = 0.62;
+static const CGFloat kTintWashOpacity = 0.44;
 
 // How tall the analyser stands, centred in the bar. Taller than the room between the title and the top
 // edge it used to fill, and no longer tied to either, so the row of bars reads as a thing of its own.
