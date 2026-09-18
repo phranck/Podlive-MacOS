@@ -38,6 +38,9 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
 @property (nonatomic, strong) NSDictionary<NSNumber *, NSArray<CCNChannel *> *> *channels;
 @end
 
+// What the growing and shrinking of an item is held under, so an interrupted one can be taken off again.
+static NSString *const kPopAnimationKey = @"CCNGridItemPop";
+
 @implementation CCNChannelGridViewController
 
 - (void)loadView {
@@ -256,25 +259,129 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
     dispatch_async(dispatch_get_main_queue(), ^{
         @strongify(self);
 
-        [self applyChannels:updated otherwise:^{
+        // A podcast that changes state leaves one list and joins the other, and both ends of that are
+        // shown rather than done behind the scenes: it shrinks away where it stood, the grid closes the
+        // gap and opens one further down, and it grows back out of its new place. The same spring the
+        // mark on a subscribed podcast arrives on, so the two read as one idea.
+        //
+        // Not where the live section itself is arriving or leaving. The only podcast still broadcasting
+        // is carried out of the window with its heading, and the first one back in comes the same way,
+        // so popping it as well would be two movements for one event. What it does in the offline list
+        // is its own arrival and pops there like anything else.
+        let departures = [self indexPaths:itemsToDelete withoutLiveSection:[self liveSectionTravellingTo:updated]];
+        let arrivals = [self indexPaths:itemsToInsert withoutLiveSection:[self liveSectionTravellingTo:updated]];
+
+        // The order matters. What leaves has to be seen leaving whilst it is still there, so that comes
+        // first and the list is only told afterwards.
+        [self popItemsOutAtIndexPaths:departures completion:^{
             @strongify(self);
 
-            // Through the animator, which is what makes a switch between the two views a movement
-            // rather than a redraw. It is safe here and nowhere else: this runs only where the live
-            // section is neither arriving nor leaving, so nothing else is moving at the same time.
-            // Measured against a travelling layout, an animated batch update eases the row to a stop
-            // and then jumps it 33 points in a single frame when the shorter of the two ends.
-            //
-            // The difference is the whole of the change. Reloading the live section on top of it, as
-            // this used to, threw the section away and built it again on every update, and it is the
-            // combination AppKit aborts on where the numbers do not add up.
-            [self.collectionView.animator performBatchUpdates:^{
-                [self.collectionView deleteItemsAtIndexPaths:itemsToDelete];
-                [self.collectionView insertItemsAtIndexPaths:itemsToInsert];
+            [self applyChannels:updated arrivals:arrivals otherwise:^{
+                @strongify(self);
 
-            } completionHandler:nil];
+                // Through the animator, which is what makes a switch between the two views a movement
+                // rather than a redraw. It is safe here and nowhere else: this runs only where the live
+                // section is neither arriving nor leaving, so nothing else is moving at the same time.
+                // Measured against a travelling layout, an animated batch update eases the row to a stop
+                // and then jumps it 33 points in a single frame when the shorter of the two ends.
+                //
+                // The difference is the whole of the change. Reloading the live section on top of it, as
+                // this used to, threw the section away and built it again on every update, and it is the
+                // combination AppKit aborts on where the numbers do not add up.
+                [self.collectionView.animator performBatchUpdates:^{
+                    [self.collectionView deleteItemsAtIndexPaths:itemsToDelete];
+                    [self.collectionView insertItemsAtIndexPaths:itemsToInsert];
+
+                } completionHandler:^(BOOL finished) {
+                    @strongify(self);
+                    [self popItemsInAtIndexPaths:arrivals];
+                }];
+            }];
         }];
     });
+}
+
+// Whether this update is one where the live section itself comes or goes, which is the case that has a
+// movement of its own and wants nothing added to it.
+- (BOOL)liveSectionTravellingTo:(NSDictionary *)updated {
+    return (([self liveCountIn:self.channels] > 0) != ([self liveCountIn:updated] > 0));
+}
+
+// The same places, with the live section left out where it is travelling.
+- (NSSet<NSIndexPath *> *)indexPaths:(NSSet<NSIndexPath *> *)indexPaths withoutLiveSection:(BOOL)withoutLiveSection {
+    if (!withoutLiveSection) {
+        return indexPaths;
+    }
+
+    let kept = NSMutableSet.new;
+    for (NSIndexPath *indexPath in indexPaths) {
+        if (indexPath.section != CCNChannelSectionLive) {
+            [kept addObject:indexPath];
+        }
+    }
+
+    return kept;
+}
+
+/**
+ Shrinks the items at these places away, and calls back once the last of them has gone.
+
+ Whatever is on screen at those places is what shrinks: the list has not been told anything yet, so the
+ podcast that has just changed state is still standing where it was.
+
+ @param indexPaths Where the items are now.
+ @param completion Run on the main thread once they have gone, or at once where there are none.
+ */
+- (void)popItemsOutAtIndexPaths:(NSSet<NSIndexPath *> *)indexPaths completion:(void (^)(void))completion {
+    let views = NSMutableArray.new;
+    for (NSIndexPath *indexPath in indexPaths) {
+        let item = [self.collectionView itemAtIndexPath:indexPath];
+        if (item.view) {
+            [views addObject:item.view];
+        }
+    }
+
+    if (views.count == 0) {
+        completion();
+        return;
+    }
+
+    [CATransaction begin];
+    [CATransaction setCompletionBlock:^{
+        // The views belong to the collection view and go back into its pool, so none of them is left
+        // holding the transform it shrank to.
+        for (NSView *view in views) {
+            [view.layer removeAnimationForKey:kPopAnimationKey];
+            view.layer.transform = CATransform3DIdentity;
+        }
+
+        completion();
+    }];
+
+    for (NSView *view in views) {
+        view.wantsLayer = YES;
+        [view.layer addAnimation:CCNPopAnimation(view.bounds.size, NO) forKey:kPopAnimationKey];
+    }
+    [CATransaction commit];
+}
+
+/**
+ Grows the items at these places out of their own middle.
+
+ Run once the grid has finished making room for them, so each one arrives where it will stay.
+
+ @param indexPaths Where the items are now.
+ */
+- (void)popItemsInAtIndexPaths:(NSSet<NSIndexPath *> *)indexPaths {
+    for (NSIndexPath *indexPath in indexPaths) {
+        let view = [self.collectionView itemAtIndexPath:indexPath].view;
+        if (!view) {
+            continue;
+        }
+
+        view.wantsLayer = YES;
+        [view.layer addAnimation:CCNPopAnimation(view.bounds.size, YES) forKey:kPopAnimationKey];
+    }
 }
 
 - (void)updateHeaderViews {
@@ -296,10 +403,13 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
  window. Only when it has left does the new list go in.
 
  @param updated    The channels to show.
+ @param arrivals   Where items are arriving that should grow out of their place once the list has been
+                   reloaded. Only used where the live section travels, because the ordinary path pops
+                   them itself once the grid has made room.
  @param fallback   Run instead of a reload where the live section is not arriving or leaving, which is
                    every ordinary update. May be nil, in which case the grid is reloaded.
  */
-- (void)applyChannels:(NSDictionary *)updated otherwise:(void (^)(void))fallback {
+- (void)applyChannels:(NSDictionary *)updated arrivals:(NSSet<NSIndexPath *> *)arrivals otherwise:(void (^)(void))fallback {
     let layout = (CCNChannelGridFlowLayout *)self.collectionView.collectionViewLayout;
     let liveBefore = [self liveCountIn:self.channels];
     let liveAfter = [self liveCountIn:updated];
@@ -310,6 +420,13 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
         self.channels = updated;
         [self.collectionView reloadData];
         [self updateHeaderViews];
+
+        // After the reload rather than with it: an item asked for the moment its list was replaced has
+        // no view yet, and there would be nothing to grow.
+        dispatch_async(dispatch_get_main_queue(), ^{
+            @strongify(self);
+            [self popItemsInAtIndexPaths:arrivals];
+        });
     };
 
     if ((liveBefore > 0) == (liveAfter > 0)) {
@@ -406,15 +523,16 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
                     [layout invalidateLayoutWithContext:ctx];
                 }
 
-                // Reloaded rather than described as one item leaving and another arriving. The whole
-                // list has just been fetched again, so anything else that changed on the server in the
-                // meantime is in it too, and a batch update claiming a single move against a list that
-                // moved in several places is one AppKit refuses outright: it counts the items before
-                // and after and aborts where they disagree.
-                //
-                // Nothing is lost by reloading. What this is meant to look like is a cover leaving one
-                // list and appearing in the other, with nothing travelling across the window.
-                [self applyChannels:updated otherwise:nil];
+                // The same route every other change takes, so a podcast that changes state is seen
+                // leaving one list and arriving in the other rather than the grid being redrawn around
+                // it. What is safe about it is that the difference is worked out from the two lists
+                // themselves: AppKit counts the items before and after and aborts where a batch update
+                // disagrees with them, which is what a hand-written single move against a list that
+                // moved in several places would do.
+                [self updateDataSourceWithCompletion:^(NSSet<NSIndexPath *> *itemsToDelete, NSSet<NSIndexPath *> *itemsToInsert) {
+                    @strongify(self);
+                    [self updateCollectionViewWithItemsToDelete:itemsToDelete itemsToInsert:itemsToInsert];
+                }];
             };
 
             dispatch_async(dispatch_get_main_queue(), ^{

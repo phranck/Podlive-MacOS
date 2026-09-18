@@ -186,6 +186,21 @@ FOUNDATION_EXPORT CGFloat CCNDepartureProgress(NSTimeInterval elapsed);
  */
 FOUNDATION_EXPORT CGFloat CCNSettlingProgress(NSTimeInterval elapsed, NSTimeInterval duration);
 
+/**
+ The spring something pops in on: out of its own middle, a quarter past its size, and back.
+
+ Core Animation solves a spring for itself on the way in and offers no way to ask it what it did, so the
+ path is worked out here. That is what makes it reversible, and going out is the same journey read from
+ the far end.
+
+ @param size      How big the thing is when it has arrived, which is what turns a difference in scale
+                  into one on screen and decides where the travel is cut short.
+ @param appearing Whether it is coming in or going out.
+ @return A keyframe animation on `transform`, ready to be added to a layer. It holds its last value, so
+         whoever adds it puts the layer where it belongs afterwards.
+ */
+FOUNDATION_EXPORT CAKeyframeAnimation *CCNPopAnimation(NSSize size, BOOL appearing);
+
 
 // Notifications
 FOUNDATION_EXPORT NSString *const CCNUserUpdatedNotification;

@@ -25,81 +25,6 @@ static const CGFloat kLabelTopConstraintConstant = 2.0;
 
 static NSString *const kBadgeScaleAnimationKey = @"CCNSubscriptionBadgeScale";
 
-// Not quite nothing, because a layer scaled to zero has nothing to grow out of and arrives without
-// the first part of its travel.
-static const CGFloat kBadgeHiddenScale = 0.01;
-
-// The spring the badge arrives on. Lightly damped on purpose: it comes in with more speed than it
-// needs, carries about a quarter past its size and drops back. Damped near critical the overshoot
-// comes to a single pixel, which is a change of size rather than a bounce.
-static const CGFloat kBadgeSpringMass = 1.0;
-static const CGFloat kBadgeSpringStiffness = 420.0;
-static const CGFloat kBadgeSpringDamping = 17.0;
-static const CGFloat kBadgeSpringInitialVelocity = 6.0;
-
-// How finely that spring is sampled when it is played backwards. Enough that the steps between the
-// samples are smaller than anything the eye follows.
-static const NSUInteger kBadgeSpringSampleCount = 120;
-
-// The badge counts as arrived once it is this close to its size. Going in, that last stretch is
-// invisible. Coming out it is played first, and half a second of a mark sitting perfectly still is the
-// whole of what a click looks like it did.
-static const CGFloat kBadgeSettledTolerance = 0.5;
-
-// Scaling a layer-backed view about its middle is done in the transform rather than by moving the
-// layer's anchor, which AppKit positions the layer by and would shift the badge by half its size.
-static CATransform3D CCNScaleAboutCentre(NSSize size, CGFloat scale) {
-    CATransform3D transform = CATransform3DMakeTranslation(size.width / 2, size.height / 2, 0.0);
-    transform = CATransform3DScale(transform, scale, scale, 1.0);
-
-    return CATransform3DTranslate(transform, -size.width / 2, -size.height / 2, 0.0);
-}
-
-/**
- The path the spring above travels, sampled at even intervals and cut where it has arrived.
-
- Core Animation solves this for itself on the way in, and offers no way to ask it what it did. Going
- out is the same journey read from the far end, so it has to be worked out here to be reversed.
-
- @param duration   How long the spring takes to settle.
- @param edgeLength How wide the badge is, which is what turns a difference in scale into one on screen.
- @return One scale per sample, from the starting size to the resting one. Fewer than were taken,
-         because everything after the badge has visibly arrived is dropped.
- */
-static NSArray<NSNumber *> *CCNBadgeSpringSamples(NSTimeInterval duration, CGFloat edgeLength) {
-    let samples = [NSMutableArray arrayWithCapacity:kBadgeSpringSampleCount];
-
-    // Integrated in far smaller steps than are sampled, because the spring is stiff and a coarse step
-    // would wander off the curve it is meant to be following.
-    let stepCount = kBadgeSpringSampleCount * 40;
-    let step = duration / stepCount;
-
-    CGFloat position = kBadgeHiddenScale;
-    CGFloat velocity = kBadgeSpringInitialVelocity * (1.0 - kBadgeHiddenScale);
-    NSUInteger lastMovingSample = 0;
-
-    for (NSUInteger index = 0; index <= stepCount; index++) {
-        if (index % 40 == 0) {
-            if (fabs(position - 1.0) * edgeLength >= kBadgeSettledTolerance) {
-                lastMovingSample = samples.count;
-            }
-            [samples addObject:@(position)];
-        }
-
-        let acceleration = ((-kBadgeSpringStiffness * (position - 1.0)) - (kBadgeSpringDamping * velocity)) / kBadgeSpringMass;
-        velocity += acceleration * step;
-        position += velocity * step;
-    }
-
-    // One sample past the last moving one, which is the first that counts as arrived.
-    return [samples subarrayWithRange:NSMakeRange(0, MIN(lastMovingSample + 2, samples.count))];
-}
-
-/** How long those samples cover, which is less than the settling duration once the tail is cut. */
-static NSTimeInterval CCNBadgeSpringDuration(NSTimeInterval settlingDuration, NSUInteger sampleCount) {
-    return settlingDuration * (sampleCount - 1) / kBadgeSpringSampleCount;
-}
-
 /**
  The mark a subscribed podcast carries on the corner of its cover.
 
@@ -196,24 +121,7 @@ static NSTimeInterval CCNBadgeSpringDuration(NSTimeInterval settlingDuration, NS
 
     self.hidden = NO;
 
-    let spring = [CASpringAnimation animationWithKeyPath:@"transform"];
-    spring.mass = kBadgeSpringMass;
-    spring.stiffness = kBadgeSpringStiffness;
-    spring.damping = kBadgeSpringDamping;
-    spring.initialVelocity = kBadgeSpringInitialVelocity;
-
-    let scales = CCNBadgeSpringSamples(spring.settlingDuration, NSWidth(self.bounds));
-    let transforms = [NSMutableArray arrayWithCapacity:scales.count];
-    for (NSNumber *scale in scales) {
-        [transforms addObject:[NSValue valueWithCATransform3D:CCNScaleAboutCentre(self.bounds.size, scale.doubleValue)]];
-    }
-
-    let travel = [CAKeyframeAnimation animationWithKeyPath:@"transform"];
-    travel.values = (visible ? transforms : transforms.reverseObjectEnumerator.allObjects);
-    travel.duration = CCNBadgeSpringDuration(spring.settlingDuration, scales.count);
-    travel.calculationMode = kCAAnimationLinear;
-    travel.fillMode = kCAFillModeForwards;
-    travel.removedOnCompletion = NO;
+    let travel = CCNPopAnimation(self.bounds.size, visible);
 
     @weakify(self);
     [CATransaction begin];

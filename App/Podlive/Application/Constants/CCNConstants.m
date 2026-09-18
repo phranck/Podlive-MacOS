@@ -242,6 +242,94 @@ CGFloat CCNSettlingProgress(NSTimeInterval elapsed, NSTimeInterval duration) {
 
     return CCNBezierProgress(fraction, kSettlingCurveFirstX, 1.0, kSettlingCurveSecondX, 1.0);
 }
+
+// Not quite nothing, because a layer scaled to zero has nothing to grow out of and arrives without the
+// first part of its travel.
+static const CGFloat kPopHiddenScale = 0.01;
+
+// The spring something pops in on. Lightly damped on purpose: it comes in with more speed than it needs,
+// carries about a quarter past its size and drops back. Damped near critical the overshoot comes to a
+// single pixel, which is a change of size rather than a bounce.
+static const CGFloat kPopSpringMass = 1.0;
+static const CGFloat kPopSpringStiffness = 420.0;
+static const CGFloat kPopSpringDamping = 17.0;
+static const CGFloat kPopSpringInitialVelocity = 6.0;
+
+// How finely that spring is sampled when it is played backwards. Enough that the steps between the
+// samples are smaller than anything the eye follows.
+static const NSUInteger kPopSpringSampleCount = 120;
+
+// It counts as arrived once it is this close to its size. Going in, that last stretch is invisible.
+// Coming out it is played first, and half a second of something sitting perfectly still is the whole of
+// what the movement looks like it did.
+static const CGFloat kPopSettledTolerance = 0.5;
+
+// Scaling a layer-backed view about its middle is done in the transform rather than by moving the
+// layer's anchor, which AppKit positions the layer by and would shift the view by half its size.
+static CATransform3D CCNScaleAboutCentre(NSSize size, CGFloat scale) {
+    CATransform3D transform = CATransform3DMakeTranslation(size.width / 2, size.height / 2, 0.0);
+    transform = CATransform3DScale(transform, scale, scale, 1.0);
+
+    return CATransform3DTranslate(transform, -size.width / 2, -size.height / 2, 0.0);
+}
+
+// The path that spring travels, sampled at even intervals and cut where it has arrived. Core Animation
+// solves it for itself on the way in and offers no way to ask it what it did, so it is worked out here,
+// which is what makes it reversible.
+static NSArray<NSNumber *> *CCNPopSpringSamples(NSTimeInterval duration, CGFloat edgeLength) {
+    let samples = [NSMutableArray arrayWithCapacity:kPopSpringSampleCount];
+
+    // Integrated in far smaller steps than are sampled, because the spring is stiff and a coarse step
+    // would wander off the curve it is meant to be following.
+    let stepCount = kPopSpringSampleCount * 40;
+    let step = duration / stepCount;
+
+    CGFloat position = kPopHiddenScale;
+    CGFloat velocity = kPopSpringInitialVelocity * (1.0 - kPopHiddenScale);
+    NSUInteger lastMovingSample = 0;
+
+    for (NSUInteger index = 0; index <= stepCount; index++) {
+        if (index % 40 == 0) {
+            if (fabs(position - 1.0) * edgeLength >= kPopSettledTolerance) {
+                lastMovingSample = samples.count;
+            }
+            [samples addObject:@(position)];
+        }
+
+        let acceleration = ((-kPopSpringStiffness * (position - 1.0)) - (kPopSpringDamping * velocity)) / kPopSpringMass;
+        velocity += acceleration * step;
+        position += velocity * step;
+    }
+
+    // One sample past the last moving one, which is the first that counts as arrived.
+    return [samples subarrayWithRange:NSMakeRange(0, MIN(lastMovingSample + 2, samples.count))];
+}
+
+CAKeyframeAnimation *CCNPopAnimation(NSSize size, BOOL appearing) {
+    let spring = [CASpringAnimation animationWithKeyPath:@"transform"];
+    spring.mass = kPopSpringMass;
+    spring.stiffness = kPopSpringStiffness;
+    spring.damping = kPopSpringDamping;
+    spring.initialVelocity = kPopSpringInitialVelocity;
+
+    let scales = CCNPopSpringSamples(spring.settlingDuration, size.width);
+    let transforms = [NSMutableArray arrayWithCapacity:scales.count];
+    for (NSNumber *scale in scales) {
+        [transforms addObject:[NSValue valueWithCATransform3D:CCNScaleAboutCentre(size, scale.doubleValue)]];
+    }
+
+    let travel = [CAKeyframeAnimation animationWithKeyPath:@"transform"];
+    travel.values = (appearing ? transforms : transforms.reverseObjectEnumerator.allObjects);
+
+    // Less than the settling duration, because everything after it has visibly arrived is cut.
+    travel.duration = spring.settlingDuration * (scales.count - 1) / kPopSpringSampleCount;
+    travel.calculationMode = kCAAnimationLinear;
+    travel.fillMode = kCAFillModeForwards;
+    travel.removedOnCompletion = NO;
+
+    return travel;
+}
+
 const CGFloat kCCNToolbarSymbolPointSize = 16.0;
 const CGFloat kCCNToolbarItemHeight        = 34.0;
 const CGFloat kCCNToolbarSymbolInkHeight   = 22.0;
