@@ -9,25 +9,19 @@
 
 @implementation NSImage (Podlive)
 
+// The icon the app actually wears, asked of the system rather than kept as a second copy in the bundle.
+// A layered icon is drawn by macOS, so a picture of it stored beside it is a picture of whatever it
+// looked like on the day it was stored.
 + (NSImage *)applicationIcon {
-    static dispatch_once_t onceToken;
-    static NSImage *_image = nil;
-    dispatch_once(&onceToken, ^{
-        _image = [NSImage imageNamed:@"app-icon"];
-    });
-    return _image;
+    return [NSImage imageNamed:NSImageNameApplicationIcon];
 }
 
 + (NSImage *)alertSignInfo {
-    return [self _imageWithName:@"alert-ino" size:NSMakeSize(64.0, 64.0) tintColor:nil];
+    return [self _imageWithName:@"alert" size:NSMakeSize(64.0, 64.0) tintColor:nil];
 }
 
 + (NSImage *)alertSignError {
     return [self _imageWithName:@"alert-error" size:NSMakeSize(64.0, 64.0) tintColor:nil];
-}
-
-+ (NSImage *)anonymousAvatarWithSize:(NSSize)imageSize {
-    return [self _imageWithName:@"anon-avatar" size:imageSize tintColor:NSColor.lightGrayColor];
 }
 
 + (NSImage *)channelPlaceholder {

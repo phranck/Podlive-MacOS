@@ -22,13 +22,7 @@ static const CGFloat kSignedInBrightnessScale = 0.85;
 
 // MARK: - Title bar
 
-+ (NSColor *)toolbarSelectionColor {
-    return NSColor.unemphasizedSelectedContentBackgroundColor;
-}
 
-+ (NSColor *)toolbarHoverColor {
-    return [NSColor.unemphasizedSelectedContentBackgroundColor colorWithAlphaComponent:kToolbarHoverAlpha];
-}
 
 
 // MARK: - Account status

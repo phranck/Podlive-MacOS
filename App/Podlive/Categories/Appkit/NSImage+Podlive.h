@@ -10,7 +10,6 @@ NS_ASSUME_NONNULL_BEGIN
 + (NSImage *)applicationIcon;
 + (NSImage *)alertSignInfo;
 + (NSImage *)alertSignError;
-+ (NSImage *)anonymousAvatarWithSize:(NSSize)imageSize;
 + (NSImage *)channelPlaceholder;
 
 /**

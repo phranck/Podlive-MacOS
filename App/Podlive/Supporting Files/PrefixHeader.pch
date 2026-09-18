@@ -11,8 +11,6 @@
 #import "extobjc.h"
 
 #import "Macros.h"
-#import "PodliveDefaultStyleKit.h"
-#import "PodliveGUIKit.h"
 
 #import "CCNPreferencesWindowController.h"
 #import "CCNNavigationController.h"
@@ -21,7 +19,6 @@
 #import "CCNChannelManager.h"
 #import "CCNUserManager.h"
 
-#import "CCNNavigationController.h"
 #import "CCNNotificationCoordinator.h"
 #import "CCNPlayer.h"
 
