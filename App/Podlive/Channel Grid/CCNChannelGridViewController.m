@@ -264,10 +264,13 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
             // section is neither arriving nor leaving, so nothing else is moving at the same time.
             // Measured against a travelling layout, an animated batch update eases the row to a stop
             // and then jumps it 33 points in a single frame when the shorter of the two ends.
+            //
+            // The difference is the whole of the change. Reloading the live section on top of it, as
+            // this used to, threw the section away and built it again on every update, and it is the
+            // combination AppKit aborts on where the numbers do not add up.
             [self.collectionView.animator performBatchUpdates:^{
                 [self.collectionView deleteItemsAtIndexPaths:itemsToDelete];
                 [self.collectionView insertItemsAtIndexPaths:itemsToInsert];
-                [self.collectionView reloadSections:[NSIndexSet indexSetWithIndex:CCNChannelSectionLive]];
 
             } completionHandler:nil];
         }];
