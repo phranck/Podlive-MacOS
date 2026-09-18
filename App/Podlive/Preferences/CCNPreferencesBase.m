@@ -11,7 +11,7 @@ static const CGFloat kPaneMargin = 24.0;
 
 // Every pane is this wide, so the window keeps its width whilst somebody moves between panes and only
 // its height follows whichever pane is showing. Wide enough for the widest row any pane has.
-static const CGFloat kPaneWidth = 520.0;
+static const CGFloat kPaneWidth = 620.0;
 
 // A pane shorter than this looks like a letterbox under the toolbar. One holding a single setting is
 // the case that needs it.
