@@ -76,15 +76,6 @@ CGFloat CCNStatusMenuSecondaryFontSize(void) {
 
 // MARK: - CCNStatusMenuCard
 
-@implementation CCNStatusMenuLabel
-
-- (BOOL)allowsVibrancy {
-    return NO;
-}
-
-@end
-
-
 @interface CCNStatusMenuCard ()
 @property (nonatomic, strong) NSStackView *contentStack;
 @property (nonatomic, strong) NSView *wash;
@@ -256,7 +247,7 @@ CGFloat CCNStatusMenuSecondaryFontSize(void) {
     symbolView.imageAlignment = NSImageAlignCenter;
     self.symbolView = symbolView;
 
-    let titleLabel = CCNStatusMenuLabel.podliveLabel;
+    let titleLabel = CCNPlainLabel.podliveLabel;
     titleLabel.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:CCNStatusMenuSecondaryFontSize()];
     titleLabel.textColor = NSColor.secondaryLabelColor;
     titleLabel.alignment = NSTextAlignmentCenter;

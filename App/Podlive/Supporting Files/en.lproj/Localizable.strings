@@ -440,3 +440,12 @@
 
 /* Player colour choice, the system accent colour */
 "System" = "System";
+
+/* Status menu, empty list explanation */
+"A podcast going on air shows up here." = "A podcast going on air shows up here.";
+
+/* Empty grid */
+"No favourites yet" = "No favourites yet";
+
+/* Empty grid explanation */
+"Podcasts you mark with the thumb appear here, live or not." = "Podcasts you mark with the thumb appear here, live or not.";

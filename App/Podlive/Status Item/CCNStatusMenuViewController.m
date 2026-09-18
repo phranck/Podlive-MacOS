@@ -11,6 +11,7 @@
 
 #import "CCNApplicationDelegate.h"
 #import "CCNChannel.h"
+#import "CCNContentUnavailableView.h"
 
 #import "NSApplication+Tools.h"
 #import "NSFont+Podlive.h"
@@ -24,6 +25,9 @@ static const NSUInteger kMaximumChannelRows = 8;
 // bar in the window takes it, because a card in the menu bar is small and a colour at that strength
 // turns it into a block.
 static const CGFloat kPlayerCardWashOpacity = 0.45;
+
+// What stands in the card whilst nobody is on air.
+static NSString *const kNothingLiveSymbolName = @"waveform.slash";
 
 // The symbols along the foot, one per card.
 static NSString *const kWindowSymbolName = @"macwindow";
@@ -175,8 +179,10 @@ static NSString *const kQuitSymbolName = @"power";
     NSArray<CCNChannel *> *liveChannels = CCNChannelManager.sharedManager.liveChannels ?: @[];
 
     if (liveChannels.count == 0) {
-        [card addContentView:[self secondaryLabelWithString:NSLocalizedString(@"Nobody is live right now", @"Status menu, empty list")]
-                      height:0.0];
+        let nothingLive = [CCNContentUnavailableView compactViewWithSymbolNamed:kNothingLiveSymbolName
+                                                                          title:NSLocalizedString(@"Nobody is live right now", @"Status menu, empty list")
+                                                                        message:NSLocalizedString(@"A podcast going on air shows up here.", @"Status menu, empty list explanation")];
+        [card addContentView:nothingLive height:0.0];
         [self addCard:card];
 
         return;
@@ -264,7 +270,7 @@ static NSString *const kQuitSymbolName = @"power";
 }
 
 - (NSTextField *)secondaryLabelWithString:(NSString *)string {
-    let label = CCNStatusMenuLabel.podliveLabel;
+    let label = CCNPlainLabel.podliveLabel;
     label.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:CCNStatusMenuSecondaryFontSize()];
     label.textColor = NSColor.secondaryLabelColor;
     label.stringValue = string;

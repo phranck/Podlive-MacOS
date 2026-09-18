@@ -5,6 +5,15 @@
 
 #import "NSTextField+Tools.h"
 
+@implementation CCNPlainLabel
+
+- (BOOL)allowsVibrancy {
+    return NO;
+}
+
+@end
+
+
 @implementation NSTextField (Tools)
 
 + (instancetype)podliveLabel {

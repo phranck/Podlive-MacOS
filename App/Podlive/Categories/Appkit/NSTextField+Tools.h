@@ -3,6 +3,20 @@
 //  Copyright (c) 2015 cocoa:naut. All rights reserved.
 //
 
+/**
+ A label that draws in the colour it is given rather than blending into what is behind it.
+
+ AppKit draws a text field inside a visual effect view vibrantly, which mixes it into the material.
+ Over something dark that reads as intended; over something light it leaves a pale line, whilst a symbol
+ beside it, which is an image view and gets no such treatment, stays perfectly readable. Anywhere the
+ two stand together, this is the label to use.
+
+ Built with +podliveLabel, like every other label in the app.
+ */
+@interface CCNPlainLabel : NSTextField
+@end
+
+
 @interface NSTextField (Tools)
 
 /**

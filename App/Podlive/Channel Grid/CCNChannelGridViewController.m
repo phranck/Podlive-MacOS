@@ -10,6 +10,7 @@
 #import "CCNChannelGridItemView.h"
 #import "CCNChannelGridFlowLayout.h"
 #import "CCNChannel.h"
+#import "CCNContentUnavailableView.h"
 
 #import "CCNChannel+Convenience.h"
 #import "NSDictionary+Podlive.h"
@@ -24,6 +25,10 @@ static NSString *const kItemIdentifier               = @"item";
 static NSString *const kDetailedItemIdentifier       = @"detailedItem";
 static NSString *const kHeaderIdentifier             = @"sectionHeader";
 static NSString *const kItemDetailViewIdentifier     = @"itemDetailViewIdentifier";
+
+// What stands over the grid whilst nothing is subscribed. The same mark the podcasts themselves carry
+// when they are, with a line through it.
+static NSString *const kNothingSubscribedSymbolName = @"hand.thumbsup.slash";
 
 /**
  What one list has that the other has not, and what has merely moved.
@@ -47,6 +52,9 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
 @property (nonatomic, readonly) NSArray<CCNChannel *> *liveChannels;
 @property (nonatomic, readonly) NSArray<CCNChannel *> *offlineChannels;
 @property (nonatomic, strong) NSDictionary<NSNumber *, NSArray<CCNChannel *> *> *channels;
+
+/// What stands over the grid whilst the subscribed podcasts are empty, and nothing otherwise.
+@property (nullable, nonatomic, strong) CCNContentUnavailableView *nothingSubscribedView;
 
 /// Whether a change is being shown, which takes about a second and must not be interrupted by another.
 @property (nonatomic, assign, getter=isShowingAChange) BOOL showingAChange;
@@ -216,6 +224,49 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
         [self.scrollView.bottomAnchor constraintEqualToAnchor:self.gridClipView.bottomAnchor],
         [self.scrollView.leftAnchor constraintEqualToAnchor:self.gridClipView.leftAnchor],
         [self.scrollView.rightAnchor constraintEqualToAnchor:self.gridClipView.rightAnchor],
+    ]];
+}
+
+// MARK: - Custom Accessors
+
+// Every route that puts a list in place assigns this, from the first fetch to each step of a change, so
+// this is the one place that has to ask whether there is anything to show.
+- (void)setChannels:(NSDictionary<NSNumber *, NSArray<CCNChannel *> *> *)channels {
+    _channels = channels;
+
+    [self updateNothingSubscribedView];
+}
+
+/**
+ Shows or hides what stands in for an empty grid.
+
+ Only for the subscribed podcasts. An empty list of everything available means the fetch has not
+ answered yet or the network is away, which is a different thing to say and is not said here.
+ */
+- (void)updateNothingSubscribedView {
+    let subscribed = (CCNChannelManager.sharedManager.channelFilterCriteria == CCNChannelFilterCriteriaSubscribed);
+    let empty = (self.liveChannels.count == 0 && self.offlineChannels.count == 0);
+
+    if (!subscribed || !empty) {
+        [self.nothingSubscribedView removeFromSuperview];
+        self.nothingSubscribedView = nil;
+
+        return;
+    }
+
+    if (self.nothingSubscribedView) {
+        return;
+    }
+
+    let nothingSubscribed = [CCNContentUnavailableView viewWithSymbolNamed:kNothingSubscribedSymbolName
+                                                                     title:NSLocalizedString(@"No favourites yet", @"Empty grid")
+                                                                   message:NSLocalizedString(@"Podcasts you mark with the thumb appear here, live or not.", @"Empty grid explanation")];
+    self.nothingSubscribedView = nothingSubscribed;
+    [self.gridClipView addSubview:nothingSubscribed];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [nothingSubscribed.centerXAnchor constraintEqualToAnchor:self.gridClipView.centerXAnchor],
+        [nothingSubscribed.centerYAnchor constraintEqualToAnchor:self.gridClipView.centerYAnchor],
     ]];
 }
 

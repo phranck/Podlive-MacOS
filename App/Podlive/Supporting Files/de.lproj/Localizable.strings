@@ -407,3 +407,12 @@
 
 /* Player colour choice, the system accent colour */
 "System" = "System";
+
+/* Status menu, empty list explanation */
+"A podcast going on air shows up here." = "Geht ein Podcast auf Sendung, steht er hier.";
+
+/* Empty grid */
+"No favourites yet" = "Noch keine Favoriten";
+
+/* Empty grid explanation */
+"Podcasts you mark with the thumb appear here, live or not." = "Podcasts, die du mit dem Daumen markierst, stehen hier, ob sie senden oder nicht.";
