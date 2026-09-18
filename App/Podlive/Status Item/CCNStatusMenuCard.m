@@ -29,9 +29,14 @@ const CGFloat kCCNStatusMenuInnerCornerRadius = kCardCornerRadius - kListCardPad
 static const CGFloat kHoverScale = 1.04;
 static const NSTimeInterval kHoverDuration = 0.15;
 
-// The colour a card is filled with whilst the pointer rests on it is the one the system marks a chosen
-// row in, which follows the accent colour set in System Settings. A veil of white was all but invisible
-// against the material the card already carries.
+// What a card along the foot does under the pointer, taken from beam: a veil of white laid over the
+// material, a faint white shadow that lifts it off what is behind, and the name and symbol in white
+// rather than held back. The accent colour belongs to a row being chosen in a list, which is what a
+// podcast in the card above is and what one of these is not.
+static const CGFloat kHoverVeilAlpha = 0.04;
+static const CGFloat kHoverShadowOpacity = 0.08;
+static const CGFloat kHoverShadowRadius = 4.0;
+static const CGFloat kHoverShadowOffset = 1.0;
 
 // What the growing and shrinking is held under, so a card caught half way is taken up from where it is.
 static NSString *const kHoverAnimationKey = @"CCNStatusMenuCardHover";
@@ -231,7 +236,7 @@ CGFloat CCNStatusMenuSecondaryFontSize(void) {
     let hoverVeil = NSView.new;
     hoverVeil.translatesAutoresizingMaskIntoConstraints = NO;
     hoverVeil.wantsLayer = YES;
-    hoverVeil.layer.backgroundColor = NSColor.selectedContentBackgroundColor.CGColor;
+    hoverVeil.layer.backgroundColor = [NSColor.whiteColor colorWithAlphaComponent:kHoverVeilAlpha].CGColor;
     hoverVeil.layer.cornerRadius = kCCNStatusMenuCardCornerRadius;
     hoverVeil.layer.masksToBounds = YES;
     hoverVeil.alphaValue = 0.0;
@@ -295,9 +300,16 @@ CGFloat CCNStatusMenuSecondaryFontSize(void) {
 
     _highlighted = highlighted;
 
-    let mark = (highlighted ? NSColor.selectedMenuItemTextColor : NSColor.secondaryLabelColor);
+    let mark = (highlighted ? NSColor.whiteColor : NSColor.secondaryLabelColor);
     self.symbolView.contentTintColor = mark;
     self.titleLabel.textColor = mark;
+
+    // Above the card rather than under it, which is what makes it read as lifted towards whoever is
+    // pointing at it rather than as standing on a surface.
+    self.layer.shadowColor = NSColor.whiteColor.CGColor;
+    self.layer.shadowOpacity = (highlighted ? kHoverShadowOpacity : 0.0);
+    self.layer.shadowRadius = kHoverShadowRadius;
+    self.layer.shadowOffset = CGSizeMake(0.0, kHoverShadowOffset);
 
     [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
         context.duration = kHoverDuration;
