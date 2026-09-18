@@ -86,6 +86,13 @@ static const CGFloat kSpectrumInset = 6.0;
     [coverView setImageFromURL:self.channel.coverartThumbnail200URL
                    placeholder:NSImage.channelPlaceholder
                       animated:NO];
+
+    // The cover stands in the card's own corner, one card padding in on three sides, so its curve is the
+    // card's own less that distance. That is what holds the gap between the two curves the same the
+    // whole way round, and at this size it comes out as the rounded square it looks like rather than as
+    // a rectangle with the corners taken off.
+    coverView.layer.cornerRadius = kCCNStatusMenuInnerCornerRadius;
+
     self.coverView = coverView;
     [self addSubview:coverView];
 
