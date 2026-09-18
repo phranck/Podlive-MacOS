@@ -37,11 +37,10 @@ typedef void (^LWLiveQueryEventHandler)(LWLiveQueryEvent event, NSDictionary<NSS
  background push as something it may delay or drop at its own discretion, which is fine for waking an
  app and useless for keeping a list current whilst somebody watches it.
 
- The client is written against NSURLSessionWebSocketTask rather than the ParseLiveQuery framework.
- That framework is Swift and brings its own WebSocket dependency, and this project builds Parse and
- Bolts from a script because its Carthage graph no longer resolves, so another framework in that chain
- costs more than the protocol it would hide. The protocol is a handful of JSON messages and is
- specified at
+ The client is written against NSURLSessionWebSocketTask rather than ParseLiveQuery, the second product
+ the Parse package ships beside ParseObjC. That one is Swift and pulls in Starscream and Bolts-Swift,
+ which puts a Swift runtime and two further packages into a project that is Objective-C by choice. What
+ it would hide is a handful of JSON messages, specified at
  https://github.com/parse-community/parse-server/wiki/Parse-LiveQuery-Protocol-Specification.
 
  Subscriptions survive a dropped connection: the client reconnects on its own and sends every
