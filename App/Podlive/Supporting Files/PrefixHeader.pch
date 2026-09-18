@@ -6,7 +6,7 @@
 #ifndef PrefixHeader_pch
 #define PrefixHeader_pch
 
-#import <Parse/Parse.h>
+@import ParseCore;
 
 #import "EXTScope.h"
 

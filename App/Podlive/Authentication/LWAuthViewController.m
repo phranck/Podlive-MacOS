@@ -4,7 +4,8 @@
 //
 
 #import "LWAuthViewController.h"
-#import <Parse/PFConstants.h>
+
+@import ParseCore;
 
 #import "NSAppearance+Podlive.h"
 #import "NSApplication+Tools.h"

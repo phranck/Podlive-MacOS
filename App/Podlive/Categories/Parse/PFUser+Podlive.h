@@ -3,7 +3,7 @@
 //  Copyright © 2017 cocoa:naut. All rights reserved.
 //
 
-#import <Parse/Parse.h>
+@import ParseCore;
 
 @class LWChannel;
 

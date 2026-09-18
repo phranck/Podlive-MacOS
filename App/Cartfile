@@ -1,3 +1,0 @@
-# Bolts is not asked for here because Parse brings it: Parse.framework links @rpath/Bolts.framework and
-# needs BFTask out of it, so the build copies both into the bundle. Removing it stops the app launching.
-github "parse-community/Parse-SDK-iOS-OSX"
