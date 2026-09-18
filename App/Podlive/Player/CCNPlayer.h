@@ -36,12 +36,23 @@ typedef NS_ENUM(NSInteger, CCNPlayerStatus) {
 @property (nonatomic) float volume;
 
 /**
- Called on the main thread with the loudness of each band of the spectrum, from low to high.
+ Asks to be told the loudness of each band of the spectrum, from low to high.
 
- Each figure runs from 0 to 1. Leave it nil and nothing is measured at all, so a player nobody is
- watching costs no arithmetic.
+ Each figure runs from 0 to 1, and the handler is called on the main thread. Nothing is measured whilst
+ nobody is watching, so a player nobody is looking at costs no arithmetic; several watchers are allowed,
+ because the window and the menu bar panel both show the same sound.
+
+ @param handler Called with the bands as they are measured.
+ @return A token to hand back when the bands are no longer wanted.
  */
-@property (nullable, nonatomic, copy) void (^spectrumHandler)(NSArray<NSNumber *> *_Nonnull bands);
+- (nonnull id)addSpectrumWatcher:(nonnull void (^)(NSArray<NSNumber *> *_Nonnull bands))handler;
+
+/**
+ Stops telling this watcher.
+
+ @param token What -addSpectrumWatcher: handed back.
+ */
+- (void)removeSpectrumWatcher:(nonnull id)token;
 
 - (void)play;
 - (void)resume;

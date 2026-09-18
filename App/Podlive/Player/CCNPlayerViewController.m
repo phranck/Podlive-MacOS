@@ -20,6 +20,7 @@
 
 
 @interface CCNPlayerViewController () <CCNPlayerDelegate>
+@property (nullable, nonatomic, strong) id spectrumWatcherToken;
 @property (nonatomic, readonly) CCNPlayerView *contentView;
 @property (nonatomic, strong) CCNPlayer *player;
 @property (nonatomic, strong) NSArray *notificationObservers;
@@ -32,8 +33,11 @@
 }
 
 - (void)dealloc {
-    // With nobody watching the bars, nothing is measured at all.
-    self.player.spectrumHandler = nil;
+    // One watcher fewer, and with nobody watching at all nothing is measured.
+    if (self.spectrumWatcherToken) {
+        [self.player removeSpectrumWatcher:self.spectrumWatcherToken];
+        self.spectrumWatcherToken = nil;
+    }
 
     let nc = NSNotificationCenter.defaultCenter;
     [nc removeObserver:self];
@@ -157,8 +161,12 @@
 // whilst somebody wants to see them. The handler is what switches the analysis on, so a strip nobody has
 // asked for costs nothing at all rather than being measured and then hidden.
 - (void)installSpectrumHandler {
+    if (self.spectrumWatcherToken) {
+        [self.player removeSpectrumWatcher:self.spectrumWatcherToken];
+        self.spectrumWatcherToken = nil;
+    }
+
     if (!NSUserDefaults.standardUserDefaults.showsSpectrumAnalyzer) {
-        self.player.spectrumHandler = nil;
         [self.contentView setSpectrumVisible:NO];
         self.contentView.spectrumView.bands = @[];
         return;
@@ -167,10 +175,10 @@
     [self.contentView setSpectrumVisible:YES];
 
     @weakify(self);
-    self.player.spectrumHandler = ^(NSArray<NSNumber *> *bands) {
+    self.spectrumWatcherToken = [self.player addSpectrumWatcher:^(NSArray<NSNumber *> *bands) {
         @strongify(self);
         self.contentView.spectrumView.bands = bands;
-    };
+    }];
 }
 
 // MARK: - CCNPlayerDelegate

@@ -16,6 +16,7 @@ const CGFloat kCCNPlayerViewHeight = 73.0;
 static const NSTimeInterval kPlayingTimeInterval = 0.5;
 
 @interface CCNPlayer ()
+@property (nonatomic, strong) NSMutableDictionary<NSUUID *, void (^)(NSArray<NSNumber *> *)> *spectrumWatchers;
 @property (nonatomic, strong) CCNAudioStream *stream;
 @property (nonatomic, strong) CCNChannel *currentChannel;
 @property (nonatomic, strong) NSTimer *playingTimeTimer;
@@ -33,6 +34,7 @@ CCN_SINGLETON(sharedInstance)
 
     _status = CCNPlayerStatusUndefined;
     _volume = 1.0;
+    _spectrumWatchers = NSMutableDictionary.new;
 
     return self;
 }
@@ -183,9 +185,36 @@ CCN_SINGLETON(sharedInstance)
     self.stream.volume = _volume;
 }
 
-- (void)setSpectrumHandler:(void (^)(NSArray<NSNumber *> *))spectrumHandler {
-    _spectrumHandler = [spectrumHandler copy];
-    self.stream.spectrumHandler = _spectrumHandler;
+// MARK: - Watching the spectrum
+
+- (id)addSpectrumWatcher:(void (^)(NSArray<NSNumber *> *))handler {
+    let token = NSUUID.UUID;
+    self.spectrumWatchers[token] = [handler copy];
+    [self updateStreamSpectrumHandler];
+
+    return token;
+}
+
+- (void)removeSpectrumWatcher:(id)token {
+    [self.spectrumWatchers removeObjectForKey:token];
+    [self updateStreamSpectrumHandler];
+}
+
+// The stream measures whilst it has a handler and not otherwise, so what decides whether anything is
+// measured at all is whether anybody has asked to watch.
+- (void)updateStreamSpectrumHandler {
+    if (self.spectrumWatchers.count == 0) {
+        self.stream.spectrumHandler = nil;
+        return;
+    }
+
+    @weakify(self);
+    self.stream.spectrumHandler = ^(NSArray<NSNumber *> *bands) {
+        @strongify(self);
+        for (void (^theWatcher)(NSArray<NSNumber *> *) in self.spectrumWatchers.allValues) {
+            theWatcher(bands);
+        }
+    };
 }
 
 // MARK: - Private
@@ -198,7 +227,6 @@ CCN_SINGLETON(sharedInstance)
 
     let stream = [[CCNAudioStream alloc] initWithURL:channel.streamURL];
     stream.volume = self.volume;
-    stream.spectrumHandler = self.spectrumHandler;
 
     @weakify(self);
     stream.statusHandler = ^(CCNAudioStreamStatus status, NSError *error) {
@@ -207,6 +235,10 @@ CCN_SINGLETON(sharedInstance)
     };
 
     self.stream = stream;
+
+    // After it is the player's own, because what is handed to it watches through this object.
+    [self updateStreamSpectrumHandler];
+
     [stream play];
 
     [self startPlayingTimeTimer];

@@ -5,6 +5,7 @@
 
 #import "CCNStatusMenuViewController.h"
 #import "CCNStatusMenuCard.h"
+#import "CCNStatusMenuPlayerRow.h"
 #import "CCNStatusMenuRow.h"
 
 #import "CCNApplicationDelegate.h"
@@ -27,6 +28,9 @@ static NSString *const kQuitSymbolName = @"power";
 @interface CCNStatusMenuViewController ()
 @property (nonatomic, strong) NSStackView *rootStack;
 @property (nonatomic, strong) NSMutableArray<CCNStatusMenuChannelRow *> *channelRows;
+
+/// Whether the panel as it stands carries the mini player, which is what says a rebuild is needed.
+@property (nonatomic, assign) BOOL showsPlayerCard;
 @end
 
 @implementation CCNStatusMenuViewController
@@ -90,7 +94,7 @@ static NSString *const kQuitSymbolName = @"power";
                                  CCNPlayerDidPausePlayingNotification,
                                  CCNPlayerDidResumePlayingNotification,
                                  CCNPlayerDidStopPlayingNotification ]) {
-        [notificationCenter addObserver:self selector:@selector(updatePlayingMarks) name:theName object:nil];
+        [notificationCenter addObserver:self selector:@selector(handlePlayerChanged) name:theName object:nil];
     }
 }
 
@@ -98,6 +102,7 @@ static NSString *const kQuitSymbolName = @"power";
 
 - (void)reload {
     [self.channelRows removeAllObjects];
+    self.showsPlayerCard = NO;
 
     // Over a copy, because taking a view out of its superview is what takes it out of the stack's own
     // list, and that is the list being walked.
@@ -105,6 +110,7 @@ static NSString *const kQuitSymbolName = @"power";
         [theView removeFromSuperview];
     }
 
+    [self addPlayerCard];
     [self addLiveCard];
     [self addActionCards];
     [self updatePlayingMarks];
@@ -113,6 +119,37 @@ static NSString *const kQuitSymbolName = @"power";
 }
 
 // MARK: - Building the panel
+
+// A card of its own for what is playing, above the list of who is on air, because somebody opening the
+// panel whilst something plays came to reach that rather than to look for another.
+- (void)addPlayerCard {
+    if (![self isSomethingPlaying]) {
+        return;
+    }
+
+    let card = CCNStatusMenuCard.card;
+    card.contentInsets = NSEdgeInsetsMake(kCCNStatusMenuListCardPadding, kCCNStatusMenuListCardPadding,
+                                          kCCNStatusMenuListCardPadding, kCCNStatusMenuListCardPadding);
+
+    [card addContentView:[CCNStatusMenuPlayerRow rowForChannel:CCNPlayer.sharedInstance.currentChannel]
+                  height:kCCNStatusMenuPlayerRowHeight];
+
+    [self addCard:card];
+    self.showsPlayerCard = YES;
+}
+
+// Whether the mini player belongs in the panel at all. A player that has ended or never started has
+// nothing to show and no cover to show it with.
+- (BOOL)isSomethingPlaying {
+    let player = CCNPlayer.sharedInstance;
+    if (!player.currentChannel) {
+        return NO;
+    }
+
+    return (player.status == CCNPlayerStatusPlaying
+            || player.status == CCNPlayerStatusWaiting
+            || player.status == CCNPlayerStatusPaused);
+}
 
 - (void)addLiveCard {
     let card = CCNStatusMenuCard.card;
@@ -236,6 +273,18 @@ static NSString *const kQuitSymbolName = @"power";
 }
 
 // MARK: - Notifications
+
+- (void)handlePlayerChanged {
+    // A panel that is shut is built afresh when it is opened, and one that stands open is rebuilt only
+    // where the mini player has come or gone. Anything else would take a row out from under the pointer
+    // to change the colour of a name.
+    if ([self isSomethingPlaying] != self.showsPlayerCard) {
+        [self reload];
+        return;
+    }
+
+    [self updatePlayingMarks];
+}
 
 - (void)updatePlayingMarks {
     let player = CCNPlayer.sharedInstance;
