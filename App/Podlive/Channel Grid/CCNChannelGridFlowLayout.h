@@ -42,6 +42,15 @@ typedef void (^CCNChannelGridFlowLayoutAnimationCompletion)(void);
 - (void)revealLiveSectionWithChange:(CCNChannelGridFlowLayoutAnimationCompletion)change
                          completion:(nullable CCNChannelGridFlowLayoutAnimationCompletion)completion;
 
+/**
+ The one item that is in the list but not to be seen yet, or nil.
+
+ Its arrival is shown separately and a moment later, so until then it is given no opacity at all. It is
+ the layout that decides this rather than the item itself: a collection view owns the visibility and the
+ transform of its item views and puts both back on its next pass, and what it reads instead is this.
+ */
+@property (nonatomic, strong, nullable) NSIndexPath *itemArrivingOutOfSight;
+
 /// Puts the grid back where the flow layout wants it, without travelling, for a grid being rebuilt.
 - (void)resetLiveSection;
 

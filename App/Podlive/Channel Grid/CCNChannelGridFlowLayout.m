@@ -238,9 +238,33 @@ NSCollectionViewSupplementaryElementKind const CCNSelectedItemFrameKeyPath      
 
     for (NSCollectionViewLayoutAttributes *layoutAttributes in attributes) {
         [self liftBySectionOffset:layoutAttributes];
+        [self holdBackIfArrivingOutOfSight:layoutAttributes];
     }
 
     return attributes;
+}
+
+// Nothing at all of an item whose arrival is still to come. Set on the attributes rather than on the
+// view, because a collection view puts hidden and the layer's transform back whenever it lays out, and
+// these are what it reads instead.
+- (void)holdBackIfArrivingOutOfSight:(NSCollectionViewLayoutAttributes *)layoutAttributes {
+    if (!self.itemArrivingOutOfSight) {
+        return;
+    }
+
+    if (layoutAttributes.representedElementCategory != NSCollectionElementCategoryItem) {
+        return;
+    }
+
+    if ([layoutAttributes.indexPath isEqual:self.itemArrivingOutOfSight]) {
+        layoutAttributes.alpha = 0.0;
+    }
+}
+
+- (void)setItemArrivingOutOfSight:(NSIndexPath *)itemArrivingOutOfSight {
+    _itemArrivingOutOfSight = itemArrivingOutOfSight;
+
+    [self invalidateLayout];
 }
 
 // Everything in the grid is lifted by the same amount, which is what makes the live section leave
@@ -272,6 +296,7 @@ NSCollectionViewSupplementaryElementKind const CCNSelectedItemFrameKeyPath      
     let layoutAttributes = [super layoutAttributesForItemAtIndexPath:indexPath];
     layoutAttributes.frame = [self frameForDisplacedAttributes:layoutAttributes];
     [self liftBySectionOffset:layoutAttributes];
+    [self holdBackIfArrivingOutOfSight:layoutAttributes];
 
     return layoutAttributes;
 }

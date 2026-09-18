@@ -64,10 +64,11 @@
 - (void)prepareForReuse {
     [super prepareForReuse];
 
-    // A view that shrank away when its podcast changed lists comes back from the pool still shrunk, so
-    // whatever the grid did to it is undone here rather than where the animation ended.
+    // A view that shrank away or was held back when its podcast changed lists comes back from the pool
+    // in that state, so whatever the grid did to it is undone here rather than where it was done.
     [self.view.layer removeAnimationForKey:kCCNGridItemPopAnimationKey];
     self.view.layer.transform = CATransform3DIdentity;
+    self.view.hidden = NO;
 
     self.selected = NO;
     self.highlightState = NSCollectionViewItemHighlightNone;

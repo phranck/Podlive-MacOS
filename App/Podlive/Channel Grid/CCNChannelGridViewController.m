@@ -363,15 +363,6 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
     return kept;
 }
 
-// Out of sight where they stand, for something that has been put in the list before its arrival is due.
-- (void)hideItemsAtIndexPaths:(NSSet<NSIndexPath *> *)indexPaths {
-    for (NSIndexPath *indexPath in indexPaths) {
-        let view = [self.collectionView itemAtIndexPath:indexPath].view;
-        view.wantsLayer = YES;
-        view.layer.transform = CATransform3DMakeScale(0.0, 0.0, 1.0);
-    }
-}
-
 /**
  Shrinks the items at these places away, and calls back once the last of them has gone.
 
@@ -433,8 +424,14 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
         }
 
         view.wantsLayer = YES;
+        view.layer.transform = CATransform3DIdentity;
         [view.layer addAnimation:CCNPopAnimation(view.bounds.size, YES) forKey:kCCNGridItemPopAnimationKey];
     }
+
+    // Let go of in the same breath as the animations above, so the first frame anything is drawn in is
+    // one where the item has its opacity back and no size yet.
+    ((CCNChannelGridFlowLayout *)self.collectionView.collectionViewLayout).itemArrivingOutOfSight = nil;
+
     [CATransaction commit];
 }
 
@@ -458,34 +455,38 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
 
  Ordinarily the grid does the middle one as a batch update, and the two ends are played around it.
 
- Where the last podcast still broadcasting goes off air, the live section leaves with it: the podcast
- shrinks away, then the section is carried up out of the window taking its heading with it, and only
- then does the podcast grow back into its place amongst the others.
+ Where the last podcast still broadcasting goes off air it takes four movements: the podcast shrinks
+ away, the section is carried up out of the window with its heading, the offline list opens a gap where
+ the podcast belongs, and it grows out of that gap.
 
- Where the first one comes on air the same three movements run the other way round, and the podcast
- stands in both lists whilst the room is made. Without that it would be gone from the offline list
- before it could be seen leaving it, which is the one thing this is meant to show.
+ Where the first one comes on air it takes four: it leaves the offline list, the grid closes up behind
+ it, the room for the live section comes down, and it arrives up there.
 
  @param updated    The channels to show.
  @param departures Where items are leaving, in the list as it stands now.
  @param arrivals   Where items are arriving, in the list being put in place.
- @param fallback   Makes room, for the ordinary case. May be nil, in which case the grid is reloaded.
- @param completion Run once the last of the three movements has finished, on the main thread.
+ @param fallback   Makes room, for the ordinary case, by telling the grid what came and what went.
+ @param completion Run once the last of the movements has finished, on the main thread.
  */
 - (void)applyChannels:(NSDictionary *)updated
            departures:(NSSet<NSIndexPath *> *)departures
              arrivals:(NSSet<NSIndexPath *> *)arrivals
-            otherwise:(void (^)(void))fallback
+            otherwise:(nonnull void (^)(void))fallback
            completion:(void (^)(void))completion {
     let layout = (CCNChannelGridFlowLayout *)self.collectionView.collectionViewLayout;
     let liveBefore = [self liveCountIn:self.channels];
     let liveAfter = [self liveCountIn:updated];
 
     @weakify(self);
-    void (^apply)(NSDictionary *) = ^(NSDictionary *channels) {
+
+    // Neither of the two cases below reloads the grid. A reload builds every visible item again, which
+    // is a flicker in the middle of a movement, and there is nothing to rebuild: one podcast changed
+    // lists and the layout has already carried it to where it goes. So the change is told as the single
+    // insertion or deletion it is, without animating it, because the movement has happened by then.
+    void (^applyWithoutAnimating)(NSDictionary *, void (^)(void)) = ^(NSDictionary *channels, void (^change)(void)) {
         @strongify(self);
         self.channels = channels;
-        [self.collectionView reloadData];
+        [self.collectionView performBatchUpdates:change completionHandler:nil];
         [self updateHeaderViews];
     };
 
@@ -494,12 +495,7 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
             @strongify(self);
 
             self.channels = updated;
-            if (fallback) {
-                fallback();
-            }
-            else {
-                [self.collectionView reloadData];
-            }
+            fallback();
             [self updateHeaderViews];
 
             // After the grid has made room, so each arrival grows out of the place it will stay in.
@@ -513,18 +509,51 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
     }
 
     if (liveAfter == 0) {
+        // The last one off air, in four steps and the mirror of the one below: it shrinks away where it
+        // stood, the live section is carried up out of the window with its heading, the offline list
+        // opens a gap where it belongs, and it grows out of that gap.
+        let arrival = [self indexPaths:arrivals inSection:CCNChannelSectionOffline];
+        NSDictionary *withoutTheArrival = @{
+            @(CCNChannelSectionLive): @[],
+            @(CCNChannelSectionOffline): self.channels[@(CCNChannelSectionOffline)] ?: @[]
+        };
+
         [self popItemsOutAtIndexPaths:[self indexPaths:departures inSection:CCNChannelSectionLive] completion:^{
             @strongify(self);
 
             [layout collapseLiveSectionWithCompletion:^{
                 @strongify(self);
 
-                apply(updated);
-                [layout resetLiveSection];
-
+                // One turn later, because this runs from the display link that drove the section out of
+                // the window, and a batch update started inside a layout pass is one AppKit aborts on.
                 [self afterTheGridHasSettled:^{
                     @strongify(self);
-                    [self popItemsInAtIndexPaths:arrivals completion:completion];
+
+                    // Out of the list first and only then back to where the flow layout wants it, both
+                    // in the same turn. The other way round the grid is drawn once with the section
+                    // standing in place again, because putting the offset back is what brings it into
+                    // view whilst the list still holds it.
+                    let departure = [self indexPaths:departures inSection:CCNChannelSectionLive];
+                    applyWithoutAnimating(withoutTheArrival, ^{
+                        @strongify(self);
+                        [self.collectionView deleteItemsAtIndexPaths:departure];
+                    });
+
+                    [layout resetLiveSection];
+
+                    self.channels = updated;
+                    [self.collectionView.animator performBatchUpdates:^{
+                        [self.collectionView insertItemsAtIndexPaths:arrival];
+
+                    } completionHandler:^(BOOL finished) {
+                        @strongify(self);
+                        [self updateHeaderViews];
+
+                        [self afterTheGridHasSettled:^{
+                            @strongify(self);
+                            [self popItemsInAtIndexPaths:arrival completion:completion];
+                        }];
+                    }];
                 }];
             }];
         }];
@@ -532,30 +561,49 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
         return;
     }
 
-    // The podcast is put into the live section and left standing in the offline one as well, so that the
-    // room is made whilst it can still be seen where it was. Its new place is kept out of sight until it
-    // is time for it to arrive there.
-    let bothPlaces = @{
-        @(CCNChannelSectionLive): updated[@(CCNChannelSectionLive)] ?: @[],
-        @(CCNChannelSectionOffline): self.channels[@(CCNChannelSectionOffline)] ?: @[]
+    // The first one on air, in four steps. It shrinks away where it stood in the offline list, the grid
+    // closes up behind it, the room for the live section comes down from above, and it grows out of its
+    // place up there.
+    let departure = [self indexPaths:departures inSection:CCNChannelSectionOffline];
+    NSDictionary *withoutTheDeparture = @{
+        @(CCNChannelSectionLive): @[],
+        @(CCNChannelSectionOffline): updated[@(CCNChannelSectionOffline)] ?: @[]
     };
 
-    [layout revealLiveSectionWithChange:^{
-        @strongify(self);
-        apply(bothPlaces);
-        [self hideItemsAtIndexPaths:[self indexPaths:arrivals inSection:CCNChannelSectionLive]];
-
-    } completion:^{
+    [self popItemsOutAtIndexPaths:departure completion:^{
         @strongify(self);
 
-        [self popItemsOutAtIndexPaths:[self indexPaths:departures inSection:CCNChannelSectionOffline] completion:^{
+        // The offline list without it, which is what closes the gap. The live section is still empty
+        // here, so nothing about this batch update touches it.
+        self.channels = withoutTheDeparture;
+
+        [self.collectionView.animator performBatchUpdates:^{
+            [self.collectionView deleteItemsAtIndexPaths:departure];
+
+        } completionHandler:^(BOOL finished) {
             @strongify(self);
+            [self updateHeaderViews];
 
-            apply(updated);
+            let liveArrival = [self indexPaths:arrivals inSection:CCNChannelSectionLive];
 
-            [self afterTheGridHasSettled:^{
+            [layout revealLiveSectionWithChange:^{
                 @strongify(self);
-                [self popItemsInAtIndexPaths:arrivals completion:completion];
+
+                // Into the list without a movement, and out of sight, so the room comes down empty and
+                // the podcast arrives in it afterwards rather than riding down with it.
+                layout.itemArrivingOutOfSight = liveArrival.anyObject;
+                applyWithoutAnimating(updated, ^{
+                    @strongify(self);
+                    [self.collectionView insertItemsAtIndexPaths:liveArrival];
+                });
+
+            } completion:^{
+                @strongify(self);
+
+                [self afterTheGridHasSettled:^{
+                    @strongify(self);
+                    [self popItemsInAtIndexPaths:arrivals completion:completion];
+                }];
             }];
         }];
     }];
@@ -839,6 +887,9 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
     item.channel = theChannel;
     item.delegate = self;
 
+    // Built with no size at all where its arrival is still to come. Hiding it afterwards is too late:
+    // the grid builds an item on its next pass and would draw it once at full size before anything
+    // could reach it.
     [item.imageView setImageFromURL:theChannel.coverartThumbnail200URL
                         placeholder:NSImage.channelPlaceholder
                            animated:YES];
