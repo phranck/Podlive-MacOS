@@ -7,6 +7,10 @@
 // Anything that ships is built with 0.
 #define TESTSERVER 0
 
+// How many podcasts may stand in a row at the very most. The window's greatest width follows from this
+// and from the grid's own measurements, so widening the app is a matter of this one number.
+#define MAX_WINDOW_WIDTH_IN_GRIDITEMS 7
+
 /**
  The shape the round things in the interface are drawn in: the avatar, the podcast covers and the
  buttons in the title bar.

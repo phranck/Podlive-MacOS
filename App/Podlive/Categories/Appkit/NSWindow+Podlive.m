@@ -13,9 +13,8 @@
 
 + (instancetype)mainWindowWithContentViewController:(__kindof NSViewController *)contentViewController {
     // The window is bounded by the grid rather than by round numbers: it never gets narrower than four
-    // podcasts across and never wider than seven, because past that the row stops reading as a row and
-    // the covers sit in a field of their own. The player keeps its own width inside that range and
-    // stands in the middle, which CCNApplicationViewController sees to.
+    // podcasts across, and no wider than MAX_WINDOW_WIDTH_IN_GRIDITEMS says. The player keeps its own
+    // width inside that range and stands in the middle, which CCNApplicationViewController sees to.
     let windowMinFrame = NSMakeRect(0, 0, CCNGridWindowWidthForColumns(4), 360.0);
     let windowInitialFrame = NSMakeRect(0, 0, CCNGridWindowWidthForColumns(5), 700.0);
 
@@ -23,7 +22,7 @@
 
     let _window = [[NSWindow alloc] initWithContentRect:windowInitialFrame styleMask:styleMask backing:NSBackingStoreBuffered defer:NO];
     _window.minSize               = windowMinFrame.size;
-    _window.maxSize               = NSMakeSize(CCNGridWindowWidthForColumns(7), CGFLOAT_MAX);
+    _window.maxSize               = NSMakeSize(CCNGridWindowWidthForColumns(MAX_WINDOW_WIDTH_IN_GRIDITEMS), CGFLOAT_MAX);
     _window.contentViewController = contentViewController;
     _window.delegate              = contentViewController;
     _window.titleVisibility       = NSWindowTitleHidden;
