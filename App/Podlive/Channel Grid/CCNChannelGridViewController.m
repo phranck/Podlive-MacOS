@@ -294,6 +294,16 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
 - (void)updateCollectionViewWithItemsToDelete:(NSSet *)itemsToDelete
                                 itemsToInsert:(NSSet *)itemsToInsert
                                   itemsToMove:(NSDictionary<NSIndexPath *, NSIndexPath *> *)itemsToMove {
+    // One change at a time. Showing one takes about a second, and a second one starting in the middle
+    // animates against a list that is already moving, which AppKit ends the app over. What arrives
+    // meanwhile is only noted here and worked out afresh in -finishShowingAChange.
+    if (self.isShowingAChange) {
+        self.changeWaiting = YES;
+        return;
+    }
+
+    self.showingAChange = YES;
+
     let updated = CCNChannelManager.sharedManager.channelsForCurrentFilterCriteria;
 
     @weakify(self);
@@ -447,6 +457,28 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
 }
 
 /**
+ Whether this change is one podcast crossing between the two lists.
+
+ That is the change the two sequences in -applyChannels:departures:arrivals:otherwise:completion: are
+ drawn for, and each of them tells the grid about a single departure and a single arrival. A change
+ that replaces whole lists reaches the same fork, because switching the segment to the subscribed
+ podcasts empties the live section along with everything else. Taken through a sequence, every place
+ the offline list lost would go untold, and a grid whose count disagrees with its list is one AppKit
+ ends the app over.
+
+ @param departures Where podcasts are leaving, in the list as it stands.
+ @param arrivals   Where podcasts are arriving, in the list being put in place.
+ @return YES where exactly one podcast leaves one section and exactly one arrives in the other.
+ */
+- (BOOL)isOnePodcastMovingFrom:(NSSet<NSIndexPath *> *)departures to:(NSSet<NSIndexPath *> *)arrivals {
+    if (departures.count != 1 || arrivals.count != 1) {
+        return NO;
+    }
+
+    return (departures.anyObject.section != arrivals.anyObject.section);
+}
+
+/**
  Takes a fresh list of channels and shows the difference as a movement.
 
  Three movements make up every change: what leaves shrinks away where it stands, the grid closes that
@@ -490,7 +522,10 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
         [self updateHeaderViews];
     };
 
-    if ((liveBefore > 0) == (liveAfter > 0)) {
+    // The ordinary way, which is every change bar a podcast crossing between the two lists. It names
+    // each place that changed, so it stands whatever the change is: one podcast, a segment switch that
+    // empties both lists, or a list arriving where there was none.
+    if ((liveBefore > 0) == (liveAfter > 0) || ![self isOnePodcastMovingFrom:departures to:arrivals]) {
         [self popItemsOutAtIndexPaths:departures completion:^{
             @strongify(self);
 
