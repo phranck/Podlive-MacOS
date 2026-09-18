@@ -33,10 +33,9 @@ static const CGFloat kPlayerBarVerticalShare = 0.3;
 static const CGFloat kPlayerBarCoverInset = 2.0;
 static const CGFloat kPlayerBarMarkHeight = 2.0;
 
-// The cover lying at the left end of that bar: rounded like the covers in the window pictures above,
-// and drawn at half the brightness of the colour it stands for. Three of these pictures give the bar
-// the very colour the cover handed it, so a cover drawn in that colour is a cover nobody can find.
-static const CGFloat kPlayerBarCoverRadius = 2.0;
+// The cover lying at the left end of that bar, drawn at half the brightness of the colour it stands
+// for. Three of these pictures give the bar the very colour the cover handed it, so a cover drawn in
+// that colour is a cover nobody can find.
 static const CGFloat kPlayerBarCoverBrightnessShare = 0.5;
 
 // How far the two marks reach across the room between the cover and the end of the bar. The upper one
@@ -292,7 +291,7 @@ static const CGFloat kPlayerBarBottomMarkShare = 0.5;
                                NSMinY(barRect) + kPlayerBarCoverInset,
                                coverEdge, coverEdge);
     [[self coverTone] setFill];
-    [[NSBezierPath bezierPathWithRoundedRect:coverRect xRadius:kPlayerBarCoverRadius yRadius:kPlayerBarCoverRadius] fill];
+    [[NSBezierPath bezierPathWithOvalInRect:coverRect] fill];
 
     // Two marks standing for everything the bar draws.
     [[self markColor] setFill];
