@@ -85,10 +85,10 @@ CCN_SINGLETON(sharedManager)
         return;
     }
 
+    // Into the channel first, in both cases. Whoever hears the notification and asks the channel rather
+    // than reading the number out of it would otherwise be told the figure it was fetched with.
     let newListenerCount = [object[CCNChannelFieldListenerCount] integerValue];
     if (knownChannel.listenerCount != newListenerCount) {
-        // Into the channel first. Whoever hears the notification and asks the channel rather than
-        // reading the number out of it would otherwise be told the figure it was fetched with.
         knownChannel.listenerCount = newListenerCount;
 
         [NSNotificationCenter.defaultCenter postNotificationName:CCNPushNotificationChannelListenerCountUpdated
@@ -98,6 +98,35 @@ CCN_SINGLETON(sharedManager)
             kUserInfoListenerCountKey: @(newListenerCount)
         }];
     }
+
+    // Both lists are ordered by this, so a change to it can move a podcast past its neighbour. The order
+    // is therefore kept here as well rather than waiting for the list to be fetched again.
+    let newFollowerCount = [object[CCNChannelFieldFollowerCount] integerValue];
+    if (knownChannel.followerCount != newFollowerCount) {
+        knownChannel.followerCount = newFollowerCount;
+
+        self.liveChannels = [self sortedChannels:self.liveChannels];
+        self.offlineChannels = [self sortedChannels:self.offlineChannels];
+
+        [NSNotificationCenter.defaultCenter postNotificationName:CCNChannelFollowerCountUpdatedNotification
+                                                          object:nil
+                                                        userInfo:@{
+            kUserInfoChannelIdKey: channelId,
+            kUserInfoFollowerCountKey: @(newFollowerCount)
+        }];
+    }
+}
+
+// The order the grid shows: most followed first, and by name where two are followed by the same number.
+// The query asks the server for exactly this, and this is what keeps it whilst the app is running.
+- (NSArray<CCNChannel *> *)sortedChannels:(NSArray<CCNChannel *> *)channels {
+    return [channels sortedArrayUsingComparator:^NSComparisonResult(CCNChannel *one, CCNChannel *other) {
+        if (one.followerCount != other.followerCount) {
+            return (one.followerCount > other.followerCount ? NSOrderedAscending : NSOrderedDescending);
+        }
+
+        return [one.name ?: @"" localizedCaseInsensitiveCompare:other.name ?: @""];
+    }];
 }
 
 - (void)postChannelStateUpdatedForChannelId:(NSString *)channelId {
@@ -239,7 +268,10 @@ CCN_SINGLETON(sharedManager)
 - (PFQuery *)newChannelQuery {
     let query = [PFQuery queryWithClassName:kCCNChannelClassName];
     [query whereKey:CCNChannelFieldIsEnabled equalTo:@(YES)];
-    [query orderByDescending:@"followerCount"];
+
+    // The same order -sortedChannels: keeps whilst the app is running. Change one and the other has to
+    // follow, or the grid would settle into a different order every time the list is fetched again.
+    [query orderByDescending:CCNChannelFieldFollowerCount];
     [query addAscendingOrder:CCNChannelFieldName];
     query.cachePolicy = kPFCachePolicyNetworkOnly;
     query.limit = 1000;

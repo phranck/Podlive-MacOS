@@ -201,11 +201,17 @@ FOUNDATION_EXPORT CGFloat CCNSettlingProgress(NSTimeInterval elapsed, NSTimeInte
  */
 FOUNDATION_EXPORT CAKeyframeAnimation *CCNPopAnimation(NSSize size, BOOL appearing);
 
+/// What a grid item's growing or shrinking is held under, so it can be taken off again from either end.
+FOUNDATION_EXPORT NSString *const kCCNGridItemPopAnimationKey;
+
 
 // Notifications
 FOUNDATION_EXPORT NSString *const CCNUserUpdatedNotification;
 FOUNDATION_EXPORT NSString *const CCNPushNotificationChannelStateUpdated;
 FOUNDATION_EXPORT NSString *const CCNChannelSubscriptionUpdatedNotification;
+
+/// Posted when a podcast gains or loses a follower, with its identifier and the new count.
+FOUNDATION_EXPORT NSString *const CCNChannelFollowerCountUpdatedNotification;
 FOUNDATION_EXPORT NSString *const CCNPushNotificationChannelListenerCountUpdated;
 
 FOUNDATION_EXPORT NSString *const CCNLogInSuccessNotification;
@@ -258,6 +264,7 @@ FOUNDATION_EXPORT NSString *const kUserInfoReplacedChannelKey;
 // them the same way, so a notification built from either source reads alike.
 FOUNDATION_EXPORT NSString *const kUserInfoChannelIdKey;
 FOUNDATION_EXPORT NSString *const kUserInfoListenerCountKey;
+FOUNDATION_EXPORT NSString *const kUserInfoFollowerCountKey;
 
 
 // main window toolbar item identifiers

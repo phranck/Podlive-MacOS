@@ -36,9 +36,11 @@ typedef void (^CCNChannelGridFlowLayoutAnimationCompletion)(void);
  travel is exactly how much taller the change makes the grid, and that figure needs both sides of it.
  Made outside, the section would stand in place for the moment between the two.
 
- @param change Puts the new list in place and reloads the grid.
+ @param change     Puts the new list in place and reloads the grid.
+ @param completion Run once the section has come to rest, on the main thread. May be nil.
  */
-- (void)revealLiveSectionWithChange:(CCNChannelGridFlowLayoutAnimationCompletion)change;
+- (void)revealLiveSectionWithChange:(CCNChannelGridFlowLayoutAnimationCompletion)change
+                         completion:(nullable CCNChannelGridFlowLayoutAnimationCompletion)completion;
 
 /// Puts the grid back where the flow layout wants it, without travelling, for a grid being rebuilt.
 - (void)resetLiveSection;

@@ -106,7 +106,8 @@ NSCollectionViewSupplementaryElementKind const CCNSelectedItemFrameKeyPath      
     [self startSectionAnimationWithCompletion:completion];
 }
 
-- (void)revealLiveSectionWithChange:(CCNChannelGridFlowLayoutAnimationCompletion)change {
+- (void)revealLiveSectionWithChange:(CCNChannelGridFlowLayoutAnimationCompletion)change
+                         completion:(CCNChannelGridFlowLayoutAnimationCompletion)completion {
     // How much taller the grid becomes is the distance the section has to come down, and it is read
     // from either side of the change rather than added up from header and cover heights. Measured, the
     // two differ: the grid grows by 264 points where the parts come to 314, because the gap and the
@@ -122,7 +123,7 @@ NSCollectionViewSupplementaryElementKind const CCNSelectedItemFrameKeyPath      
 
     // Lifted in the same breath as the change, so the grid is never drawn with the section in place.
     self.liveSectionOffset = self.liveSectionExtent;
-    [self startSectionAnimationWithCompletion:nil];
+    [self startSectionAnimationWithCompletion:completion];
 }
 
 - (void)resetLiveSection {
@@ -393,13 +394,18 @@ NSCollectionViewSupplementaryElementKind const CCNSelectedItemFrameKeyPath      
     }
 
     [self _releaseDisplayLink];
+
+    // Forgotten before whoever was waiting is told, because that is where the list gets replaced. Told
+    // first, the layout would still be holding the row that was open, and on its next pass it would ask
+    // the grid for that row's detail after the podcast had left the list altogether.
+    if (!self.isPushAnimation) {
+        self.selectedIndexPath = nil;
+    }
+
     if (self.animationCompletion) {
         self.animationCompletion();
     }
 
-    if (!self.isPushAnimation) {
-        self.selectedIndexPath = nil;
-    }
     self.animating = NO;
 }
 

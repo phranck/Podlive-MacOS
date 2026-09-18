@@ -25,7 +25,18 @@ static NSString *const kDetailedItemIdentifier       = @"detailedItem";
 static NSString *const kHeaderIdentifier             = @"sectionHeader";
 static NSString *const kItemDetailViewIdentifier     = @"itemDetailViewIdentifier";
 
-typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *> *itemsToDelete, NSSet<NSIndexPath *> *itemsToInsert);
+/**
+ What one list has that the other has not, and what has merely moved.
+
+ @param itemsToDelete Where podcasts are leaving, in the list as it stands.
+ @param itemsToInsert Where podcasts are arriving, in the list being put in place.
+ @param itemsToMove   For podcasts that stay but change places: where each one is now, against where it
+                      is going. Ordering by follower count means a podcast can pass its neighbour
+                      without either of them leaving the list.
+ */
+typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *> *itemsToDelete,
+                                                             NSSet<NSIndexPath *> *itemsToInsert,
+                                                             NSDictionary<NSIndexPath *, NSIndexPath *> *itemsToMove);
 
 
 @interface CCNChannelGridViewController () <NSCollectionViewDelegate, NSCollectionViewDataSource, CCNChannelGridItemDelegate, CCNChannelGridItemDetailViewDelegate>
@@ -36,10 +47,13 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
 @property (nonatomic, readonly) NSArray<CCNChannel *> *liveChannels;
 @property (nonatomic, readonly) NSArray<CCNChannel *> *offlineChannels;
 @property (nonatomic, strong) NSDictionary<NSNumber *, NSArray<CCNChannel *> *> *channels;
-@end
 
-// What the growing and shrinking of an item is held under, so an interrupted one can be taken off again.
-static NSString *const kPopAnimationKey = @"CCNGridItemPop";
+/// Whether a change is being shown, which takes about a second and must not be interrupted by another.
+@property (nonatomic, assign, getter=isShowingAChange) BOOL showingAChange;
+
+/// Whether something changed whilst that was happening, which is looked at again once it has finished.
+@property (nonatomic, assign) BOOL changeWaiting;
+@end
 
 @implementation CCNChannelGridViewController
 
@@ -120,6 +134,7 @@ static NSString *const kPopAnimationKey = @"CCNGridItemPop";
 - (void)setupNotifications {
     let nc = NSNotificationCenter.defaultCenter;
     [nc addObserver:self selector:@selector(handlePushNotificationChannelStateUpdated:)         name:CCNPushNotificationChannelStateUpdated object:nil];
+    [nc addObserver:self selector:@selector(handleChannelFollowerCountUpdatedNotification:)   name:CCNChannelFollowerCountUpdatedNotification object:nil];
     [nc addObserver:self selector:@selector(handleDidChangeChannelFilterCriteriaNotification:)  name:CCNDidChangeChannelFilterCriteriaNotification object:nil];
     [nc addObserver:self selector:@selector(handleDidChangeChannelSearchTermNotification:)      name:CCNDidChangeChannelSearchTermNotification object:nil];
     [nc addObserver:self selector:@selector(handleUserSessionRecoveredNotification:)           name:CCNUserSessionRecoveredNotification object:nil];
@@ -247,80 +262,114 @@ static NSString *const kPopAnimationKey = @"CCNGridItemPop";
         }
     }
 
+    // Everything that is in both lists and has changed places. Taken against the old list and the new
+    // one, which is what a batch update wants: where it is now, and where it belongs.
+    let itemsToMove = NSMutableDictionary.new;
+    NSDictionary<NSNumber *, NSArray<CCNChannel *> *> *before = @{
+        @(CCNChannelSectionLive): currentLiveChannels ?: @[],
+        @(CCNChannelSectionOffline): currentOfflineChannels ?: @[]
+    };
+    NSDictionary<NSNumber *, NSArray<CCNChannel *> *> *after = @{
+        @(CCNChannelSectionLive): newLiveChannels ?: @[],
+        @(CCNChannelSectionOffline): newOfflineChannels ?: @[]
+    };
+
+    for (NSNumber *section in before) {
+        [before[section] enumerateObjectsUsingBlock:^(CCNChannel *channel, NSUInteger index, BOOL *stop) {
+            let newIndex = [after[section] indexOfObject:channel];
+            if (newIndex == NSNotFound || newIndex == index) {
+                return;
+            }
+
+            itemsToMove[[NSIndexPath indexPathForItem:index inSection:section.integerValue]] =
+                [NSIndexPath indexPathForItem:newIndex inSection:section.integerValue];
+        }];
+    }
+
     if (completion) {
-        completion([NSSet setWithSet:itemsToDelete], [NSSet setWithSet:itemsToInsert]);
+        completion([NSSet setWithSet:itemsToDelete], [NSSet setWithSet:itemsToInsert], [NSDictionary dictionaryWithDictionary:itemsToMove]);
     }
 }
 
-- (void)updateCollectionViewWithItemsToDelete:(NSSet *)itemsToDelete itemsToInsert:(NSSet *)itemsToInsert {
+- (void)updateCollectionViewWithItemsToDelete:(NSSet *)itemsToDelete
+                                itemsToInsert:(NSSet *)itemsToInsert
+                                  itemsToMove:(NSDictionary<NSIndexPath *, NSIndexPath *> *)itemsToMove {
     let updated = CCNChannelManager.sharedManager.channelsForCurrentFilterCriteria;
 
     @weakify(self);
     dispatch_async(dispatch_get_main_queue(), ^{
         @strongify(self);
 
-        // A podcast that changes state leaves one list and joins the other, and both ends of that are
-        // shown rather than done behind the scenes: it shrinks away where it stood, the grid closes the
-        // gap and opens one further down, and it grows back out of its new place. The same spring the
-        // mark on a subscribed podcast arrives on, so the two read as one idea.
-        //
-        // Not where the live section itself is arriving or leaving. The only podcast still broadcasting
-        // is carried out of the window with its heading, and the first one back in comes the same way,
-        // so popping it as well would be two movements for one event. What it does in the offline list
-        // is its own arrival and pops there like anything else.
-        let departures = [self indexPaths:itemsToDelete withoutLiveSection:[self liveSectionTravellingTo:updated]];
-        let arrivals = [self indexPaths:itemsToInsert withoutLiveSection:[self liveSectionTravellingTo:updated]];
-
-        // The order matters. What leaves has to be seen leaving whilst it is still there, so that comes
-        // first and the list is only told afterwards.
-        [self popItemsOutAtIndexPaths:departures completion:^{
+        // What a podcast that changes state should look like is decided in one place, because the two
+        // sections and the ordinary case each want a different order of the same three movements.
+        [self applyChannels:updated
+                 departures:itemsToDelete
+                   arrivals:itemsToInsert
+                  otherwise:^{
             @strongify(self);
 
-            [self applyChannels:updated arrivals:arrivals otherwise:^{
-                @strongify(self);
+            // Through the animator, which is what makes the grid close the gap behind what left and
+            // open one where the arrival belongs, rather than redrawing around them. It is safe here
+            // and nowhere else: this runs only where the live section is neither arriving nor leaving,
+            // so nothing else is moving at the same time. Measured against a travelling layout, an
+            // animated batch update eases the row to a stop and then jumps it 33 points in a single
+            // frame when the shorter of the two ends.
+            [self.collectionView.animator performBatchUpdates:^{
+                [self.collectionView deleteItemsAtIndexPaths:itemsToDelete];
+                [self.collectionView insertItemsAtIndexPaths:itemsToInsert];
 
-                // Through the animator, which is what makes a switch between the two views a movement
-                // rather than a redraw. It is safe here and nowhere else: this runs only where the live
-                // section is neither arriving nor leaving, so nothing else is moving at the same time.
-                // Measured against a travelling layout, an animated batch update eases the row to a stop
-                // and then jumps it 33 points in a single frame when the shorter of the two ends.
-                //
-                // The difference is the whole of the change. Reloading the live section on top of it, as
-                // this used to, threw the section away and built it again on every update, and it is the
-                // combination AppKit aborts on where the numbers do not add up.
-                [self.collectionView.animator performBatchUpdates:^{
-                    [self.collectionView deleteItemsAtIndexPaths:itemsToDelete];
-                    [self.collectionView insertItemsAtIndexPaths:itemsToInsert];
+                // A podcast that stays but changes places travels there. Ordering by follower count
+                // means that happens on its own, without anybody arriving or leaving.
+                for (NSIndexPath *from in itemsToMove) {
+                    [self.collectionView moveItemAtIndexPath:from toIndexPath:itemsToMove[from]];
+                }
 
-                } completionHandler:^(BOOL finished) {
-                    @strongify(self);
-                    [self popItemsInAtIndexPaths:arrivals];
-                }];
-            }];
+            } completionHandler:nil];
+
+        } completion:^{
+            @strongify(self);
+            [self finishShowingAChange];
         }];
     });
 }
 
-// Whether this update is one where the live section itself comes or goes, which is the case that has a
-// movement of its own and wants nothing added to it.
-- (BOOL)liveSectionTravellingTo:(NSDictionary *)updated {
-    return (([self liveCountIn:self.channels] > 0) != ([self liveCountIn:updated] > 0));
-}
+// What was noted whilst this change was being shown is worked out afresh rather than replayed, because
+// the list it was noted against has moved on since.
+- (void)finishShowingAChange {
+    self.showingAChange = NO;
 
-// The same places, with the live section left out where it is travelling.
-- (NSSet<NSIndexPath *> *)indexPaths:(NSSet<NSIndexPath *> *)indexPaths withoutLiveSection:(BOOL)withoutLiveSection {
-    if (!withoutLiveSection) {
-        return indexPaths;
+    if (!self.changeWaiting) {
+        return;
     }
 
+    self.changeWaiting = NO;
+
+    @weakify(self);
+    [self updateDataSourceWithCompletion:^(NSSet<NSIndexPath *> *itemsToDelete, NSSet<NSIndexPath *> *itemsToInsert, NSDictionary<NSIndexPath *, NSIndexPath *> *itemsToMove) {
+        @strongify(self);
+        [self updateCollectionViewWithItemsToDelete:itemsToDelete itemsToInsert:itemsToInsert itemsToMove:itemsToMove];
+    }];
+}
+
+// The places amongst these that lie in one section.
+- (NSSet<NSIndexPath *> *)indexPaths:(NSSet<NSIndexPath *> *)indexPaths inSection:(NSUInteger)section {
     let kept = NSMutableSet.new;
     for (NSIndexPath *indexPath in indexPaths) {
-        if (indexPath.section != CCNChannelSectionLive) {
+        if (indexPath.section == section) {
             [kept addObject:indexPath];
         }
     }
 
     return kept;
+}
+
+// Out of sight where they stand, for something that has been put in the list before its arrival is due.
+- (void)hideItemsAtIndexPaths:(NSSet<NSIndexPath *> *)indexPaths {
+    for (NSIndexPath *indexPath in indexPaths) {
+        let view = [self.collectionView itemAtIndexPath:indexPath].view;
+        view.wantsLayer = YES;
+        view.layer.transform = CATransform3DMakeScale(0.0, 0.0, 1.0);
+    }
 }
 
 /**
@@ -348,19 +397,15 @@ static NSString *const kPopAnimationKey = @"CCNGridItemPop";
 
     [CATransaction begin];
     [CATransaction setCompletionBlock:^{
-        // The views belong to the collection view and go back into its pool, so none of them is left
-        // holding the transform it shrank to.
-        for (NSView *view in views) {
-            [view.layer removeAnimationForKey:kPopAnimationKey];
-            view.layer.transform = CATransform3DIdentity;
-        }
-
+        // Left at the size it shrank to. What follows may take a moment, and an item springing back to
+        // full size in the meantime is the one thing this was meant to avoid. The grid item puts itself
+        // right again when it is next used, which is where a view comes back from the pool.
         completion();
     }];
 
     for (NSView *view in views) {
         view.wantsLayer = YES;
-        [view.layer addAnimation:CCNPopAnimation(view.bounds.size, NO) forKey:kPopAnimationKey];
+        [view.layer addAnimation:CCNPopAnimation(view.bounds.size, NO) forKey:kCCNGridItemPopAnimationKey];
     }
     [CATransaction commit];
 }
@@ -371,8 +416,16 @@ static NSString *const kPopAnimationKey = @"CCNGridItemPop";
  Run once the grid has finished making room for them, so each one arrives where it will stay.
 
  @param indexPaths Where the items are now.
+ @param completion Run once the last of them has arrived, on the main thread. May be nil.
  */
-- (void)popItemsInAtIndexPaths:(NSSet<NSIndexPath *> *)indexPaths {
+- (void)popItemsInAtIndexPaths:(NSSet<NSIndexPath *> *)indexPaths completion:(void (^)(void))completion {
+    [CATransaction begin];
+    [CATransaction setCompletionBlock:^{
+        if (completion) {
+            completion();
+        }
+    }];
+
     for (NSIndexPath *indexPath in indexPaths) {
         let view = [self.collectionView itemAtIndexPath:indexPath].view;
         if (!view) {
@@ -380,8 +433,9 @@ static NSString *const kPopAnimationKey = @"CCNGridItemPop";
         }
 
         view.wantsLayer = YES;
-        [view.layer addAnimation:CCNPopAnimation(view.bounds.size, YES) forKey:kPopAnimationKey];
+        [view.layer addAnimation:CCNPopAnimation(view.bounds.size, YES) forKey:kCCNGridItemPopAnimationKey];
     }
+    [CATransaction commit];
 }
 
 - (void)updateHeaderViews {
@@ -396,62 +450,121 @@ static NSString *const kPopAnimationKey = @"CCNGridItemPop";
 }
 
 /**
- Takes a fresh list of channels, carrying the live section in or out where that is what changed.
+ Takes a fresh list of channels and shows the difference as a movement.
 
- The section travels rather than appearing and disappearing, and whilst it travels the grid keeps the
- list it had: the stream that has just gone offline has to stay on screen until it is out of the
- window. Only when it has left does the new list go in.
+ Three movements make up every change: what leaves shrinks away where it stands, the grid closes that
+ gap and opens the one the arrival needs, and the arrival grows out of its new place. What differs
+ between the cases is the order, and which of the three the grid does for itself.
+
+ Ordinarily the grid does the middle one as a batch update, and the two ends are played around it.
+
+ Where the last podcast still broadcasting goes off air, the live section leaves with it: the podcast
+ shrinks away, then the section is carried up out of the window taking its heading with it, and only
+ then does the podcast grow back into its place amongst the others.
+
+ Where the first one comes on air the same three movements run the other way round, and the podcast
+ stands in both lists whilst the room is made. Without that it would be gone from the offline list
+ before it could be seen leaving it, which is the one thing this is meant to show.
 
  @param updated    The channels to show.
- @param arrivals   Where items are arriving that should grow out of their place once the list has been
-                   reloaded. Only used where the live section travels, because the ordinary path pops
-                   them itself once the grid has made room.
- @param fallback   Run instead of a reload where the live section is not arriving or leaving, which is
-                   every ordinary update. May be nil, in which case the grid is reloaded.
+ @param departures Where items are leaving, in the list as it stands now.
+ @param arrivals   Where items are arriving, in the list being put in place.
+ @param fallback   Makes room, for the ordinary case. May be nil, in which case the grid is reloaded.
+ @param completion Run once the last of the three movements has finished, on the main thread.
  */
-- (void)applyChannels:(NSDictionary *)updated arrivals:(NSSet<NSIndexPath *> *)arrivals otherwise:(void (^)(void))fallback {
+- (void)applyChannels:(NSDictionary *)updated
+           departures:(NSSet<NSIndexPath *> *)departures
+             arrivals:(NSSet<NSIndexPath *> *)arrivals
+            otherwise:(void (^)(void))fallback
+           completion:(void (^)(void))completion {
     let layout = (CCNChannelGridFlowLayout *)self.collectionView.collectionViewLayout;
     let liveBefore = [self liveCountIn:self.channels];
     let liveAfter = [self liveCountIn:updated];
 
     @weakify(self);
-    void (^apply)(void) = ^{
+    void (^apply)(NSDictionary *) = ^(NSDictionary *channels) {
         @strongify(self);
-        self.channels = updated;
+        self.channels = channels;
         [self.collectionView reloadData];
         [self updateHeaderViews];
-
-        // After the reload rather than with it: an item asked for the moment its list was replaced has
-        // no view yet, and there would be nothing to grow.
-        dispatch_async(dispatch_get_main_queue(), ^{
-            @strongify(self);
-            [self popItemsInAtIndexPaths:arrivals];
-        });
     };
 
     if ((liveBefore > 0) == (liveAfter > 0)) {
-        self.channels = updated;
-        if (fallback) {
-            fallback();
-        }
-        else {
-            [self.collectionView reloadData];
-        }
-        [self updateHeaderViews];
+        [self popItemsOutAtIndexPaths:departures completion:^{
+            @strongify(self);
 
-        return;
-    }
+            self.channels = updated;
+            if (fallback) {
+                fallback();
+            }
+            else {
+                [self.collectionView reloadData];
+            }
+            [self updateHeaderViews];
 
-    if (liveAfter == 0) {
-        [layout collapseLiveSectionWithCompletion:^{
-            apply();
-            [layout resetLiveSection];
+            // After the grid has made room, so each arrival grows out of the place it will stay in.
+            [self afterTheGridHasSettled:^{
+                @strongify(self);
+                [self popItemsInAtIndexPaths:arrivals completion:completion];
+            }];
         }];
 
         return;
     }
 
-    [layout revealLiveSectionWithChange:apply];
+    if (liveAfter == 0) {
+        [self popItemsOutAtIndexPaths:[self indexPaths:departures inSection:CCNChannelSectionLive] completion:^{
+            @strongify(self);
+
+            [layout collapseLiveSectionWithCompletion:^{
+                @strongify(self);
+
+                apply(updated);
+                [layout resetLiveSection];
+
+                [self afterTheGridHasSettled:^{
+                    @strongify(self);
+                    [self popItemsInAtIndexPaths:arrivals completion:completion];
+                }];
+            }];
+        }];
+
+        return;
+    }
+
+    // The podcast is put into the live section and left standing in the offline one as well, so that the
+    // room is made whilst it can still be seen where it was. Its new place is kept out of sight until it
+    // is time for it to arrive there.
+    let bothPlaces = @{
+        @(CCNChannelSectionLive): updated[@(CCNChannelSectionLive)] ?: @[],
+        @(CCNChannelSectionOffline): self.channels[@(CCNChannelSectionOffline)] ?: @[]
+    };
+
+    [layout revealLiveSectionWithChange:^{
+        @strongify(self);
+        apply(bothPlaces);
+        [self hideItemsAtIndexPaths:[self indexPaths:arrivals inSection:CCNChannelSectionLive]];
+
+    } completion:^{
+        @strongify(self);
+
+        [self popItemsOutAtIndexPaths:[self indexPaths:departures inSection:CCNChannelSectionOffline] completion:^{
+            @strongify(self);
+
+            apply(updated);
+
+            [self afterTheGridHasSettled:^{
+                @strongify(self);
+                [self popItemsInAtIndexPaths:arrivals completion:completion];
+            }];
+        }];
+    }];
+}
+
+// Anything asked of an item the moment its list was replaced finds no view yet, because the grid builds
+// them on its next pass. One turn later there is something to take hold of.
+- (void)afterTheGridHasSettled:(void (^)(void))work {
+    dispatch_async(dispatch_get_main_queue(), work);
 }
 
 - (void)updateHeaderViewForSection:(NSUInteger)section {
@@ -529,9 +642,9 @@ static NSString *const kPopAnimationKey = @"CCNGridItemPop";
                 // themselves: AppKit counts the items before and after and aborts where a batch update
                 // disagrees with them, which is what a hand-written single move against a list that
                 // moved in several places would do.
-                [self updateDataSourceWithCompletion:^(NSSet<NSIndexPath *> *itemsToDelete, NSSet<NSIndexPath *> *itemsToInsert) {
+                [self updateDataSourceWithCompletion:^(NSSet<NSIndexPath *> *itemsToDelete, NSSet<NSIndexPath *> *itemsToInsert, NSDictionary<NSIndexPath *, NSIndexPath *> *itemsToMove) {
                     @strongify(self);
-                    [self updateCollectionViewWithItemsToDelete:itemsToDelete itemsToInsert:itemsToInsert];
+                    [self updateCollectionViewWithItemsToDelete:itemsToDelete itemsToInsert:itemsToInsert itemsToMove:itemsToMove];
                 }];
             };
 
@@ -552,6 +665,21 @@ static NSString *const kPopAnimationKey = @"CCNGridItemPop";
 
 // The list could not be fetched whilst the session was being refused, so it is fetched again now that
 // there is one the server accepts.
+// A podcast that gains or loses a follower can pass its neighbour, because that is what both lists are
+// ordered by. The manager has already put them in order; what is left is to show the ones that moved
+// travelling to their new places.
+- (void)handleChannelFollowerCountUpdatedNotification:(NSNotification *)note {
+    @weakify(self);
+    [self updateDataSourceWithCompletion:^(NSSet<NSIndexPath *> *itemsToDelete, NSSet<NSIndexPath *> *itemsToInsert, NSDictionary<NSIndexPath *, NSIndexPath *> *itemsToMove) {
+        @strongify(self);
+        if (itemsToMove.count == 0 && itemsToDelete.count == 0 && itemsToInsert.count == 0) {
+            return;
+        }
+
+        [self updateCollectionViewWithItemsToDelete:itemsToDelete itemsToInsert:itemsToInsert itemsToMove:itemsToMove];
+    }];
+}
+
 - (void)handleUserSessionRecoveredNotification:(NSNotification *)note {
     @weakify(self);
     [CCNChannelManager.sharedManager updateWithCompletion:^{
@@ -613,9 +741,9 @@ static NSString *const kPopAnimationKey = @"CCNGridItemPop";
     @weakify(self);
     let transitionHandler = ^{
         @strongify(self);
-        [self updateDataSourceWithCompletion:^(NSSet<NSIndexPath *> *itemsToDelete, NSSet<NSIndexPath *> *itemsToInsert) {
+        [self updateDataSourceWithCompletion:^(NSSet<NSIndexPath *> *itemsToDelete, NSSet<NSIndexPath *> *itemsToInsert, NSDictionary<NSIndexPath *, NSIndexPath *> *itemsToMove) {
             @strongify(self);
-            [self updateCollectionViewWithItemsToDelete:itemsToDelete itemsToInsert:itemsToInsert];
+            [self updateCollectionViewWithItemsToDelete:itemsToDelete itemsToInsert:itemsToInsert itemsToMove:itemsToMove];
         }];
     };
 
@@ -676,9 +804,21 @@ static NSString *const kPopAnimationKey = @"CCNGridItemPop";
 
     // Channel Detail
     else if ([elementKind isEqualToString:CCNCollectionElementKindItemDetail]) {
-        let channel = [self.channels[@(indexPath.section)] objectAtIndex:indexPath.item];
+        // Asked for before anything else, and handed back whatever happens. AppKit checks that what it
+        // gets is a view it prepared itself and raises otherwise, and a raise inside a layout pass ends
+        // the app rather than being reported.
         CCNChannelGridItemDetailView *detailedView = (CCNChannelGridItemDetailView *)[collectionView makeSupplementaryViewOfKind:elementKind withIdentifier:kItemDetailViewIdentifier forIndexPath:indexPath];
-        detailedView.channel  = channel;
+
+        // The layout keeps its own note of which row is open and asks for that row's detail on its next
+        // pass, which can be after the podcast has left the list: a stream going off air whilst its
+        // detail stands open is exactly that. There is nothing to show then, and an array asked for a
+        // row that is no longer there raises.
+        let channels = self.channels[@(indexPath.section)];
+        if (indexPath.item >= channels.count) {
+            return detailedView;
+        }
+
+        detailedView.channel  = channels[indexPath.item];
         detailedView.delegate = self;
 
         [detailedView bind:CCNSelectedItemFrameKeyPath

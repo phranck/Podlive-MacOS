@@ -72,5 +72,6 @@ FOUNDATION_EXPORT NSString *_Nonnull const CCNChannelFieldStreamingBackend;
 FOUNDATION_EXPORT NSString *_Nonnull const CCNChannelFieldWebsiteUrl;
 FOUNDATION_EXPORT NSString *_Nonnull const CCNChannelFieldChatUrl;
 FOUNDATION_EXPORT NSString *_Nonnull const CCNChannelFieldListenerCount;
+FOUNDATION_EXPORT NSString *_Nonnull const CCNChannelFieldFollowerCount;
 FOUNDATION_EXPORT NSString *_Nonnull const CCNChannelFieldTwitterUsername;
 FOUNDATION_EXPORT NSString *_Nonnull const CCNChannelFieldIsEnabled;

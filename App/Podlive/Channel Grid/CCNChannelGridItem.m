@@ -64,6 +64,11 @@
 - (void)prepareForReuse {
     [super prepareForReuse];
 
+    // A view that shrank away when its podcast changed lists comes back from the pool still shrunk, so
+    // whatever the grid did to it is undone here rather than where the animation ended.
+    [self.view.layer removeAnimationForKey:kCCNGridItemPopAnimationKey];
+    self.view.layer.transform = CATransform3DIdentity;
+
     self.selected = NO;
     self.highlightState = NSCollectionViewItemHighlightNone;
     self.channel = nil;
@@ -110,6 +115,7 @@
     [nc addObserver:self selector:@selector(handleChannelSubscriptionUpdatedNotification:)      name:CCNChannelSubscriptionUpdatedNotification object:nil];
     [nc addObserver:self selector:@selector(handlePushNotificationChannelStateUpdated:)         name:CCNPushNotificationChannelStateUpdated object:nil];
     [nc addObserver:self selector:@selector(handlePushNotificationChannelListenerCountUpdated:) name:CCNPushNotificationChannelListenerCountUpdated object:nil];
+    [nc addObserver:self selector:@selector(handleChannelCountUpdated:)                         name:CCNChannelFollowerCountUpdatedNotification object:nil];
     [nc addObserver:self selector:@selector(handleLogInSuccessNotification:)                    name:CCNLogInSuccessNotification object:nil];
     [nc addObserver:self selector:@selector(handleLogOutNotification:)                          name:CCNLogOutNotification object:nil];
     [nc addObserver:self selector:@selector(handleScrollViewWillStartLiveScrollNotification:)   name:NSScrollViewWillStartLiveScrollNotification object:nil];
@@ -193,7 +199,14 @@
 // Nothing is fetched here. The count arrived over the live connection and the manager has already put
 // it into the channel, so the label only has to be written again. Asking the server would cost a round
 // trip to be told what is already known, and would show the older figure whenever it answered late.
+//
+// One method for both counts, because the label shows whichever of them belongs to the state the
+// podcast is in, and it works that out for itself.
 - (void)handlePushNotificationChannelListenerCountUpdated:(NSNotification *)note {
+    [self handleChannelCountUpdated:note];
+}
+
+- (void)handleChannelCountUpdated:(NSNotification *)note {
     if (![self.channel.channelId isEqualToString:note.userInfo[kUserInfoChannelIdKey]]) {
         return;
     }

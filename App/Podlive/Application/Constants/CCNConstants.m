@@ -305,6 +305,8 @@ static NSArray<NSNumber *> *CCNPopSpringSamples(NSTimeInterval duration, CGFloat
     return [samples subarrayWithRange:NSMakeRange(0, MIN(lastMovingSample + 2, samples.count))];
 }
 
+NSString *const kCCNGridItemPopAnimationKey = @"CCNGridItemPop";
+
 CAKeyframeAnimation *CCNPopAnimation(NSSize size, BOOL appearing) {
     let spring = [CASpringAnimation animationWithKeyPath:@"transform"];
     spring.mass = kPopSpringMass;
@@ -349,6 +351,7 @@ NSString *const CCNPushNotificationChannelListenerCountUpdated = @"CCNPushNotifi
 // Internal Notifications
 NSString *const CCNUserUpdatedNotification                     = @"CCNUserUpdatedNotification";
 NSString *const CCNChannelSubscriptionUpdatedNotification      = @"CCNChannelSubscriptionUpdatedNotification";
+NSString *const CCNChannelFollowerCountUpdatedNotification     = @"CCNChannelFollowerCountUpdatedNotification";
 
 NSString *const CCNLogInSuccessNotification                    = @"CCNLogInSuccessNotification";
 NSString *const CCNLogInFailureNotification                    = @"CCNLogInFailureNotification";
@@ -385,6 +388,7 @@ NSString *const kUserInfoReplacedChannelKey                = @"replacedChannel";
 
 NSString *const kUserInfoChannelIdKey                      = @"channelId";
 NSString *const kUserInfoListenerCountKey                  = @"listenerCount";
+NSString *const kUserInfoFollowerCountKey                  = @"followerCount";
 
 
 // main window toolbar item identifiers
