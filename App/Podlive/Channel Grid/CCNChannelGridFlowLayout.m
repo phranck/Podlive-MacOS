@@ -12,6 +12,11 @@ const CGFloat kGridItemWidth = 156.0;
 const CGFloat kGridItemHeight = 224.0;
 const CGFloat kGridItemPadding = 16.0;
 
+// How close to the bottom edge of the opened podcast something may start and still count as being below
+// it. Half a point, which is less than anything a layout places on purpose and more than the rounding
+// that puts a header on that edge rather than a hair above it.
+static const CGFloat kDisplacementTolerance = 0.5;
+
 const CGFloat kLinePadding = 10.0;
 const CGFloat kSectionHeaderHeight = 40.0;
 
@@ -342,13 +347,23 @@ CGFloat CCNGridWindowWidthForColumns(NSUInteger columns) {
 
 // MARK: - Frame Calculation
 
+// Everything that lies below the opened podcast moves down by the height of what opened.
+//
+// Below is decided against the bottom edge of that podcast, and the comparison allows for landing on
+// it exactly. The heading of the section underneath does land on it exactly, because a flow layout puts
+// a section's header straight after the row above with nothing in between, and a strict comparison left
+// that one heading standing where it was whilst everything under it moved. It then sat in the middle of
+// the opened podcast.
 - (NSRect)frameForDisplacedAttributes:(NSCollectionViewLayoutAttributes *)inAttributes {
     var attributesFrame = inAttributes.frame;
-    if (self.selectedIndexPath) {
-        if (NSMinY(attributesFrame) > (NSMaxY(self.selectedItemFrame))) {
-            attributesFrame.origin.y += self.detailViewHeight + kDetailViewTopMargin;
-        }
+    if (!self.selectedIndexPath) {
+        return attributesFrame;
     }
+
+    if (NSMinY(attributesFrame) >= NSMaxY(self.selectedItemFrame) - kDisplacementTolerance) {
+        attributesFrame.origin.y += self.detailViewHeight + kDetailViewTopMargin;
+    }
+
     return attributesFrame;
 }
 
