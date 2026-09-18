@@ -5,10 +5,10 @@
 
 #import "NSUserDefaults+Podlive.h"
 
-NSString *const CCNPrefPlayerVolume                        = @"PlayerVolume";
-NSString *const CCNPrefVolumePersistanceBehaviour          = @"VolumePersistanceBehaviour";
+NSString *const LWPrefPlayerVolume                        = @"PlayerVolume";
+NSString *const LWPrefVolumePersistanceBehaviour          = @"VolumePersistanceBehaviour";
 
-NSString *const CCNPrefChannelFilterCriteria               = @"ChannelFilterCriteria";
+NSString *const LWPrefChannelFilterCriteria               = @"ChannelFilterCriteria";
 static NSString *const kNotificationSoundKey               = @"NotificationSound";
 static NSString *const kDesaturationKey                    = @"DesaturateWhenWindowIsInactive";
 static NSString *const kApplicationPresenceKey             = @"ApplicationPresence";
@@ -31,21 +31,21 @@ const float kDefaultPlayerVolume = 0.75;
 // One key per channel, all of them under the key the global volume already uses. A bare channel
 // identifier would put an opaque key at the top level of the defaults beside PlayerVolume and
 // ChannelFilterCriteria, where nothing says what it is or which code owns it.
-static NSString *CCNPlayerVolumeKeyForChannelId(NSString *channelId) {
-    return [NSString stringWithFormat:@"%@.%@", CCNPrefPlayerVolume, channelId];
+static NSString *LWPlayerVolumeKeyForChannelId(NSString *channelId) {
+    return [NSString stringWithFormat:@"%@.%@", LWPrefPlayerVolume, channelId];
 }
 
 @implementation NSUserDefaults (PodLive)
 
-- (CCNChannelFilterCriteria)channelFilterCriteria {
-    if (![self objectForKey:CCNPrefChannelFilterCriteria]) {
-        self.channelFilterCriteria = CCNChannelFilterCriteriaAvailable;
+- (LWChannelFilterCriteria)channelFilterCriteria {
+    if (![self objectForKey:LWPrefChannelFilterCriteria]) {
+        self.channelFilterCriteria = LWChannelFilterCriteriaAvailable;
     }
-    return [self integerForKey:CCNPrefChannelFilterCriteria];
+    return [self integerForKey:LWPrefChannelFilterCriteria];
 }
 
-- (void)setChannelFilterCriteria:(CCNChannelFilterCriteria)channelFilterCriteria {
-    [self setInteger:channelFilterCriteria forKey:CCNPrefChannelFilterCriteria];
+- (void)setChannelFilterCriteria:(LWChannelFilterCriteria)channelFilterCriteria {
+    [self setInteger:channelFilterCriteria forKey:LWPrefChannelFilterCriteria];
     [self synchronize];
 }
 
@@ -91,15 +91,15 @@ static NSString *CCNPlayerVolumeKeyForChannelId(NSString *channelId) {
 
 // An installation that has said nothing is in both places, which is what Podlive has always done, so
 // the absent entry reads as that rather than as the Dock alone that -integerForKey: would give.
-- (CCNApplicationPresence)applicationPresence {
+- (LWApplicationPresence)applicationPresence {
     if (![self objectForKey:kApplicationPresenceKey]) {
-        return CCNApplicationPresenceBoth;
+        return LWApplicationPresenceBoth;
     }
 
     return [self integerForKey:kApplicationPresenceKey];
 }
 
-- (void)setApplicationPresence:(CCNApplicationPresence)applicationPresence {
+- (void)setApplicationPresence:(LWApplicationPresence)applicationPresence {
     if (applicationPresence == self.applicationPresence) {
         return;
     }
@@ -107,7 +107,7 @@ static NSString *CCNPlayerVolumeKeyForChannelId(NSString *channelId) {
     [self setInteger:applicationPresence forKey:kApplicationPresenceKey];
     [self synchronize];
 
-    [NSNotificationCenter.defaultCenter postNotificationName:CCNDidChangeApplicationPresenceNotification object:nil];
+    [NSNotificationCenter.defaultCenter postNotificationName:LWDidChangeApplicationPresenceNotification object:nil];
 }
 
 // Both of these are on unless somebody has said otherwise, so the absent entry has to read as YES
@@ -128,20 +128,20 @@ static NSString *CCNPlayerVolumeKeyForChannelId(NSString *channelId) {
     [self setBool:desaturates forKey:kDesaturationKey];
     [self synchronize];
 
-    [NSNotificationCenter.defaultCenter postNotificationName:CCNDidChangeDesaturationSettingNotification object:nil];
+    [NSNotificationCenter.defaultCenter postNotificationName:LWDidChangeDesaturationSettingNotification object:nil];
 }
 
 // An installation that has said nothing follows the cover, which is what the feature is for, so the
 // absent entry has to read as that rather than as the nought that -integerForKey: would give.
-- (CCNPlayerTintMode)playerTintMode {
+- (LWPlayerTintMode)playerTintMode {
     if (![self objectForKey:kPlayerTintModeKey]) {
-        return CCNPlayerTintModeDynamic;
+        return LWPlayerTintModeDynamic;
     }
 
     return [self integerForKey:kPlayerTintModeKey];
 }
 
-- (void)setPlayerTintMode:(CCNPlayerTintMode)playerTintMode {
+- (void)setPlayerTintMode:(LWPlayerTintMode)playerTintMode {
     if (playerTintMode == self.playerTintMode) {
         return;
     }
@@ -149,7 +149,7 @@ static NSString *CCNPlayerVolumeKeyForChannelId(NSString *channelId) {
     [self setInteger:playerTintMode forKey:kPlayerTintModeKey];
     [self synchronize];
 
-    [NSNotificationCenter.defaultCenter postNotificationName:CCNDidChangePlayerTintSettingNotification object:nil];
+    [NSNotificationCenter.defaultCenter postNotificationName:LWDidChangePlayerTintSettingNotification object:nil];
 }
 
 - (BOOL)tintsPlayerDecorations {
@@ -164,7 +164,7 @@ static NSString *CCNPlayerVolumeKeyForChannelId(NSString *channelId) {
     [self setBool:tintsPlayerDecorations forKey:kTintsPlayerDecorationsKey];
     [self synchronize];
 
-    [NSNotificationCenter.defaultCenter postNotificationName:CCNDidChangePlayerTintSettingNotification object:nil];
+    [NSNotificationCenter.defaultCenter postNotificationName:LWDidChangePlayerTintSettingNotification object:nil];
 }
 
 - (BOOL)showsSpectrumAnalyzer {
@@ -183,7 +183,7 @@ static NSString *CCNPlayerVolumeKeyForChannelId(NSString *channelId) {
     [self setBool:showsSpectrumAnalyzer forKey:kSpectrumAnalyzerKey];
     [self synchronize];
 
-    [NSNotificationCenter.defaultCenter postNotificationName:CCNDidChangeSpectrumSettingNotification object:nil];
+    [NSNotificationCenter.defaultCenter postNotificationName:LWDidChangeSpectrumSettingNotification object:nil];
 }
 
 // The floor is what an installation that has said nothing gets, which is what -integerForKey: answers
@@ -199,21 +199,21 @@ static NSString *CCNPlayerVolumeKeyForChannelId(NSString *channelId) {
 
     // The analyser stands on the floor again. The other way of drawing it is still there, one click on
     // the analyser away.
-    self.spectrumStyle = CCNSpectrumStyleFromTheFloor;
+    self.spectrumStyle = LWSpectrumStyleFromTheFloor;
 
     [self setObject:version forKey:kDecidedInVersionKey];
     [self synchronize];
 }
 
-- (CCNSpectrumStyle)spectrumStyle {
+- (LWSpectrumStyle)spectrumStyle {
     if (![self objectForKey:kSpectrumStyleKey]) {
-        return CCNSpectrumStyleFromTheFloor;
+        return LWSpectrumStyleFromTheFloor;
     }
 
     return [self integerForKey:kSpectrumStyleKey];
 }
 
-- (void)setSpectrumStyle:(CCNSpectrumStyle)spectrumStyle {
+- (void)setSpectrumStyle:(LWSpectrumStyle)spectrumStyle {
     if (spectrumStyle == self.spectrumStyle) {
         return;
     }
@@ -221,7 +221,7 @@ static NSString *CCNPlayerVolumeKeyForChannelId(NSString *channelId) {
     [self setInteger:spectrumStyle forKey:kSpectrumStyleKey];
     [self synchronize];
 
-    [NSNotificationCenter.defaultCenter postNotificationName:CCNDidChangeSpectrumStyleNotification object:nil];
+    [NSNotificationCenter.defaultCenter postNotificationName:LWDidChangeSpectrumStyleNotification object:nil];
 }
 
 - (NSString *)notificationSoundFileName {
@@ -234,36 +234,36 @@ static NSString *CCNPlayerVolumeKeyForChannelId(NSString *channelId) {
 }
 
 - (float)playerVolume {
-    if (![self objectForKey:CCNPrefPlayerVolume]) {
+    if (![self objectForKey:LWPrefPlayerVolume]) {
         self.playerVolume = kDefaultPlayerVolume;
     }
-    return [self floatForKey:CCNPrefPlayerVolume];
+    return [self floatForKey:LWPrefPlayerVolume];
 }
 
 - (void)setPlayerVolume:(float)playerVolume {
-    [self setFloat:playerVolume forKey:CCNPrefPlayerVolume];
+    [self setFloat:playerVolume forKey:LWPrefPlayerVolume];
     [self synchronize];
 }
 
-- (CCNPlayerVolumeLevelPersistenceBehaviour)volumeLevelPersistenceBehaviour {
-    if (![self objectForKey:CCNPrefVolumePersistanceBehaviour]) {
-        self.volumeLevelPersistenceBehaviour = CCNPlayerVolumeLevelPersistenceBehaviourPerChannel;
+- (LWPlayerVolumeLevelPersistenceBehaviour)volumeLevelPersistenceBehaviour {
+    if (![self objectForKey:LWPrefVolumePersistanceBehaviour]) {
+        self.volumeLevelPersistenceBehaviour = LWPlayerVolumeLevelPersistenceBehaviourPerChannel;
     }
-    return [self integerForKey:CCNPrefVolumePersistanceBehaviour];
+    return [self integerForKey:LWPrefVolumePersistanceBehaviour];
 }
 
-- (void)setVolumeLevelPersistenceBehaviour:(CCNPlayerVolumeLevelPersistenceBehaviour)volumeLevelPersistenceBehaviour {
-    [self setInteger:volumeLevelPersistenceBehaviour forKey:CCNPrefVolumePersistanceBehaviour];
+- (void)setVolumeLevelPersistenceBehaviour:(LWPlayerVolumeLevelPersistenceBehaviour)volumeLevelPersistenceBehaviour {
+    [self setInteger:volumeLevelPersistenceBehaviour forKey:LWPrefVolumePersistanceBehaviour];
     [self synchronize];
 }
 
 - (void)setPlayerVolume:(float)playerVolume forChannelId:(NSString *)channelId {
-    [self setFloat:playerVolume forKey:CCNPlayerVolumeKeyForChannelId(channelId)];
+    [self setFloat:playerVolume forKey:LWPlayerVolumeKeyForChannelId(channelId)];
     [self synchronize];
 }
 
 - (float)playerVolumeForChannelId:(NSString *)channelId {
-    let volumeKey = CCNPlayerVolumeKeyForChannelId(channelId);
+    let volumeKey = LWPlayerVolumeKeyForChannelId(channelId);
 
     if (![self objectForKey:volumeKey]) {
         [self adoptVolumeStoredUnderChannelId:channelId];

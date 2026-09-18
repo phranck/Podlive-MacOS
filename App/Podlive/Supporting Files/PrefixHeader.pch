@@ -6,20 +6,20 @@
 #ifndef PrefixHeader_pch
 #define PrefixHeader_pch
 
-#import <Parse/Parse.h>
+@import ParseCore;
 
-#import "extobjc.h"
+#import "EXTScope.h"
 
 #import "Macros.h"
 
-#import "CCNPreferencesWindowController.h"
-#import "CCNNavigationController.h"
+#import "LWPreferencesWindowController.h"
+#import "LWNavigationController.h"
 
-#import "CCNConstants.h"
-#import "CCNChannelManager.h"
-#import "CCNUserManager.h"
+#import "LWConstants.h"
+#import "LWChannelManager.h"
+#import "LWUserManager.h"
 
-#import "CCNNotificationCoordinator.h"
-#import "CCNPlayer.h"
+#import "LWNotificationCoordinator.h"
+#import "LWPlayer.h"
 
 #endif /* PrefixHeader_pch */

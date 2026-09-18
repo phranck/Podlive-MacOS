@@ -13,7 +13,7 @@
 
  Built with +podliveLabel, like every other label in the app.
  */
-@interface CCNPlainLabel : NSTextField
+@interface LWPlainLabel : NSTextField
 @end
 
 

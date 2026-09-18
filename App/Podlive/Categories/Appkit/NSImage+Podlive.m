@@ -31,7 +31,7 @@
 + (NSImage *)hierarchicalSymbolNamed:(NSString *)symbolName pointSize:(CGFloat)pointSize description:(NSString *)description {
     let symbol = [NSImage imageWithSystemSymbolName:symbolName accessibilityDescription:description];
     if (!symbol) {
-        CCNLogError(@"no SF Symbol named '%@' on this system", symbolName);
+        LWLogError(@"no SF Symbol named '%@' on this system", symbolName);
         return nil;
     }
 
@@ -156,7 +156,7 @@ static const NSUInteger kInkHeightPasses = 3;
     // A palette of one colour is how a symbol is asked for in a single weight throughout.
     let symbol = [NSImage imageWithSystemSymbolName:symbolName accessibilityDescription:description];
     if (!symbol) {
-        CCNLogError(@"no SF Symbol named '%@' on this system", symbolName);
+        LWLogError(@"no SF Symbol named '%@' on this system", symbolName);
         return nil;
     }
 
@@ -205,7 +205,7 @@ static const NSUInteger kInkHeightPasses = 3;
 + (NSImage *)hierarchicalSymbolNamed:(NSString *)symbolName pointSize:(CGFloat)pointSize color:(NSColor *)color description:(NSString *)description {
     let symbol = [NSImage imageWithSystemSymbolName:symbolName accessibilityDescription:description];
     if (!symbol) {
-        CCNLogError(@"no SF Symbol named '%@' on this system", symbolName);
+        LWLogError(@"no SF Symbol named '%@' on this system", symbolName);
         return nil;
     }
 
@@ -219,7 +219,7 @@ static const NSUInteger kInkHeightPasses = 3;
 + (NSImage *)paletteSymbolNamed:(NSString *)symbolName pointSize:(CGFloat)pointSize paletteColors:(NSArray<NSColor *> *)paletteColors description:(NSString *)description {
     let symbol = [NSImage imageWithSystemSymbolName:symbolName accessibilityDescription:description];
     if (!symbol) {
-        CCNLogError(@"no SF Symbol named '%@' on this system", symbolName);
+        LWLogError(@"no SF Symbol named '%@' on this system", symbolName);
         return nil;
     }
 
@@ -269,7 +269,7 @@ static const NSUInteger kInkHeightPasses = 3;
                            pointSize:pointSize
                           fillColors:@[ NSColor.whiteColor, NSColor.subscriptionColor ]
                         outlineColor:NSColor.whiteColor
-                        outlineWidth:kCCNSubscribeOutlineWidth
+                        outlineWidth:kLWSubscribeOutlineWidth
                          description:description];
 }
 

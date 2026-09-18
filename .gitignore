@@ -38,13 +38,6 @@ Pods/
 Podfile.lock
 
 
-# Carthage
-#
-# Add this line if you want to avoid checking in source code from Carthage dependencies.
-# Carthage/Checkouts
-
-Carthage/Build
-
 # fastlane
 #
 # It is recommended to not store the screenshots in the git repo. Instead, use fastlane to re-generate the
@@ -64,10 +57,10 @@ Swift/
 # it stays ignored wherever it ends up.
 Parse.plist
 
-# The Parse and Bolts sources under here are tracked and carry a local patch, so this rule only keeps
-# the upstream cruft beside them out of `git status`. A file newly added under this path needs
-# `git add -f`, because the rule hides it otherwise.
-App/Carthage/Checkouts
+# What Swift Package Manager checks out and builds. The resolved versions live in the project's
+# Package.resolved, which is tracked, so nothing here needs keeping.
+.swiftpm/
+.build/
 
 # Local agent tooling, never shared.
 .serena/
