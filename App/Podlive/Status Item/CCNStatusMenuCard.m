@@ -13,11 +13,16 @@
 #define kCardCornerRadius 21.0
 #define kCardPadding      12.0
 
+// The card holding the podcasts keeps less, because what it holds is a list of rows that carry room of
+// their own, where a card holding one thing has only its own padding to stand it off the edge.
+#define kListCardPadding 8.0
+
 const CGFloat kCCNStatusMenuSpacing           = 6.0;
 const CGFloat kCCNStatusMenuWidth             = 300.0;
 const CGFloat kCCNStatusMenuCardCornerRadius  = kCardCornerRadius;
 const CGFloat kCCNStatusMenuCardPadding       = kCardPadding;
-const CGFloat kCCNStatusMenuInnerCornerRadius = kCardCornerRadius - kCardPadding;
+const CGFloat kCCNStatusMenuListCardPadding   = kListCardPadding;
+const CGFloat kCCNStatusMenuInnerCornerRadius = kCardCornerRadius - kListCardPadding;
 
 // How much a card grows under the pointer, and how long it takes to get there. Enough to see, far too
 // little to move anything around it.

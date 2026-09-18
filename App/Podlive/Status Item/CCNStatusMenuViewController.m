@@ -116,6 +116,8 @@ static NSString *const kQuitSymbolName = @"power";
 
 - (void)addLiveCard {
     let card = CCNStatusMenuCard.card;
+    card.contentInsets = NSEdgeInsetsMake(kCCNStatusMenuListCardPadding, kCCNStatusMenuListCardPadding,
+                                          kCCNStatusMenuListCardPadding, kCCNStatusMenuListCardPadding);
 
     // Named rather than deduced, because an empty list stands in for a list that is not there yet and
     // the two together come out as an array of anything.

@@ -23,7 +23,10 @@ FOUNDATION_EXPORT const CGFloat kCCNStatusMenuCardCornerRadius;
 /// What a card keeps between its edge and what it holds.
 FOUNDATION_EXPORT const CGFloat kCCNStatusMenuCardPadding;
 
-/// The rounding anything standing against a card's inner edge takes, which is the card's own less the
+/// What the card holding the podcasts keeps instead, which is less: its rows carry room of their own.
+FOUNDATION_EXPORT const CGFloat kCCNStatusMenuListCardPadding;
+
+/// The rounding a row standing against that card's inner edge takes, which is the card's own less the
 /// distance to it. That is what holds the gap between the two curves the same the whole way round.
 FOUNDATION_EXPORT const CGFloat kCCNStatusMenuInnerCornerRadius;
 
