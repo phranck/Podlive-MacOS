@@ -35,6 +35,12 @@ static const CGFloat kPeakMarkOpacity = 0.95;
 
 @implementation CCNSpectrumView
 
+- (void)setTintColor:(NSColor *)tintColor {
+    _tintColor = tintColor;
+
+    [self setNeedsDisplay:YES];
+}
+
 - (void)setBands:(NSArray<NSNumber *> *)bands {
     _bands = [bands copy];
 
@@ -60,8 +66,9 @@ static const CGFloat kPeakMarkOpacity = 0.95;
     let radius = width / 2;
     let height = NSHeight(self.bounds);
 
-    let barColor = [NSColor.controlTextColor colorWithAlphaComponent:kBarOpacity];
-    let markColor = [NSColor.controlTextColor colorWithAlphaComponent:kPeakMarkOpacity];
+    let ink = (self.tintColor ?: NSColor.controlTextColor);
+    let barColor = [ink colorWithAlphaComponent:kBarOpacity];
+    let markColor = [ink colorWithAlphaComponent:kPeakMarkOpacity];
 
     for (NSUInteger index = 0; index < count; index++) {
         let left = NSMinX(self.bounds) + (index * slot) + ((slot - width) / 2);

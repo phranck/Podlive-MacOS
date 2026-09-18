@@ -40,6 +40,14 @@
 @property (nonatomic, assign) BOOL desaturatesWhenWindowIsInactive;
 
 /**
+ Where the player takes its colour from.
+
+ A new installation follows the cover of whatever is playing. Setting it posts
+ CCNDidChangePlayerTintSettingNotification.
+ */
+@property (nonatomic, assign) CCNPlayerTintMode playerTintMode;
+
+/**
  Whether the player shows the spectrum of what is playing.
 
  A new installation does. Switching it off stops the analysis as well as the drawing, because nothing is

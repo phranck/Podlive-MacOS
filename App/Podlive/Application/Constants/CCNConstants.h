@@ -40,6 +40,18 @@ typedef NS_ENUM(NSInteger, CCNApplicationPresence) {
     CCNApplicationPresenceBoth = 2
 };
 
+/**
+ Where the player takes its colour from.
+
+ None leaves the bar the way it has always looked. Dynamic reads it off the cover of whatever is
+ playing, and System takes the accent colour set in System Settings.
+ */
+typedef NS_ENUM(NSInteger, CCNPlayerTintMode) {
+    CCNPlayerTintModeNone = 0,
+    CCNPlayerTintModeDynamic = 1,
+    CCNPlayerTintModeSystem = 2
+};
+
 /// Posted when the interface shape changes, so anything drawing itself in it redraws.
 FOUNDATION_EXPORT NSString *const CCNDidChangeInterfaceShapeNotification;
 
@@ -51,6 +63,9 @@ FOUNDATION_EXPORT NSString *const CCNDidChangeDesaturationSettingNotification;
 
 /// Posted when the analyser is switched on or off, so the player picks it up whilst it is playing.
 FOUNDATION_EXPORT NSString *const CCNDidChangeSpectrumSettingNotification;
+
+/// Posted when the player is told to take its colour from somewhere else.
+FOUNDATION_EXPORT NSString *const CCNDidChangePlayerTintSettingNotification;
 
 @interface CCNConstants : NSObject
 

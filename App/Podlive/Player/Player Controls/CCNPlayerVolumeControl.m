@@ -4,6 +4,7 @@
 //
 
 #import "CCNPlayerVolumeControl.h"
+#import "CCNPlayerTint.h"
 #import "NSColor+Podlive.h"
 #import "NSImage+Tools.h"
 #import "NSView+Podlive.h"
@@ -66,7 +67,7 @@ static const CGFloat kCCNPlayerVolumeSliderIconEdgeLength = 18.0;
 // volume. Tinting what is already on screen would stack one tint on the next, so both start from the
 // untinted source image.
 - (void)updateIconTintForVolume:(float)volume {
-    let foregroundColor = NSColor.playerForegroundColor;
+    let foregroundColor = CCNPlayerTint.sharedTint.foregroundColor;
 
     self.volumeLowIcon.image  = [self.volumeLowSourceImage imageTintedWithColor:[foregroundColor colorWithAlphaComponent:1 - volume]];
     self.volumeHighIcon.image = [self.volumeHighSourceImage imageTintedWithColor:[foregroundColor colorWithAlphaComponent:volume]];
@@ -112,8 +113,9 @@ static const CGFloat kCCNPlayerVolumeSliderIconEdgeLength = 18.0;
 
     // The groove is the same colour faintly and the part up to the knob carries it at full strength,
     // so the level reads at a glance and the slider still belongs to the row it sits in.
-    self.slider.trackColor = NSColor.playerTrackColor;
-    self.slider.filledTrackColor = NSColor.playerForegroundColor;
+    let tint = CCNPlayerTint.sharedTint;
+    self.slider.trackColor = tint.trackColor;
+    self.slider.filledTrackColor = tint.foregroundColor;
 
     [self updateIconTintForVolume:self.slider.floatValue];
 }

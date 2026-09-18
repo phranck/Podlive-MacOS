@@ -22,6 +22,7 @@ NSString *const CCNDidChangeInterfaceShapeNotification = @"CCNDidChangeInterface
 NSString *const CCNDidChangeApplicationPresenceNotification = @"CCNDidChangeApplicationPresenceNotification";
 NSString *const CCNDidChangeDesaturationSettingNotification = @"CCNDidChangeDesaturationSettingNotification";
 NSString *const CCNDidChangeSpectrumSettingNotification = @"CCNDidChangeSpectrumSettingNotification";
+NSString *const CCNDidChangePlayerTintSettingNotification = @"CCNDidChangePlayerTintSettingNotification";
 
 CGFloat CCNCornerRadiusForShape(CCNInterfaceShape shape, CGFloat edgeLength) {
     return (shape == CCNInterfaceShapeCircled ? edgeLength / 2 : edgeLength * kSquircleRadiusRatio);

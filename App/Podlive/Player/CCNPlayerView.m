@@ -11,6 +11,7 @@
 #import "CCNPlayerStopButton.h"
 #import "CCNPlayerVolumeControl.h"
 #import "CCNPlayerImageView.h"
+#import "CCNPlayerTint.h"
 #import "CCNImageCache.h"
 
 #import "NSColor+Podlive.h"
@@ -28,6 +29,9 @@ static const CGFloat kShadowOpacity = 0.55;
 static const CGFloat kShadowRadius  = 7.0;
 static const CGFloat kShadowOffset  = 3.0;
 
+// How firmly the colour of what is playing is laid over the frosted glass.
+static const CGFloat kTintWashOpacity = 0.62;
+
 
 @interface CCNPlayerView ()
 @property (nonatomic) NSView *contentContainer;
@@ -39,6 +43,7 @@ static const CGFloat kShadowOffset  = 3.0;
 @property (nonatomic) NSTextField *timeTextField;
 @property (nonatomic) CCNPlayerPlayPauseButton *playPauseButton;
 @property (nonatomic) CCNPlayerVolumeControl *volumeControl;
+@property (nonatomic) NSView *tintWash;
 @end
 
 /**
@@ -88,6 +93,7 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
 
     [self addContentContainer];
     [self addFrostedBackground];
+    [self addTintWash];
     [self setupUI];
     [self setupConstraints];
     [self setupNotifications];
@@ -158,6 +164,34 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
     ]];
 }
 
+// The colour of whatever is playing, laid over the frosted glass rather than in place of it, so the
+// grid still shows through blurred underneath and the bar still reads as glass. Short of opaque for the
+// same reason: at full strength the blur is gone and the bar becomes a painted stripe.
+- (void)addTintWash {
+    let tintWash = NSView.new;
+    tintWash.translatesAutoresizingMaskIntoConstraints = NO;
+    tintWash.wantsLayer = YES;
+    self.tintWash = tintWash;
+    [self.contentContainer addSubview:tintWash];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [tintWash.topAnchor constraintEqualToAnchor:self.contentContainer.topAnchor],
+        [tintWash.leftAnchor constraintEqualToAnchor:self.contentContainer.leftAnchor],
+        [tintWash.rightAnchor constraintEqualToAnchor:self.contentContainer.rightAnchor],
+        [tintWash.bottomAnchor constraintEqualToAnchor:self.contentContainer.bottomAnchor],
+    ]];
+
+    [self updateTintWash];
+}
+
+- (void)updateTintWash {
+    let tint = CCNPlayerTint.sharedTint.color;
+
+    self.tintWash.layer.backgroundColor = (tint
+                                           ? [tint colorWithAlphaComponent:kTintWashOpacity].CGColor
+                                           : NSColor.clearColor.CGColor);
+}
+
 - (void)setupUI {
     _coverart = CCNRoundImageView.new;
     _coverart.wantsLayer = YES;
@@ -224,6 +258,7 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
     [nc addObserver:self selector:@selector(handlePlayerDidStopPlayingNotification:)            name:CCNPlayerDidStopPlayingNotification object:nil];
     [nc addObserver:self selector:@selector(handlePlayerDidChangedChannelNotification:)         name:CCNPlayerDidChangedChannelNotification object:nil];
     [nc addObserver:self selector:@selector(handlePushNotificationChannelListenerCountUpdated:) name:CCNPushNotificationChannelListenerCountUpdated object:nil];
+    [nc addObserver:self selector:@selector(handleDidChangePlayerTintNotification:)            name:CCNDidChangePlayerTintNotification object:nil];
 }
 
 - (void)setupConstraints {
@@ -315,6 +350,16 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
     }
 }
 
+// Everything in the bar draws from one place, so telling that place to draw again is the whole of it.
+// The two controls that hold colours of their own are told as well, because neither is redrawn by the
+// bar being redrawn.
+- (void)handleDidChangePlayerTintNotification:(NSNotification *)note {
+    [self updateTintWash];
+
+    [self setNeedsDisplay:YES];
+    [self.volumeControl setNeedsDisplay:YES];
+}
+
 // MARK: - Push Notifications
 
 - (void)handlePushNotificationChannelListenerCountUpdated:(NSNotification *)note {
@@ -353,11 +398,13 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
              @strongify(self);
              if (cachedImage) {
                  [self.coverart crossfadeToImage:cachedImage completion:nil];
+                 [CCNPlayerTint.sharedTint takeColorFromCover:cachedImage];
              }
          }
          fetchCompletion:^(NSImage *fetchedImage, BOOL isCached) {
              @strongify(self);
              [self.coverart crossfadeToImage:fetchedImage completion:nil];
+             [CCNPlayerTint.sharedTint takeColorFromCover:fetchedImage];
          }];
 
     [self.channel.parseObject fetchInBackgroundWithBlock:^(PFObject *object, NSError *error) {
@@ -369,10 +416,12 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
     }];
 }
 
-// Everything in the bar takes the one foreground colour, which follows the appearance and therefore
-// has to be reapplied whenever the bar is redrawn.
+// Everything in the bar takes the one foreground colour, which follows the appearance and the colour
+// the bar is tinted in, and therefore has to be reapplied whenever the bar is redrawn.
 - (void)drawRect:(NSRect)dirtyRect {
-    let foregroundColor = NSColor.playerForegroundColor;
+    let tint = CCNPlayerTint.sharedTint;
+    let foregroundColor = tint.foregroundColor;
+    let hoverColor = tint.hoverForegroundColor;
 
     self.timeIcon.tintColor                 = foregroundColor;
     self.listenerIcon.tintColor             = foregroundColor;
@@ -382,10 +431,12 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
     self.timeTextField.textColor            = foregroundColor;
 
     self.playPauseButton.tintColor          = foregroundColor;
-    self.playPauseButton.tintHighlightColor = NSColor.playerForegroundHoverColor;
+    self.playPauseButton.tintHighlightColor = hoverColor;
 
     self.stopButton.tintColor               = foregroundColor;
-    self.stopButton.tintHighlightColor      = NSColor.playerForegroundHoverColor;
+    self.stopButton.tintHighlightColor      = hoverColor;
+
+    self.spectrumView.tintColor             = foregroundColor;
 }
 
 @end

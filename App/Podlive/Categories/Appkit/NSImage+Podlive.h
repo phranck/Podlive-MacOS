@@ -121,6 +121,19 @@ NS_ASSUME_NONNULL_BEGIN
                               description:(NSString *)description;
 
 /**
+ The one colour this picture stands for, ready to be used as a tint.
+
+ It is the average of every pixel, read by drawing the image into a single one, and then brought into a
+ band of colour and brightness. An average taken straight off artwork is usually a muddy mid grey that
+ reads as no colour at all, and a cover that happens to be nearly white or nearly black gives a tint
+ nothing can be drawn on. What comes back is that average pulled towards a colour a bar can be painted
+ in, which is a deliberate departure from the picture rather than a faithful reading of it.
+
+ @return The colour, or nil where the image carries nothing to read.
+ */
+@property (nullable, nonatomic, readonly) NSColor *averageColor;
+
+/**
  The part of the image that carries ink, in the image's own coordinates.
 
  A symbol does not fill the image it arrives in, and it is rarely centred in it either. Anything that

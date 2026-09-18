@@ -11,6 +11,10 @@ NS_ASSUME_NONNULL_BEGIN
 /// One figure per bar, each from 0 to 1. Setting it draws; an empty array leaves the row at rest.
 @property (nonatomic, copy) NSArray<NSNumber *> *bands;
 
+/// What the bars are drawn in. The player hands this over, so the row belongs to the bar it sits in
+/// rather than deciding a colour of its own. Nil leaves it in the colour text is drawn in.
+@property (nullable, nonatomic, strong) NSColor *tintColor;
+
 @end
 
 NS_ASSUME_NONNULL_END

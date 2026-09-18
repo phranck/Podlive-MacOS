@@ -1,0 +1,129 @@
+//
+//  Created by Frank Gregor on 18/09/2026.
+//  Copyright © 2026 cocoa:naut. All rights reserved.
+//
+
+#import "CCNPlayerTint.h"
+
+#import "NSColor+Podlive.h"
+#import "NSImage+Podlive.h"
+#import "NSUserDefaults+Podlive.h"
+
+NSString *const CCNDidChangePlayerTintNotification = @"CCNDidChangePlayerTintNotification";
+
+// Where a colour stops being dark and starts being light, measured the way the eye weighs the three
+// channels rather than by their plain average. Above this a mark is drawn in black, below it in white.
+static const CGFloat kLightTintLuminance = 0.55;
+
+// How firmly the marks on a tinted bar are drawn. Short of the whole, because a label at full strength
+// on a coloured surface shouts, and the hover has to have somewhere left to go.
+static const CGFloat kForegroundStrength = 0.92;
+
+// The groove of the volume slider, which is the same colour worn down to where it reads as the gap
+// behind the filled part rather than as a second mark.
+static const CGFloat kTrackStrength = 0.30;
+
+
+@interface CCNPlayerTint ()
+@property (nullable, nonatomic, strong) NSColor *coverColor;
+@end
+
+@implementation CCNPlayerTint
+
+CCN_SINGLETON(sharedTint)
+
+- (instancetype)initSingleton {
+    self = [super init];
+    if (!self) return nil;
+
+    [NSNotificationCenter.defaultCenter addObserver:self
+                                           selector:@selector(announceChange)
+                                               name:CCNDidChangePlayerTintSettingNotification
+                                             object:nil];
+
+    return self;
+}
+
+- (void)dealloc {
+    [NSNotificationCenter.defaultCenter removeObserver:self];
+}
+
+// MARK: - API
+
+- (void)takeColorFromCover:(NSImage *)cover {
+    let color = cover.averageColor;
+    if (color == self.coverColor || [color isEqual:self.coverColor]) {
+        return;
+    }
+
+    self.coverColor = color;
+
+    // Only where it is the cover the bar is following. Under the other two settings the colour of what
+    // is playing changes nothing that is drawn.
+    if (NSUserDefaults.standardUserDefaults.playerTintMode == CCNPlayerTintModeDynamic) {
+        [self announceChange];
+    }
+}
+
+// MARK: - Custom Accessors
+
+- (NSColor *)color {
+    switch (NSUserDefaults.standardUserDefaults.playerTintMode) {
+        case CCNPlayerTintModeNone:
+            return nil;
+
+        case CCNPlayerTintModeDynamic:
+            return self.coverColor;
+
+        case CCNPlayerTintModeSystem:
+            return NSColor.controlAccentColor;
+    }
+}
+
+// Untinted, the bar keeps the colours it has always drawn in. Tinted, everything on it is one mark in
+// black or in white, whichever the colour behind it leaves readable, because a coloured surface decides
+// that and no amount of choosing a nicer hue does.
+- (NSColor *)foregroundColor {
+    let tint = self.color;
+    if (!tint) {
+        return NSColor.playerForegroundColor;
+    }
+
+    return [[self markColorForTint:tint] colorWithAlphaComponent:kForegroundStrength];
+}
+
+- (NSColor *)hoverForegroundColor {
+    let tint = self.color;
+    if (!tint) {
+        return NSColor.playerForegroundHoverColor;
+    }
+
+    return [self markColorForTint:tint];
+}
+
+- (NSColor *)trackColor {
+    let tint = self.color;
+    if (!tint) {
+        return NSColor.playerTrackColor;
+    }
+
+    return [[self markColorForTint:tint] colorWithAlphaComponent:kTrackStrength];
+}
+
+// MARK: - Private
+
+// Black or white, by how bright the colour behind the mark is. The three channels are weighed the way
+// the eye weighs them, so a saturated yellow counts as the light colour it looks like rather than as
+// the middling one its numbers average to.
+- (NSColor *)markColorForTint:(NSColor *)tint {
+    let color = [tint colorUsingColorSpace:NSColorSpace.sRGBColorSpace] ?: tint;
+    let luminance = (0.2126 * color.redComponent) + (0.7152 * color.greenComponent) + (0.0722 * color.blueComponent);
+
+    return (luminance > kLightTintLuminance ? NSColor.blackColor : NSColor.whiteColor);
+}
+
+- (void)announceChange {
+    [NSNotificationCenter.defaultCenter postNotificationName:CCNDidChangePlayerTintNotification object:nil];
+}
+
+@end

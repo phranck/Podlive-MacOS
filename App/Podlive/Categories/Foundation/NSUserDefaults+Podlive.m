@@ -15,6 +15,7 @@ static NSString *const kDesaturationKey                    = @"DesaturateWhenWin
 static NSString *const kApplicationPresenceKey             = @"ApplicationPresence";
 static NSString *const kMainWindowWasOpenKey               = @"MainWindowWasOpen";
 static NSString *const kSpectrumAnalyzerKey                = @"ShowsSpectrumAnalyzer";
+static NSString *const kPlayerTintModeKey                  = @"PlayerTintMode";
 
 const float kDefaultPlayerVolume = 0.75;
 
@@ -109,6 +110,27 @@ static NSString *CCNPlayerVolumeKeyForChannelId(NSString *channelId) {
     [self synchronize];
 
     [NSNotificationCenter.defaultCenter postNotificationName:CCNDidChangeDesaturationSettingNotification object:nil];
+}
+
+// An installation that has said nothing follows the cover, which is what the feature is for, so the
+// absent entry has to read as that rather than as the nought that -integerForKey: would give.
+- (CCNPlayerTintMode)playerTintMode {
+    if (![self objectForKey:kPlayerTintModeKey]) {
+        return CCNPlayerTintModeDynamic;
+    }
+
+    return [self integerForKey:kPlayerTintModeKey];
+}
+
+- (void)setPlayerTintMode:(CCNPlayerTintMode)playerTintMode {
+    if (playerTintMode == self.playerTintMode) {
+        return;
+    }
+
+    [self setInteger:playerTintMode forKey:kPlayerTintModeKey];
+    [self synchronize];
+
+    [NSNotificationCenter.defaultCenter postNotificationName:CCNDidChangePlayerTintSettingNotification object:nil];
 }
 
 - (BOOL)showsSpectrumAnalyzer {

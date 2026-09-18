@@ -47,6 +47,62 @@
     return [symbol imageWithSymbolConfiguration:configuration] ?: symbol;
 }
 
+// The band a cover's average is brought into before it is used as a tint.
+//
+// Averaging a picture pulls it towards the middle: the more colours a cover carries, the closer its
+// average lands to a mid grey, and a cover that is mostly white or mostly black gives a surface nothing
+// can be drawn on. The floor under the colour is what keeps a tint a colour, and the ceiling over the
+// brightness is what keeps the marks on the bar legible.
+static const CGFloat kTintMinimumSaturation = 0.35;
+static const CGFloat kTintMaximumSaturation = 0.85;
+static const CGFloat kTintMinimumBrightness = 0.32;
+static const CGFloat kTintMaximumBrightness = 0.58;
+
+- (NSColor *)averageColor {
+    if (self.size.width <= 0.0 || self.size.height <= 0.0) {
+        return nil;
+    }
+
+    // One pixel, which is the average of every pixel drawn into it. Cheaper than walking the bitmap and
+    // it is Core Graphics doing the arithmetic rather than this.
+    let colorSpace = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    let bitmapInfo = (CGBitmapInfo)kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big;
+    let context = CGBitmapContextCreate(NULL, 1, 1, 8, 4, colorSpace, bitmapInfo);
+    CGColorSpaceRelease(colorSpace);
+
+    if (!context) {
+        return nil;
+    }
+
+    var imageRect = CGRectMake(0.0, 0.0, self.size.width, self.size.height);
+    let image = [self CGImageForProposedRect:&imageRect context:nil hints:nil];
+    if (!image) {
+        CGContextRelease(context);
+        return nil;
+    }
+
+    CGContextDrawImage(context, CGRectMake(0.0, 0.0, 1.0, 1.0), image);
+
+    let pixel = (unsigned char *)CGBitmapContextGetData(context);
+    let red   = pixel[0] / 255.0;
+    let green = pixel[1] / 255.0;
+    let blue  = pixel[2] / 255.0;
+    CGContextRelease(context);
+
+    let average = [NSColor colorWithSRGBRed:red green:green blue:blue alpha:1.0];
+
+    CGFloat hue = 0.0;
+    CGFloat saturation = 0.0;
+    CGFloat brightness = 0.0;
+    CGFloat alpha = 0.0;
+    [average getHue:&hue saturation:&saturation brightness:&brightness alpha:&alpha];
+
+    return [NSColor colorWithHue:hue
+                      saturation:MIN(MAX(saturation, kTintMinimumSaturation), kTintMaximumSaturation)
+                      brightness:MIN(MAX(brightness, kTintMinimumBrightness), kTintMaximumBrightness)
+                           alpha:1.0];
+}
+
 - (NSRect)inkBounds {
     let representation = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL
                                                                  pixelsWide:(NSInteger)ceil(self.size.width)

@@ -33,6 +33,17 @@ static const CGFloat kSettingGroupTopPadding = 20.0;
 // takes away. Three of them, because that is a row.
 static const NSUInteger kMockCoverCount = 3;
 
+// The player bar drawn in the third picker: how far it stands in from the sides, how much of the height
+// it leaves above and below itself, and the two marks in it.
+static const CGFloat kPlayerBarInset = 6.0;
+static const CGFloat kPlayerBarVerticalShare = 0.3;
+static const CGFloat kPlayerBarCoverInset = 2.0;
+static const CGFloat kPlayerBarMarkHeight = 2.0;
+
+// What stands in for a cover in that picture. Any colour would do, so it is one far enough from the
+// usual accent colour that the dynamic thumbnail and the system one never look alike.
+#define kSampleCoverColor [NSColor colorWithHue:0.93 saturation:0.55 brightness:0.62 alpha:1.0]
+
 
 #pragma mark - CCNPreferencesOption
 
@@ -245,6 +256,72 @@ static const NSUInteger kMockCoverCount = 3;
 @end
 
 
+#pragma mark - CCNPlayerTintOption
+
+/**
+ Where the player takes its colour from, drawn as the bar it produces.
+
+ The dynamic one is drawn in a colour of its own rather than in the accent, because the two thumbnails
+ stand beside one another and a Mac set to blue would otherwise show the same picture twice.
+ */
+@interface CCNPlayerTintOption : CCNPreferencesOption
+@end
+
+@implementation CCNPlayerTintOption
+
+- (void)drawThumbnailInRect:(NSRect)rect radius:(CGFloat)radius {
+    let dark = self.drawsDark;
+    let backgroundColor = (dark ? [NSColor colorWithWhite:0.16 alpha:1.0] : [NSColor colorWithWhite:0.90 alpha:1.0]);
+    [backgroundColor setFill];
+    [[NSBezierPath bezierPathWithRoundedRect:rect xRadius:radius yRadius:radius] fill];
+
+    let barRect = NSInsetRect(rect, kPlayerBarInset, NSHeight(rect) * kPlayerBarVerticalShare);
+    let barRadius = NSHeight(barRect) / 2;
+    [[self barColorForDark:dark] setFill];
+    [[NSBezierPath bezierPathWithRoundedRect:barRect xRadius:barRadius yRadius:barRadius] fill];
+
+    // The cover at the left end, which is what the dynamic setting reads its colour from.
+    let coverEdge = NSHeight(barRect) - (2 * kPlayerBarCoverInset);
+    let coverRect = NSMakeRect(NSMinX(barRect) + kPlayerBarCoverInset,
+                               NSMinY(barRect) + kPlayerBarCoverInset,
+                               coverEdge, coverEdge);
+    [[self coverColor] setFill];
+    [[NSBezierPath bezierPathWithOvalInRect:coverRect] fill];
+
+    // Two marks standing for everything the bar draws. White in all three pictures, because the bar
+    // behind them is either dark or carrying a colour.
+    [NSColor.whiteColor setFill];
+    let markLeft = NSMaxX(coverRect) + kPlayerBarCoverInset;
+    let markWidth = NSMaxX(barRect) - markLeft - kPlayerBarCoverInset;
+    for (NSUInteger index = 0; index < 2; index++) {
+        let markRect = NSMakeRect(markLeft,
+                                  NSMidY(barRect) + (index == 0 ? 1.0 : -kPlayerBarMarkHeight - 2.0),
+                                  markWidth * (index == 0 ? 1.0 : 0.6),
+                                  kPlayerBarMarkHeight);
+        [[NSBezierPath bezierPathWithRoundedRect:markRect xRadius:kPlayerBarMarkHeight / 2 yRadius:kPlayerBarMarkHeight / 2] fill];
+    }
+}
+
+- (NSColor *)barColorForDark:(BOOL)dark {
+    switch ((CCNPlayerTintMode)self.value) {
+        case CCNPlayerTintModeNone:
+            return (dark ? [NSColor colorWithWhite:0.32 alpha:1.0] : [NSColor colorWithWhite:0.55 alpha:1.0]);
+
+        case CCNPlayerTintModeDynamic:
+            return kSampleCoverColor;
+
+        case CCNPlayerTintModeSystem:
+            return NSColor.controlAccentColor;
+    }
+}
+
+- (NSColor *)coverColor {
+    return (self.value == CCNPlayerTintModeSystem ? NSColor.controlAccentColor : kSampleCoverColor);
+}
+
+@end
+
+
 #pragma mark - CCNPreferencesGeneral
 
 @interface CCNPreferencesGeneral ()
@@ -252,6 +329,7 @@ static const NSUInteger kMockCoverCount = 3;
 @property (nonatomic, strong) NSPopUpButton *presencePopup;
 @property (nonatomic, strong) NSArray<CCNPreferencesOption *> *appearanceOptions;
 @property (nonatomic, strong) NSArray<CCNPreferencesOption *> *desaturationOptions;
+@property (nonatomic, strong) NSArray<CCNPreferencesOption *> *playerTintOptions;
 @end
 
 @implementation CCNPreferencesGeneral
@@ -284,6 +362,7 @@ static const NSUInteger kMockCoverCount = 3;
     [self addPresenceRow];
     [self addAppearanceRow];
     [self addDesaturationRow];
+    [self addPlayerTintRow];
 
     [self updateUI];
 }
@@ -378,6 +457,34 @@ static const NSUInteger kMockCoverCount = 3;
     ]];
 }
 
+- (void)addPlayerTintRow {
+    let options = @[
+        [CCNPlayerTintOption optionWithValue:CCNPlayerTintModeNone],
+        [CCNPlayerTintOption optionWithValue:CCNPlayerTintModeDynamic],
+        [CCNPlayerTintOption optionWithValue:CCNPlayerTintModeSystem]
+    ];
+    let titles = @[
+        NSLocalizedString(@"None", @"Player colour choice"),
+        NSLocalizedString(@"Dynamic", @"Player colour choice, taken from the cover"),
+        NSLocalizedString(@"System", @"Player colour choice, the system accent colour")
+    ];
+
+    @weakify(self);
+    for (CCNPreferencesOption *theOption in options) {
+        theOption.selectionHandler = ^(NSInteger value) {
+            @strongify(self);
+            NSUserDefaults.standardUserDefaults.playerTintMode = (CCNPlayerTintMode)value;
+            [self updateUI];
+        };
+    }
+    self.playerTintOptions = options;
+
+    [self.settingsGrid addRowWithViews:@[
+        [CCNPreferencesBase settingsLabelWithString:NSLocalizedString(@"Player Colour", @"Player colour Selector Label")],
+        [self pickerWithOptions:options titles:titles]
+    ]];
+}
+
 // A row of choices, each with its name under it. Both pickers in this pane are built here, so they
 // stand the same distance apart and carry their names in the same place.
 - (NSStackView *)pickerWithOptions:(NSArray<CCNPreferencesOption *> *)options titles:(NSArray<NSString *> *)titles {
@@ -444,6 +551,11 @@ static const NSUInteger kMockCoverCount = 3;
     let desaturates = defaults.desaturatesWhenWindowIsInactive;
     for (CCNPreferencesOption *theOption in self.desaturationOptions) {
         theOption.selected = ((theOption.value != 0) == desaturates);
+    }
+
+    let tintMode = defaults.playerTintMode;
+    for (CCNPreferencesOption *theOption in self.playerTintOptions) {
+        theOption.selected = (theOption.value == tintMode);
     }
 }
 

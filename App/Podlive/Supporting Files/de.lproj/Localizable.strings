@@ -395,3 +395,15 @@
 
 /* Status menu action */
 "Quit" = "Beenden";
+
+/* Player colour Selector Label */
+"Player Colour" = "Player-Farbe";
+
+/* Player colour choice */
+"None" = "Keine";
+
+/* Player colour choice, taken from the cover */
+"Dynamic" = "Dynamisch";
+
+/* Player colour choice, the system accent colour */
+"System" = "System";
