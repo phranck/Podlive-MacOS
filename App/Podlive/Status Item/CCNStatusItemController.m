@@ -34,6 +34,10 @@ static const CGFloat kStatusItemBarHeight = 16.0;
 // What a silent band still shows, so the row stays a row between two beats.
 static const CGFloat kStatusItemRestingHeight = 2.0;
 
+// What stands between the mark and the number beside it. A hair space, because the gap a plain one
+// leaves is already too much for something as small as a menu bar item.
+static NSString *const kStatusItemTitleGap = @"\u200A";
+
 // How often the item is drawn again. The readings arrive with every buffer the audio engine hands over,
 // which is far more often than the eye follows, and the menu bar is the one place in the app that draws
 // whether anybody is looking at it or not.
@@ -195,15 +199,21 @@ static const NSTimeInterval kStatusItemDrawInterval = 1.0 / 15.0;
     let width = (kStatusItemBandCount * kStatusItemBarWidth) + ((kStatusItemBandCount - 1) * kStatusItemBarSpacing);
     let radius = kStatusItemBarWidth / 2;
 
+    // Each bar grows from the middle of the pill in both directions rather than up from its floor. A
+    // menu bar item is centred in a bar 22 points tall, so bars standing on the floor of their image
+    // leave a row of dots sitting low in it whenever the sound is quiet, which is most of the time
+    // between beats.
     let image = [NSImage imageWithSize:NSMakeSize(width, kStatusItemBarHeight) flipped:NO drawingHandler:^BOOL(NSRect rect) {
         [NSColor.blackColor setFill];
+
+        let middle = NSMidY(rect);
 
         for (NSUInteger index = 0; index < kStatusItemBandCount; index++) {
             let level = (index < bands.count ? MIN(MAX(bands[index].doubleValue, 0.0), 1.0) : 0.0);
             let barHeight = MAX(level * kStatusItemBarHeight, kStatusItemRestingHeight);
             let left = index * (kStatusItemBarWidth + kStatusItemBarSpacing);
 
-            let bar = NSMakeRect(left, 0.0, kStatusItemBarWidth, barHeight);
+            let bar = NSMakeRect(left, middle - (barHeight / 2), kStatusItemBarWidth, barHeight);
             [[NSBezierPath bezierPathWithRoundedRect:bar xRadius:radius yRadius:MIN(radius, barHeight / 2)] fill];
         }
 
@@ -251,14 +261,23 @@ static const NSTimeInterval kStatusItemDrawInterval = 1.0 / 15.0;
     }];
 }
 
-// The figure stands beside the symbol whilst anybody is on air, and nothing stands there otherwise, so
+// The figure stands beside the mark whilst anybody is on air, and nothing stands there otherwise, so
 // the item is as quiet as the rest of the bar when there is nothing to say.
+//
+// Set in the menu bar's own size and a little heavier than what it is set in, because a figure of one
+// character beside a symbol reads as part of it otherwise.
 - (void)updateLiveCount {
     let liveCount = CCNChannelManager.sharedManager.liveChannels.count;
+    if (liveCount == 0) {
+        self.statusItem.button.attributedTitle = [[NSAttributedString alloc] initWithString:@""];
+        return;
+    }
 
-    self.statusItem.button.title = (liveCount > 0
-                                    ? [NSString stringWithFormat:@"%lu", (unsigned long)liveCount]
-                                    : @"");
+    let font = [NSFont systemFontOfSize:[NSFont menuBarFontOfSize:0.0].pointSize weight:NSFontWeightSemibold];
+    let title = [NSString stringWithFormat:@"%@%lu", kStatusItemTitleGap, (unsigned long)liveCount];
+
+    self.statusItem.button.attributedTitle = [[NSAttributedString alloc] initWithString:title
+                                                                             attributes:@{ NSFontAttributeName: font }];
 }
 
 @end
