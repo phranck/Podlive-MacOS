@@ -107,37 +107,36 @@ static const CGFloat kPeakMarkOpacity = 0.95;
     }
 }
 
-// MARK: - Private
+// MARK: - API
 
-/**
- The readings this row has room to draw, which is all of them wherever there is room.
-
- Where there is not, neighbouring bands are taken together and the loudest of each group is drawn. The
- loudest rather than their average, because a beat that stands in one band is exactly what the row is
- watched for and averaging is what would flatten it away.
-
- @return One figure per bar, from low to high.
- */
-- (NSArray<NSNumber *> *)bandsThatFit {
-    let room = (NSUInteger)floor(NSWidth(self.bounds) / kMinimumBarSlot);
-    if (room == 0 || self.bands.count <= room) {
-        return self.bands;
++ (NSArray<NSNumber *> *)bands:(NSArray<NSNumber *> *)bands groupedInto:(NSUInteger)count {
+    if (count == 0 || bands.count <= count) {
+        return bands;
     }
 
-    let drawn = [NSMutableArray arrayWithCapacity:room];
-    for (NSUInteger index = 0; index < room; index++) {
-        let from = (index * self.bands.count) / room;
-        let upTo = MAX(((index + 1) * self.bands.count) / room, from + 1);
+    let grouped = [NSMutableArray arrayWithCapacity:count];
+    for (NSUInteger index = 0; index < count; index++) {
+        let from = (index * bands.count) / count;
+        let upTo = MAX(((index + 1) * bands.count) / count, from + 1);
 
         var loudest = 0.0;
-        for (NSUInteger band = from; band < upTo && band < self.bands.count; band++) {
-            loudest = MAX(loudest, self.bands[band].doubleValue);
+        for (NSUInteger band = from; band < upTo && band < bands.count; band++) {
+            loudest = MAX(loudest, bands[band].doubleValue);
         }
 
-        [drawn addObject:@(loudest)];
+        [grouped addObject:@(loudest)];
     }
 
-    return drawn;
+    return grouped;
+}
+
+// MARK: - Private
+
+// The readings this row has room to draw, which is all of them wherever there is room.
+- (NSArray<NSNumber *> *)bandsThatFit {
+    let room = (NSUInteger)floor(NSWidth(self.bounds) / kMinimumBarSlot);
+
+    return [CCNSpectrumView bands:self.bands groupedInto:room];
 }
 
 // How long a mark hangs is a matter of what reads well rather than of what the sound is doing, so it is

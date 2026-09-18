@@ -20,6 +20,22 @@ NS_ASSUME_NONNULL_BEGIN
 /// has.
 @property (nonatomic, assign) CGFloat barWidth;
 
+/**
+ The same readings taken together into fewer of them.
+
+ Where a row has no room for every band, neighbouring ones are grouped and the loudest of each group
+ stands for it. The loudest rather than their average, because a beat standing in one band is exactly
+ what the row is watched for and averaging is what would flatten it away.
+
+ Here rather than inside the drawing, because the menu bar shows the same readings in five bars and has
+ no view to ask.
+
+ @param bands What was measured, from low to high.
+ @param count How many are wanted. Nought, or more than there are, hands back what came in.
+ @return One figure per bar, from low to high.
+ */
++ (NSArray<NSNumber *> *)bands:(NSArray<NSNumber *> *)bands groupedInto:(NSUInteger)count;
+
 @end
 
 NS_ASSUME_NONNULL_END

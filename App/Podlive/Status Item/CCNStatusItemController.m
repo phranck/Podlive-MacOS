@@ -7,8 +7,10 @@
 #import "CCNStatusMenuPanel.h"
 #import "CCNStatusMenuViewController.h"
 #import "CCNChannel.h"
+#import "CCNSpectrumView.h"
 
 #import "NSApplication+Tools.h"
+#import "NSUserDefaults+Podlive.h"
 
 // The symbol Podlive is known by in the menu bar.
 static NSString *const kStatusItemSymbolName = @"waveform.path";
@@ -17,11 +19,33 @@ static NSString *const kStatusItemSymbolName = @"waveform.path";
 // the room around it that the system's own items keep.
 static const CGFloat kStatusItemSymbolPointSize = 16.0;
 
+/**
+ The analyser drawn in place of the symbol whilst something is playing.
+
+ Five bars of the sixteen that are measured, taken together so nothing between them is lost. They stand
+ as tall as the symbol they replace, which is what keeps the item the same size whether a podcast is
+ playing or not.
+ */
+static const NSUInteger kStatusItemBandCount = 5;
+static const CGFloat kStatusItemBarWidth = 2.5;
+static const CGFloat kStatusItemBarSpacing = 2.0;
+static const CGFloat kStatusItemBarHeight = 16.0;
+
+// What a silent band still shows, so the row stays a row between two beats.
+static const CGFloat kStatusItemRestingHeight = 2.0;
+
+// How often the item is drawn again. The readings arrive with every buffer the audio engine hands over,
+// which is far more often than the eye follows, and the menu bar is the one place in the app that draws
+// whether anybody is looking at it or not.
+static const NSTimeInterval kStatusItemDrawInterval = 1.0 / 15.0;
+
 
 @interface CCNStatusItemController ()
 @property (nonatomic, strong) NSStatusItem *statusItem;
 @property (nonatomic, strong) CCNStatusMenuPanel *panel;
 @property (nonatomic, strong) CCNStatusMenuViewController *menuViewController;
+@property (nullable, nonatomic, strong) id spectrumWatcherToken;
+@property (nonatomic, assign) NSTimeInterval lastSpectrumDraw;
 @end
 
 @implementation CCNStatusItemController
@@ -43,6 +67,10 @@ static const CGFloat kStatusItemSymbolPointSize = 16.0;
 
 - (void)dealloc {
     [NSNotificationCenter.defaultCenter removeObserver:self];
+
+    if (self.spectrumWatcherToken) {
+        [CCNPlayer.sharedInstance removeSpectrumWatcher:self.spectrumWatcherToken];
+    }
 }
 
 // MARK: - API
@@ -86,6 +114,19 @@ static const CGFloat kStatusItemSymbolPointSize = 16.0;
     let notificationCenter = NSNotificationCenter.defaultCenter;
     [notificationCenter addObserver:self selector:@selector(refreshChannels) name:CCNPushNotificationChannelStateUpdated object:nil];
     [notificationCenter addObserver:self selector:@selector(refreshChannels) name:CCNUserSessionRecoveredNotification object:nil];
+
+    // What the item shows follows what the player is doing, and the setting that governs the analyser
+    // governs this one too: somebody who has switched the bars off in the player has not asked for them
+    // in the menu bar either.
+    for (NSString *theName in @[ CCNPlayerDidStartPlayingNotification,
+                                 CCNPlayerDidResumePlayingNotification,
+                                 CCNPlayerDidPausePlayingNotification,
+                                 CCNPlayerDidStopPlayingNotification,
+                                 CCNDidChangeSpectrumSettingNotification ]) {
+        [notificationCenter addObserver:self selector:@selector(updateSpectrumWatching) name:theName object:nil];
+    }
+
+    [self updateSpectrumWatching];
 }
 
 // A template image, so the menu bar draws the symbol in whatever colour it is using at the time. That
@@ -105,6 +146,74 @@ static const CGFloat kStatusItemSymbolPointSize = 16.0;
     drawn.template = YES;
 
     return drawn;
+}
+
+// MARK: - The analyser in the menu bar
+
+// Watched whilst there is something to watch, and let go of otherwise, because this is the one watcher
+// that is there whether anybody is looking or not: with it in place the sound is measured for as long as
+// it plays.
+- (void)updateSpectrumWatching {
+    let player = CCNPlayer.sharedInstance;
+    let sounding = (player.status == CCNPlayerStatusPlaying || player.status == CCNPlayerStatusWaiting);
+    let wanted = (sounding && NSUserDefaults.standardUserDefaults.showsSpectrumAnalyzer);
+
+    if (!wanted) {
+        if (self.spectrumWatcherToken) {
+            [player removeSpectrumWatcher:self.spectrumWatcherToken];
+            self.spectrumWatcherToken = nil;
+        }
+
+        self.statusItem.button.image = [self menuBarSymbol];
+        return;
+    }
+
+    if (self.spectrumWatcherToken) {
+        return;
+    }
+
+    @weakify(self);
+    self.spectrumWatcherToken = [player addSpectrumWatcher:^(NSArray<NSNumber *> *bands) {
+        @strongify(self);
+        [self drawBandsIntoTheMenuBar:bands];
+    }];
+}
+
+- (void)drawBandsIntoTheMenuBar:(NSArray<NSNumber *> *)bands {
+    let now = NSDate.timeIntervalSinceReferenceDate;
+    if (now - self.lastSpectrumDraw < kStatusItemDrawInterval) {
+        return;
+    }
+    self.lastSpectrumDraw = now;
+
+    self.statusItem.button.image = [self menuBarImageForBands:[CCNSpectrumView bands:bands groupedInto:kStatusItemBandCount]];
+}
+
+// A template image, like the symbol it stands in for, so the menu bar draws the bars in whatever colour
+// it is using at the time.
+- (NSImage *)menuBarImageForBands:(NSArray<NSNumber *> *)bands {
+    let width = (kStatusItemBandCount * kStatusItemBarWidth) + ((kStatusItemBandCount - 1) * kStatusItemBarSpacing);
+    let radius = kStatusItemBarWidth / 2;
+
+    let image = [NSImage imageWithSize:NSMakeSize(width, kStatusItemBarHeight) flipped:NO drawingHandler:^BOOL(NSRect rect) {
+        [NSColor.blackColor setFill];
+
+        for (NSUInteger index = 0; index < kStatusItemBandCount; index++) {
+            let level = (index < bands.count ? MIN(MAX(bands[index].doubleValue, 0.0), 1.0) : 0.0);
+            let barHeight = MAX(level * kStatusItemBarHeight, kStatusItemRestingHeight);
+            let left = index * (kStatusItemBarWidth + kStatusItemBarSpacing);
+
+            let bar = NSMakeRect(left, 0.0, kStatusItemBarWidth, barHeight);
+            [[NSBezierPath bezierPathWithRoundedRect:bar xRadius:radius yRadius:MIN(radius, barHeight / 2)] fill];
+        }
+
+        return YES;
+    }];
+
+    image.template = YES;
+    image.accessibilityDescription = NSApplication.applicationName;
+
+    return image;
 }
 
 // MARK: - Actions
