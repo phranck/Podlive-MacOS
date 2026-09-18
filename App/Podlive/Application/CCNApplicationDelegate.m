@@ -133,9 +133,10 @@ static const NSTimeInterval kTerminationTimeout = 3.0;
 - (void)application:(NSApplication *)application didReceiveRemoteNotification:(NSDictionary<NSString *, id> *)userInfo {
     CCNLog(@"didReceiveRemoteNotification: %@", userInfo);
 
-    // Only whilst Podlive is behind something else. In front, the notification goes through
-    // -userNotificationCenter:willPresentNotification:, which puts the chosen sound in place of the
-    // system's rather than filling in for it.
+    // Only whilst Podlive is behind something else, which for something living in the menu bar is nearly
+    // always. In front, the notification goes through
+    // -userNotificationCenter:willPresentNotification:, which asks for it without a sound and makes the
+    // same one there.
     if (!NSApp.isActive) {
         [self playChosenSoundUnlessTheSystemDoes:userInfo];
     }
@@ -145,17 +146,18 @@ static const NSTimeInterval kTerminationTimeout = 3.0;
 }
 
 /**
- Fills the silence where macOS leaves one, whilst Podlive is running behind something else.
+ Plays the sound somebody chose, where the notification arriving makes none of its own.
 
- macOS has a single alert sound for every notification on the machine and ignores the sound a payload
- names, wherever the file is put, and it presents a notification itself whilst the app it belongs to is
- not in front. So there is nothing to replace here, only a gap to fill: a payload naming no sound is
- delivered silently, and so is one whose sound has been switched off for Podlive in System Settings.
+ macOS ignores the sound a payload names and plays its own alert sound instead, wherever the file is
+ put, so the server leaves the sound out of what it sends to a Mac and Podlive makes it here. That is
+ the whole of it: whilst Podlive runs, which for something living in the menu bar is nearly always, a
+ podcast going live sounds the way its listener chose.
 
- What it must not do is sound over the system's own, which is why it asks first.
+ Two things stop it. A payload that does name a sound is one macOS is already sounding, and a second
+ sound over it is what this is called to avoid. Podlive's notification sound switched off in System
+ Settings is a request for silence, and swapping one sound for another is not a way round it.
 
- Whilst Podlive is in front, -userNotificationCenter:willPresentNotification:withCompletionHandler: does
- the opposite and puts the chosen sound in place of the system's. Issue #16 holds the measurements.
+ Issue #16 holds the measurements.
  */
 - (void)playChosenSoundUnlessTheSystemDoes:(NSDictionary<NSString *, id> *)userInfo {
     let aps = (NSDictionary<NSString *, id> *)userInfo[kRemoteNotificationApsKey];
@@ -165,13 +167,14 @@ static const NSTimeInterval kTerminationTimeout = 3.0;
         return;
     }
 
-    if (!aps[kRemoteNotificationSoundKey]) {
-        [self playChosenSound];
+    if (aps[kRemoteNotificationSoundKey]) {
         return;
     }
 
+    @weakify(self);
     [UNUserNotificationCenter.currentNotificationCenter getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings) {
-        if (settings.soundSetting == UNNotificationSettingEnabled) {
+        @strongify(self);
+        if (settings.soundSetting != UNNotificationSettingEnabled) {
             return;
         }
 
