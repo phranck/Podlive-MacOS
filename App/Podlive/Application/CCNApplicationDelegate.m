@@ -43,15 +43,17 @@ static const NSTimeInterval kTerminationTimeout = 3.0;
 
     [NSApp populateMainMenu];
 
+    // Before the window, so it is built under the policy it will live with. The other way round the
+    // window came up and the app was then taken out of the Dock underneath it, which left it standing
+    // there inactive and refusing to come forward until something else had been in front in between.
+    [self applyApplicationPresence];
+
     // Put back the way it was left. Somebody who closed the window and quit wants Podlive in the menu
     // bar, not a window in front of what they were doing.
     if (NSUserDefaults.standardUserDefaults.mainWindowWasOpen) {
         [self populateMainWindow];
     }
 
-    // After the window, because this is what decides whether there is a Dock icon, and a window built
-    // under the wrong policy comes up without one.
-    [self applyApplicationPresence];
     [NSNotificationCenter.defaultCenter addObserver:self
                                            selector:@selector(applyApplicationPresence)
                                                name:CCNDidChangeApplicationPresenceNotification
@@ -289,16 +291,18 @@ didReceiveNotificationResponse:(UNNotificationResponse *)response
                         ? NSApplicationActivationPolicyAccessory
                         : NSApplicationActivationPolicyRegular);
 
-    // Only where it actually changes. Asking for the policy the app already has still takes it out of
-    // the running order and puts it back, which at launch leaves the window standing there inactive and
-    // refusing to come forward until something else has been in front in between.
+    // Only where it actually changes. Asking for the policy the app already has still takes the app out
+    // of the running order and puts it back, which costs an activation for nothing.
     if (NSApp.activationPolicy != wantedPolicy) {
         [NSApp setActivationPolicy:wantedPolicy];
 
-        // An app that has just become one with a Dock icon has no place in the running order yet, and
-        // whatever window it has open is behind everything until it is given one.
-        if (wantedPolicy == NSApplicationActivationPolicyRegular) {
+        // An app that has just changed what kind of application it is has no place in the running order
+        // yet, in either direction, and a window standing open belongs to an app that is not active.
+        // Asked for only where there is a window, because an app with none has nothing to come forward
+        // with and would be pushing itself in front of whatever the person is doing.
+        if (self.window.isVisible) {
             [NSApp activate];
+            [self.window makeKeyAndOrderFront:self];
         }
     }
 
