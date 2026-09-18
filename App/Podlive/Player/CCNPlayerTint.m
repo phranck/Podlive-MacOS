@@ -103,12 +103,16 @@ CCN_SINGLETON(sharedTint)
 }
 
 // Untinted, the bar keeps the colours it has always drawn in. Tinted, everything on it is one mark in
-// black or in white, whichever the colour behind it leaves readable, because a coloured surface decides
-// that and no amount of choosing a nicer hue does.
+// black or in white, whichever the colour behind it leaves readable, unless the settings ask for the
+// marks to carry the colour as well, in which case they take it at a brightness that stands on it.
 - (NSColor *)foregroundColor {
     let tint = self.color;
     if (!tint) {
         return NSColor.playerForegroundColor;
+    }
+
+    if (NSUserDefaults.standardUserDefaults.tintsPlayerDecorations) {
+        return [self.brightColor colorWithAlphaComponent:kForegroundStrength];
     }
 
     return [[self markColorForTint:tint] colorWithAlphaComponent:kForegroundStrength];
@@ -120,6 +124,10 @@ CCN_SINGLETON(sharedTint)
         return NSColor.playerForegroundHoverColor;
     }
 
+    if (NSUserDefaults.standardUserDefaults.tintsPlayerDecorations) {
+        return self.brightColor;
+    }
+
     return [self markColorForTint:tint];
 }
 
@@ -127,6 +135,10 @@ CCN_SINGLETON(sharedTint)
     let tint = self.color;
     if (!tint) {
         return NSColor.playerTrackColor;
+    }
+
+    if (NSUserDefaults.standardUserDefaults.tintsPlayerDecorations) {
+        return [self.brightColor colorWithAlphaComponent:kTrackStrength];
     }
 
     return [[self markColorForTint:tint] colorWithAlphaComponent:kTrackStrength];

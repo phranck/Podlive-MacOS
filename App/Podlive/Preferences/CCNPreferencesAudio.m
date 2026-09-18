@@ -17,7 +17,6 @@ static const CGFloat kPreviewSymbolPointSize = 12.0;
 @property (nonatomic, strong) NSPopUpButton *volumePopup;
 @property (nonatomic, strong) NSTextField *volumeDescriptionLabel;
 @property (nonatomic, strong) NSPopUpButton *notificationSoundPopup;
-@property (nonatomic, strong) NSButton *spectrumCheckbox;
 @end
 
 @implementation CCNPreferencesAudio
@@ -67,24 +66,7 @@ static const CGFloat kPreviewSymbolPointSize = 12.0;
     // measured, and on iOS the same feature works as documented.
     [self addNotificationSoundRow];
 
-    [self addSpectrumRow];
-
     [self updateUI];
-}
-
-// What the player draws beside the cover art whilst something is playing. Switching it off stops the
-// measuring as well as the drawing.
-- (void)addSpectrumRow {
-    let spectrumCheckbox = [NSButton checkboxWithTitle:NSLocalizedString(@"Show the spectrum in the player", @"Player Checkbox")
-                                                target:self
-                                                action:@selector(toggleSpectrum:)];
-    spectrumCheckbox.translatesAutoresizingMaskIntoConstraints = NO;
-    self.spectrumCheckbox = spectrumCheckbox;
-
-    [self.settingsGrid addRowWithViews:@[
-        [CCNPreferencesBase settingsLabelWithString:NSLocalizedString(@"Analyzer", @"Player Checkbox Label")],
-        spectrumCheckbox
-    ]];
 }
 
 // The list and the button that plays what is listed sit in one cell, because the grid gives a row one
@@ -138,10 +120,7 @@ static const CGFloat kPreviewSymbolPointSize = 12.0;
     [self.volumePopup selectItemAtIndex:defaults.volumeLevelPersistenceBehaviour];
     self.volumeDescriptionLabel.stringValue = [self descriptionForVolumeLevelPersistenceBehaviour:defaults.volumeLevelPersistenceBehaviour];
 
-    // Nil whilst the row above is commented out, and messaging nil is no error.
     [self.notificationSoundPopup selectItemAtIndex:[CCNNotificationSound.availableSounds indexOfObject:CCNNotificationSound.selectedSound]];
-
-    self.spectrumCheckbox.state = (defaults.showsSpectrumAnalyzer ? NSControlStateValueOn : NSControlStateValueOff);
 }
 
 // MARK: - Actions
@@ -155,10 +134,6 @@ static const CGFloat kPreviewSymbolPointSize = 12.0;
 // Choosing one stores it straight away. There is no other moment at which this pane is finished with.
 - (IBAction)notificationSoundPopupAction:(NSPopUpButton *)sender {
     CCNNotificationSound.selectedSound = CCNNotificationSound.availableSounds[sender.indexOfSelectedItem];
-}
-
-- (IBAction)toggleSpectrum:(NSButton *)sender {
-    NSUserDefaults.standardUserDefaults.showsSpectrumAnalyzer = (sender.state == NSControlStateValueOn);
 }
 
 - (IBAction)previewNotificationSoundAction:(NSButton *)sender {

@@ -48,6 +48,16 @@
 @property (nonatomic, assign) CCNPlayerTintMode playerTintMode;
 
 /**
+ Whether what the player draws on itself takes the colour too.
+
+ The labels, the symbols, the buttons and the analyser are otherwise drawn in black or white, whichever
+ reads on the colour behind them. Switched on, they take that colour instead, lifted to a brightness
+ that stands on it. A new installation leaves them as they were. Setting it posts
+ CCNDidChangePlayerTintSettingNotification, because it changes the same thing.
+ */
+@property (nonatomic, assign) BOOL tintsPlayerDecorations;
+
+/**
  Whether the player shows the spectrum of what is playing.
 
  A new installation does. Switching it off stops the analysis as well as the drawing, because nothing is

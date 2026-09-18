@@ -42,7 +42,9 @@ static const CGFloat kPlayerBarMarkHeight = 2.0;
 
 // What stands in for a cover in that picture. Any colour would do, so it is one far enough from the
 // usual accent colour that the dynamic thumbnail and the system one never look alike.
-#define kSampleCoverColor [NSColor colorWithHue:0.93 saturation:0.55 brightness:0.62 alpha:1.0]
+#define kSampleCoverHue        0.93
+#define kSampleCoverSaturation 0.55
+#define kSampleCoverColor [NSColor colorWithHue:kSampleCoverHue saturation:kSampleCoverSaturation brightness:0.62 alpha:1.0]
 
 
 #pragma mark - CCNPreferencesOption
@@ -288,9 +290,8 @@ static const CGFloat kPlayerBarMarkHeight = 2.0;
     [[self coverColor] setFill];
     [[NSBezierPath bezierPathWithOvalInRect:coverRect] fill];
 
-    // Two marks standing for everything the bar draws. White in all three pictures, because the bar
-    // behind them is either dark or carrying a colour.
-    [NSColor.whiteColor setFill];
+    // Two marks standing for everything the bar draws.
+    [[self markColor] setFill];
     let markLeft = NSMaxX(coverRect) + kPlayerBarCoverInset;
     let markWidth = NSMaxX(barRect) - markLeft - kPlayerBarCoverInset;
     for (NSUInteger index = 0; index < 2; index++) {
@@ -319,6 +320,46 @@ static const CGFloat kPlayerBarMarkHeight = 2.0;
     return (self.value == CCNPlayerTintModeSystem ? NSColor.controlAccentColor : kSampleCoverColor);
 }
 
+// White in every picture of this picker, because what colour the marks take is what the picker below
+// this one is about.
+- (NSColor *)markColor {
+    return NSColor.whiteColor;
+}
+
+@end
+
+
+#pragma mark - CCNPlayerDecorationOption
+
+/**
+ Whether what the player draws on itself takes the colour too, drawn as the bar it produces.
+
+ The bar behind the marks carries the colour in both pictures, because this picker is about the marks
+ and nothing else.
+ */
+@interface CCNPlayerDecorationOption : CCNPlayerTintOption
+@end
+
+@implementation CCNPlayerDecorationOption
+
+- (NSColor *)barColorForDark:(BOOL)dark {
+    return kSampleCoverColor;
+}
+
+- (NSColor *)coverColor {
+    return kSampleCoverColor;
+}
+
+- (NSColor *)markColor {
+    if (self.value == 0) {
+        return NSColor.whiteColor;
+    }
+
+    // The same colour the bar carries, taken to where it stands on it, which is what the player does
+    // with it.
+    return [NSColor colorWithHue:kSampleCoverHue saturation:kSampleCoverSaturation brightness:0.92 alpha:1.0];
+}
+
 @end
 
 
@@ -330,6 +371,8 @@ static const CGFloat kPlayerBarMarkHeight = 2.0;
 @property (nonatomic, strong) NSArray<CCNPreferencesOption *> *appearanceOptions;
 @property (nonatomic, strong) NSArray<CCNPreferencesOption *> *desaturationOptions;
 @property (nonatomic, strong) NSArray<CCNPreferencesOption *> *playerTintOptions;
+@property (nonatomic, strong) NSArray<CCNPreferencesOption *> *playerDecorationOptions;
+@property (nonatomic, strong) NSButton *spectrumCheckbox;
 @end
 
 @implementation CCNPreferencesGeneral
@@ -363,6 +406,8 @@ static const CGFloat kPlayerBarMarkHeight = 2.0;
     [self addAppearanceRow];
     [self addDesaturationRow];
     [self addPlayerTintRow];
+    [self addPlayerDecorationRow];
+    [self addSpectrumRow];
 
     [self updateUI];
 }
@@ -395,9 +440,11 @@ static const CGFloat kPlayerBarMarkHeight = 2.0;
     self.presencePopup = presencePopup;
 
     [self.settingsGrid addRowWithViews:@[
-        [CCNPreferencesBase settingsLabelWithString:NSLocalizedString(@"Show Podlive", @"Application Presence Label")],
+        [CCNPreferencesBase settingsLabelWithString:NSLocalizedString(@"Show Podlive in", @"Application Presence Label")],
         presencePopup
     ]];
+
+    [self addDescription:NSLocalizedString(@"Podlive keeps running either way. Without the Dock icon the window is opened from the menu bar.", @"Prefs: Application Presence Description")];
 }
 
 - (void)addAppearanceRow {
@@ -429,6 +476,8 @@ static const CGFloat kPlayerBarMarkHeight = 2.0;
 
     // Where Podlive lives and how it looks are two subjects, and the row spacing alone does not say so.
     appearanceRow.topPadding = kSettingGroupTopPadding;
+
+    [self addDescription:NSLocalizedString(@"Auto follows what macOS is set to.", @"Prefs: Appearance Description")];
 }
 
 - (void)addDesaturationRow {
@@ -455,6 +504,8 @@ static const CGFloat kPlayerBarMarkHeight = 2.0;
         [CCNPreferencesBase settingsLabelWithString:NSLocalizedString(@"Inactive Window", @"Inactive window Selector Label")],
         [self pickerWithOptions:options titles:titles]
     ]];
+
+    [self addDescription:NSLocalizedString(@"Whilst another window is in front, the covers can keep their colour or give it up, which leaves whatever you are working in the only colourful thing on screen.", @"Prefs: Inactive Window Description")];
 }
 
 - (void)addPlayerTintRow {
@@ -482,6 +533,62 @@ static const CGFloat kPlayerBarMarkHeight = 2.0;
     [self.settingsGrid addRowWithViews:@[
         [CCNPreferencesBase settingsLabelWithString:NSLocalizedString(@"Player Colour", @"Player colour Selector Label")],
         [self pickerWithOptions:options titles:titles]
+    ]];
+
+    [self addDescription:NSLocalizedString(@"Dynamic takes the colour of the cover of whatever is playing, so the player changes with the podcast. System takes the accent colour from System Settings.", @"Prefs: Player Colour Description")];
+}
+
+- (void)addPlayerDecorationRow {
+    let options = @[
+        [CCNPlayerDecorationOption optionWithValue:0],
+        [CCNPlayerDecorationOption optionWithValue:1]
+    ];
+    let titles = @[
+        NSLocalizedString(@"Neutral", @"Player decorations choice"),
+        NSLocalizedString(@"Tinted", @"Player decorations choice, in the colour of the cover")
+    ];
+
+    @weakify(self);
+    for (CCNPreferencesOption *theOption in options) {
+        theOption.selectionHandler = ^(NSInteger value) {
+            @strongify(self);
+            NSUserDefaults.standardUserDefaults.tintsPlayerDecorations = (value != 0);
+            [self updateUI];
+        };
+    }
+    self.playerDecorationOptions = options;
+
+    [self.settingsGrid addRowWithViews:@[
+        [CCNPreferencesBase settingsLabelWithString:NSLocalizedString(@"Player Controls", @"Player decorations Selector Label")],
+        [self pickerWithOptions:options titles:titles]
+    ]];
+
+    [self addDescription:NSLocalizedString(@"The title, the figures, the symbols, the buttons and the analyser are drawn in black or white, whichever reads on the player, or in the player's own colour.", @"Prefs: Player Controls Description")];
+}
+
+// What the player draws beside the cover art whilst something is playing. It belongs with the other
+// settings about how Podlive looks rather than with the ones about sound: nothing about it is heard.
+- (void)addSpectrumRow {
+    let spectrumCheckbox = [NSButton checkboxWithTitle:NSLocalizedString(@"Show the spectrum in the player", @"Player Checkbox")
+                                                target:self
+                                                action:@selector(toggleSpectrum:)];
+    spectrumCheckbox.translatesAutoresizingMaskIntoConstraints = NO;
+    self.spectrumCheckbox = spectrumCheckbox;
+
+    [self.settingsGrid addRowWithViews:@[
+        [CCNPreferencesBase settingsLabelWithString:NSLocalizedString(@"Analyzer", @"Player Checkbox Label")],
+        spectrumCheckbox
+    ]];
+
+    [self addDescription:NSLocalizedString(@"The bars in the player, in the menu bar and in the panel it opens. Switched off, nothing is measured at all.", @"Prefs: Analyzer Description")];
+}
+
+// A sentence under the setting it explains, in the column the setting stands in. The empty cell keeps
+// it out of the label column, which is where the name of the next setting goes.
+- (void)addDescription:(NSString *)description {
+    [self.settingsGrid addRowWithViews:@[
+        NSGridCell.emptyContentView,
+        [CCNPreferencesBase settingsDescriptionWithString:description]
     ]];
 }
 
@@ -528,6 +635,10 @@ static const CGFloat kPlayerBarMarkHeight = 2.0;
     [self updateUI];
 }
 
+- (void)toggleSpectrum:(NSButton *)sender {
+    NSUserDefaults.standardUserDefaults.showsSpectrumAnalyzer = (sender.state == NSControlStateValueOn);
+}
+
 - (void)choosePresence:(NSPopUpButton *)sender {
     NSUserDefaults.standardUserDefaults.applicationPresence = (CCNApplicationPresence)sender.indexOfSelectedItem;
 }
@@ -556,6 +667,13 @@ static const CGFloat kPlayerBarMarkHeight = 2.0;
     let tintMode = defaults.playerTintMode;
     for (CCNPreferencesOption *theOption in self.playerTintOptions) {
         theOption.selected = (theOption.value == tintMode);
+    }
+
+    self.spectrumCheckbox.state = (defaults.showsSpectrumAnalyzer ? NSControlStateValueOn : NSControlStateValueOff);
+
+    let tintsDecorations = defaults.tintsPlayerDecorations;
+    for (CCNPreferencesOption *theOption in self.playerDecorationOptions) {
+        theOption.selected = ((theOption.value != 0) == tintsDecorations);
     }
 }
 

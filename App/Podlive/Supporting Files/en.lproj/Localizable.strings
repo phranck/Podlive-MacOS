@@ -400,7 +400,7 @@
 "Launch at Login" = "Launch at Login";
 
 /* Application Presence Label */
-"Show Podlive" = "Show Podlive";
+"Show Podlive in" = "Show Podlive in";
 
 /* Application Presence Item */
 "Dock" = "Dock";
@@ -449,3 +449,30 @@
 
 /* Empty grid explanation */
 "Podcasts you mark with the thumb appear here, live or not." = "Podcasts you mark with the thumb appear here, live or not.";
+
+/* Player decorations Selector Label */
+"Player Controls" = "Player Controls";
+
+/* Player decorations choice */
+"Neutral" = "Neutral";
+
+/* Player decorations choice, in the colour of the cover */
+"Tinted" = "Tinted";
+
+/* Prefs: Application Presence Description */
+"Podlive keeps running either way. Without the Dock icon the window is opened from the menu bar." = "Podlive keeps running either way. Without the Dock icon the window is opened from the menu bar.";
+
+/* Prefs: Appearance Description */
+"Auto follows what macOS is set to." = "Auto follows what macOS is set to.";
+
+/* Prefs: Inactive Window Description */
+"Whilst another window is in front, the covers can keep their colour or give it up, which leaves whatever you are working in the only colourful thing on screen." = "Whilst another window is in front, the covers can keep their colour or give it up, which leaves whatever you are working in the only colourful thing on screen.";
+
+/* Prefs: Player Colour Description */
+"Dynamic takes the colour of the cover of whatever is playing, so the player changes with the podcast. System takes the accent colour from System Settings." = "Dynamic takes the colour of the cover of whatever is playing, so the player changes with the podcast. System takes the accent colour from System Settings.";
+
+/* Prefs: Player Controls Description */
+"The title, the figures, the symbols, the buttons and the analyser are drawn in black or white, whichever reads on the player, or in the player's own colour." = "The title, the figures, the symbols, the buttons and the analyser are drawn in black or white, whichever reads on the player, or in the player's own colour.";
+
+/* Prefs: Analyzer Description */
+"The bars in the player, in the menu bar and in the panel it opens. Switched off, nothing is measured at all." = "The bars in the player, in the menu bar and in the panel it opens. Switched off, nothing is measured at all.";

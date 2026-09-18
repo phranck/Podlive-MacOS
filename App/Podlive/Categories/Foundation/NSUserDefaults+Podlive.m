@@ -17,6 +17,7 @@ static NSString *const kMainWindowWasOpenKey               = @"MainWindowWasOpen
 static NSString *const kSpectrumAnalyzerKey                = @"ShowsSpectrumAnalyzer";
 static NSString *const kPlayerTintModeKey                  = @"PlayerTintMode";
 static NSString *const kSpectrumStyleKey                   = @"SpectrumStyle";
+static NSString *const kTintsPlayerDecorationsKey           = @"TintsPlayerDecorations";
 
 const float kDefaultPlayerVolume = 0.75;
 
@@ -129,6 +130,21 @@ static NSString *CCNPlayerVolumeKeyForChannelId(NSString *channelId) {
     }
 
     [self setInteger:playerTintMode forKey:kPlayerTintModeKey];
+    [self synchronize];
+
+    [NSNotificationCenter.defaultCenter postNotificationName:CCNDidChangePlayerTintSettingNotification object:nil];
+}
+
+- (BOOL)tintsPlayerDecorations {
+    return [self boolForKey:kTintsPlayerDecorationsKey];
+}
+
+- (void)setTintsPlayerDecorations:(BOOL)tintsPlayerDecorations {
+    if (tintsPlayerDecorations == self.tintsPlayerDecorations) {
+        return;
+    }
+
+    [self setBool:tintsPlayerDecorations forKey:kTintsPlayerDecorationsKey];
     [self synchronize];
 
     [NSNotificationCenter.defaultCenter postNotificationName:CCNDidChangePlayerTintSettingNotification object:nil];

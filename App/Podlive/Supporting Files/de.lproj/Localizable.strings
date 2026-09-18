@@ -367,7 +367,7 @@
 "Launch at Login" = "Bei der Anmeldung starten";
 
 /* Application Presence Label */
-"Show Podlive" = "Podlive anzeigen";
+"Show Podlive in" = "Podlive anzeigen in";
 
 /* Application Presence Item */
 "Dock" = "Dock";
@@ -416,3 +416,30 @@
 
 /* Empty grid explanation */
 "Podcasts you mark with the thumb appear here, live or not." = "Podcasts, die du mit dem Daumen markierst, stehen hier, ob sie senden oder nicht.";
+
+/* Player decorations Selector Label */
+"Player Controls" = "Bedienelemente";
+
+/* Player decorations choice */
+"Neutral" = "Neutral";
+
+/* Player decorations choice, in the colour of the cover */
+"Tinted" = "Eingefärbt";
+
+/* Prefs: Application Presence Description */
+"Podlive keeps running either way. Without the Dock icon the window is opened from the menu bar." = "Podlive läuft in jedem Fall weiter. Ohne Dock-Symbol öffnest du das Fenster über die Menüleiste.";
+
+/* Prefs: Appearance Description */
+"Auto follows what macOS is set to." = "Auto folgt der Einstellung von macOS.";
+
+/* Prefs: Inactive Window Description */
+"Whilst another window is in front, the covers can keep their colour or give it up, which leaves whatever you are working in the only colourful thing on screen." = "Solange ein anderes Fenster vorn ist, behalten die Cover ihre Farbe oder geben sie ab. Dann ist das, woran du gerade arbeitest, das Einzige mit Farbe auf dem Bildschirm.";
+
+/* Prefs: Player Colour Description */
+"Dynamic takes the colour of the cover of whatever is playing, so the player changes with the podcast. System takes the accent colour from System Settings." = "Dynamisch nimmt die Farbe des Covers, das gerade läuft, der Player wechselt also mit dem Podcast. System nimmt die Akzentfarbe aus den Systemeinstellungen.";
+
+/* Prefs: Player Controls Description */
+"The title, the figures, the symbols, the buttons and the analyser are drawn in black or white, whichever reads on the player, or in the player's own colour." = "Titel, Zahlen, Symbole, Buttons und Analyzer werden schwarz oder weiß gezeichnet, je nachdem was auf dem Player lesbar ist, oder in dessen eigener Farbe.";
+
+/* Prefs: Analyzer Description */
+"The bars in the player, in the menu bar and in the panel it opens. Switched off, nothing is measured at all." = "Die Balken im Player, in der Menüleiste und im Panel, das sie öffnet. Ausgeschaltet wird gar nichts gemessen.";
