@@ -44,6 +44,14 @@ static const CGFloat kStatusItemSymbolPointSize = 16.0;
     [NSNotificationCenter.defaultCenter removeObserver:self];
 }
 
+// MARK: - API
+
+- (void)removeFromMenuBar {
+    [self.popover performClose:self];
+    [NSStatusBar.systemStatusBar removeStatusItem:self.statusItem];
+    self.statusItem = nil;
+}
+
 // MARK: - Setup
 
 - (void)setupStatusItem {

@@ -14,6 +14,7 @@
 
 #import "NSAppearance+Podlive.h"
 #import "NSApplication+MainMenu.h"
+#import "NSUserDefaults+Podlive.h"
 #import "NSViewController+Podlive.h"
 #import "NSWindow+Podlive.h"
 
@@ -43,9 +44,13 @@ static const NSTimeInterval kTerminationTimeout = 3.0;
     [NSApp populateMainMenu];
     [self populateMainWindow];
 
-    // After the window, and on its own from then on: the item stays in the menu bar whether the window
-    // is open, closed or behind something else.
-    self.statusItemController = CCNStatusItemController.new;
+    // After the window, because this is what decides whether there is a Dock icon, and a window built
+    // under the wrong policy comes up without one.
+    [self applyApplicationPresence];
+    [NSNotificationCenter.defaultCenter addObserver:self
+                                           selector:@selector(applyApplicationPresence)
+                                               name:CCNDidChangeApplicationPresenceNotification
+                                             object:nil];
 
     [CCNUserManager.sharedManager startListening];
     [CCNChannelManager.sharedManager startListening];
@@ -246,6 +251,33 @@ didReceiveNotificationResponse:(UNNotificationResponse *)response
 }
 
 // MARK: - Setup
+
+/**
+ Puts Podlive where the settings say it belongs.
+
+ Two things follow from that: the Dock icon and the app switcher, which are the activation policy, and
+ the menu bar item, which is here whilst this object holds one. Both are set rather than compared,
+ because this runs at launch as well as on a change and there is nothing to compare against the first
+ time.
+ */
+- (void)applyApplicationPresence {
+    let presence = NSUserDefaults.standardUserDefaults.applicationPresence;
+
+    [NSApp setActivationPolicy:(presence == CCNApplicationPresenceMenuBar
+                                ? NSApplicationActivationPolicyAccessory
+                                : NSApplicationActivationPolicyRegular)];
+
+    let wantsMenuBarItem = (presence != CCNApplicationPresenceDock);
+    if (wantsMenuBarItem && !self.statusItemController) {
+        self.statusItemController = CCNStatusItemController.new;
+        return;
+    }
+
+    if (!wantsMenuBarItem && self.statusItemController) {
+        [self.statusItemController removeFromMenuBar];
+        self.statusItemController = nil;
+    }
+}
 
 - (void)setupParse {
     let parseConfiguration = [ParseClientConfiguration configurationWithBlock:^(id<ParseMutableClientConfiguration> configuration) {

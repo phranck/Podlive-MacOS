@@ -12,4 +12,13 @@
  player, which is shared, or to the application delegate.
  */
 @interface CCNStatusItemController : NSObject
+
+/**
+ Takes the item out of the menu bar and shuts the panel if it stands open.
+
+ Called before letting go of the controller, because a status bar keeps what it was handed and an item
+ nobody holds any more would otherwise sit there until the app quits.
+ */
+- (void)removeFromMenuBar;
+
 @end

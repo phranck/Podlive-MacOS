@@ -3,6 +3,8 @@
 //  Copyright © 2017 cocoa:naut. All rights reserved.
 //
 
+@import ServiceManagement;
+
 #import "CCNPreferencesGeneral.h"
 #import "NSAppearance+Podlive.h"
 #import "NSImage+Podlive.h"
@@ -17,31 +19,72 @@ static const CGFloat kThumbnailHeight = 48.0;
 static const CGFloat kSelectionRingInset = 3.0;
 static const CGFloat kSelectionRingWidth = 3.0;
 
+static const CGFloat kThumbnailCornerRadius = 6.0;
+
 static const CGFloat kOptionSpacing = 12.0;
 static const CGFloat kLabelSpacing  = 4.0;
 
-// What the checkbox under the appearance picker keeps clear of it, on top of the spacing every row has.
-static const CGFloat kAppearanceCheckboxTopPadding = 10.0;
+// What separates one group of settings from the next, on top of the spacing the grid leaves between
+// two rows of the same group. Where Podlive lives and how it looks are two subjects, and this is what
+// says so.
+static const CGFloat kSettingGroupTopPadding = 20.0;
+
+// The covers drawn inside the window mock, which are what carries the colour the greyscale setting
+// takes away. Three of them, because that is a row.
+static const NSUInteger kMockCoverCount = 3;
 
 
-#pragma mark - CCNAppearanceOption
+#pragma mark - CCNPreferencesOption
 
 /**
- One choice in the appearance picker: a thumbnail of what the app will look like, with its name under
- it, that reports a click to its handler.
+ One choice in a picker: a small picture of what Podlive will look like, ringed whilst it is the chosen
+ one, reporting a click.
+
+ Subclasses draw the picture and nothing else. Everything around it is shared, which is what makes two
+ pickers in this pane read as two of the same thing rather than as two designs.
  */
-@interface CCNAppearanceOption : NSView
-@property (nonatomic, assign) CCNApplicationAppearance appearanceMode;
+@interface CCNPreferencesOption : NSView
+
+/** What this option stands for, handed back when it is clicked. */
+@property (nonatomic, assign) NSInteger value;
+
 @property (nonatomic, assign, getter=isSelected) BOOL selected;
-@property (nonatomic, copy) void (^selectionHandler)(CCNApplicationAppearance appearance);
+@property (nonatomic, copy) void (^selectionHandler)(NSInteger value);
+
++ (instancetype)optionWithValue:(NSInteger)value;
+
+/**
+ Where a subclass draws its picture.
+
+ @param rect   The area inside the ring.
+ @param radius The rounding that area is drawn with.
+ */
+- (void)drawThumbnailInRect:(NSRect)rect radius:(CGFloat)radius;
+
+/**
+ A desktop with a window on it, small enough to read as a picture of the app rather than as a control.
+
+ Both pickers draw this, one to show the two appearances and one to show what an inactive window does
+ to its covers.
+
+ @param rect   Where to draw it.
+ @param radius The rounding of the desktop behind it.
+ @param dark   Whether to draw it in the dark appearance.
+ @return Where the window itself ended up, so a caller can draw inside it.
+ */
+- (NSRect)drawWindowMockInRect:(NSRect)rect radius:(CGFloat)radius dark:(BOOL)dark;
+
+/** Whether this pane is being drawn in the dark appearance at this moment. */
+@property (nonatomic, readonly) BOOL drawsDark;
+
 @end
 
-@implementation CCNAppearanceOption
+@implementation CCNPreferencesOption
 
-+ (instancetype)optionForAppearance:(CCNApplicationAppearance)appearance {
++ (instancetype)optionWithValue:(NSInteger)value {
     let option = [[self alloc] initWithFrame:NSMakeRect(0, 0, kThumbnailWidth, kThumbnailHeight)];
     option.translatesAutoresizingMaskIntoConstraints = NO;
-    option.appearanceMode = appearance;
+    option.value = value;
 
     [NSLayoutConstraint activateConstraints:@[
         [option.widthAnchor constraintEqualToConstant:kThumbnailWidth],
@@ -62,54 +105,33 @@ static const CGFloat kAppearanceCheckboxTopPadding = 10.0;
 
 - (void)mouseUp:(NSEvent *)event {
     if (self.selectionHandler) {
-        self.selectionHandler(self.appearanceMode);
+        self.selectionHandler(self.value);
     }
 }
 
 // MARK: - Drawing
 
 - (void)drawRect:(NSRect)dirtyRect {
-    let thumbnailRect = NSInsetRect(self.bounds, kSelectionRingInset, kSelectionRingInset);
-    let cornerRadius = 6.0;
+    [self drawThumbnailInRect:NSInsetRect(self.bounds, kSelectionRingInset, kSelectionRingInset)
+                       radius:kThumbnailCornerRadius];
 
-    // Auto is drawn as both halves of the same picture, which is what says it follows whatever macOS
-    // is doing rather than being a third look of its own.
-    switch (self.appearanceMode) {
-        case CCNApplicationAppearanceLight:
-            [self drawWindowMockInRect:thumbnailRect radius:cornerRadius dark:NO];
-            break;
-
-        case CCNApplicationAppearanceDark:
-            [self drawWindowMockInRect:thumbnailRect radius:cornerRadius dark:YES];
-            break;
-
-        case CCNApplicationAppearanceAuto: {
-            [NSGraphicsContext saveGraphicsState];
-            let leftHalf = NSMakeRect(NSMinX(thumbnailRect), NSMinY(thumbnailRect), NSWidth(thumbnailRect) / 2, NSHeight(thumbnailRect));
-            [NSBezierPath clipRect:leftHalf];
-            [self drawWindowMockInRect:thumbnailRect radius:cornerRadius dark:NO];
-            [NSGraphicsContext restoreGraphicsState];
-
-            [NSGraphicsContext saveGraphicsState];
-            let rightHalf = NSMakeRect(NSMidX(thumbnailRect), NSMinY(thumbnailRect), NSWidth(thumbnailRect) / 2, NSHeight(thumbnailRect));
-            [NSBezierPath clipRect:rightHalf];
-            [self drawWindowMockInRect:thumbnailRect radius:cornerRadius dark:YES];
-            [NSGraphicsContext restoreGraphicsState];
-            break;
-        }
+    if (!self.isSelected) {
+        return;
     }
 
-    if (self.isSelected) {
-        let ringRect = NSInsetRect(self.bounds, kSelectionRingWidth / 2, kSelectionRingWidth / 2);
-        let ringPath = [NSBezierPath bezierPathWithRoundedRect:ringRect xRadius:cornerRadius + kSelectionRingInset yRadius:cornerRadius + kSelectionRingInset];
-        ringPath.lineWidth = kSelectionRingWidth;
-        [NSColor.controlAccentColor setStroke];
-        [ringPath stroke];
-    }
+    let ringRect = NSInsetRect(self.bounds, kSelectionRingWidth / 2, kSelectionRingWidth / 2);
+    let ringRadius = kThumbnailCornerRadius + kSelectionRingInset;
+    let ringPath = [NSBezierPath bezierPathWithRoundedRect:ringRect xRadius:ringRadius yRadius:ringRadius];
+    ringPath.lineWidth = kSelectionRingWidth;
+    [NSColor.controlAccentColor setStroke];
+    [ringPath stroke];
 }
 
-// A desktop with a window on it, small enough to read as a picture of the app rather than as a control.
-- (void)drawWindowMockInRect:(NSRect)rect radius:(CGFloat)radius dark:(BOOL)dark {
+- (void)drawThumbnailInRect:(NSRect)rect radius:(CGFloat)radius {
+    // Drawn by subclasses.
+}
+
+- (NSRect)drawWindowMockInRect:(NSRect)rect radius:(CGFloat)radius dark:(BOOL)dark {
     let backgroundColor = (dark ? [NSColor colorWithWhite:0.16 alpha:1.0] : [NSColor colorWithWhite:0.90 alpha:1.0]);
     let windowColor     = (dark ? [NSColor colorWithWhite:0.26 alpha:1.0] : [NSColor colorWithWhite:1.00 alpha:1.0]);
     let barColor        = (dark ? [NSColor colorWithWhite:0.36 alpha:1.0] : [NSColor colorWithWhite:0.80 alpha:1.0]);
@@ -119,18 +141,105 @@ static const CGFloat kAppearanceCheckboxTopPadding = 10.0;
     [backgroundPath fill];
 
     // The window sits in the lower right of the desktop, the way the system's own picture shows it.
-    let windowRect = NSInsetRect(rect, NSWidth(rect) * 0.18, NSHeight(rect) * 0.22);
-    let windowPath = [NSBezierPath bezierPathWithRoundedRect:NSOffsetRect(windowRect, 0, -NSHeight(rect) * 0.06)
-                                                     xRadius:radius / 2
-                                                     yRadius:radius / 2];
+    let windowRect = NSOffsetRect(NSInsetRect(rect, NSWidth(rect) * 0.18, NSHeight(rect) * 0.22),
+                                  0, -NSHeight(rect) * 0.06);
+    let windowPath = [NSBezierPath bezierPathWithRoundedRect:windowRect xRadius:radius / 2 yRadius:radius / 2];
     [windowColor setFill];
     [windowPath fill];
 
     // The bar across its top, standing in for the title bar.
-    let barRect = NSMakeRect(NSMinX(windowRect) + 3, NSMaxY(windowRect) - NSHeight(rect) * 0.06 - 6, NSWidth(windowRect) - 6, 3);
+    let barRect = NSMakeRect(NSMinX(windowRect) + 3, NSMaxY(windowRect) - 6, NSWidth(windowRect) - 6, 3);
     let barPath = [NSBezierPath bezierPathWithRoundedRect:barRect xRadius:1.5 yRadius:1.5];
     [barColor setFill];
     [barPath fill];
+
+    return windowRect;
+}
+
+- (BOOL)drawsDark {
+    let matched = [self.effectiveAppearance bestMatchFromAppearancesWithNames:@[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]];
+
+    return [matched isEqualToString:NSAppearanceNameDarkAqua];
+}
+
+@end
+
+
+#pragma mark - CCNAppearanceOption
+
+/** One of the three appearances, drawn as the desktop it produces. */
+@interface CCNAppearanceOption : CCNPreferencesOption
+@end
+
+@implementation CCNAppearanceOption
+
+- (void)drawThumbnailInRect:(NSRect)rect radius:(CGFloat)radius {
+    // Auto is drawn as both halves of the same picture, which is what says it follows whatever macOS
+    // is doing rather than being a third look of its own.
+    switch ((CCNApplicationAppearance)self.value) {
+        case CCNApplicationAppearanceLight:
+            [self drawWindowMockInRect:rect radius:radius dark:NO];
+            break;
+
+        case CCNApplicationAppearanceDark:
+            [self drawWindowMockInRect:rect radius:radius dark:YES];
+            break;
+
+        case CCNApplicationAppearanceAuto: {
+            [NSGraphicsContext saveGraphicsState];
+            [NSBezierPath clipRect:NSMakeRect(NSMinX(rect), NSMinY(rect), NSWidth(rect) / 2, NSHeight(rect))];
+            [self drawWindowMockInRect:rect radius:radius dark:NO];
+            [NSGraphicsContext restoreGraphicsState];
+
+            [NSGraphicsContext saveGraphicsState];
+            [NSBezierPath clipRect:NSMakeRect(NSMidX(rect), NSMinY(rect), NSWidth(rect) / 2, NSHeight(rect))];
+            [self drawWindowMockInRect:rect radius:radius dark:YES];
+            [NSGraphicsContext restoreGraphicsState];
+            break;
+        }
+    }
+}
+
+@end
+
+
+#pragma mark - CCNDesaturationOption
+
+/**
+ What an inactive window looks like: the same window with a row of covers in it, in colour or in grey.
+
+ The grey one is the coloured one put through the same conversion the window itself uses, so the
+ picture shows what the setting does rather than an impression of it.
+ */
+@interface CCNDesaturationOption : CCNPreferencesOption
+@end
+
+@implementation CCNDesaturationOption
+
+- (void)drawThumbnailInRect:(NSRect)rect radius:(CGFloat)radius {
+    let windowRect = [self drawWindowMockInRect:rect radius:radius dark:self.drawsDark];
+    let greyscale = (self.value != 0);
+
+    let coverColors = @[ NSColor.systemRedColor, NSColor.systemTealColor, NSColor.systemYellowColor ];
+
+    // A row of covers under the title bar, measured off the window so they stay in it whatever size the
+    // thumbnail is asked to be.
+    let coverEdge = NSHeight(windowRect) * 0.36;
+    let coverSpacing = coverEdge * 0.30;
+    let rowWidth = (kMockCoverCount * coverEdge) + ((kMockCoverCount - 1) * coverSpacing);
+    let firstLeft = NSMidX(windowRect) - (rowWidth / 2);
+    let coverBottom = NSMinY(windowRect) + ((NSHeight(windowRect) - 6 - coverEdge) / 2);
+
+    for (NSUInteger index = 0; index < kMockCoverCount; index++) {
+        var coverColor = (NSColor *)coverColors[index];
+        if (greyscale) {
+            coverColor = [coverColor colorUsingColorSpace:NSColorSpace.genericGrayColorSpace] ?: coverColor;
+        }
+
+        let coverRect = NSMakeRect(firstLeft + (index * (coverEdge + coverSpacing)), coverBottom, coverEdge, coverEdge);
+        [coverColor setFill];
+        [[NSBezierPath bezierPathWithRoundedRect:coverRect xRadius:2.0 yRadius:2.0] fill];
+    }
 }
 
 @end
@@ -139,8 +248,10 @@ static const CGFloat kAppearanceCheckboxTopPadding = 10.0;
 #pragma mark - CCNPreferencesGeneral
 
 @interface CCNPreferencesGeneral ()
-@property (nonatomic, strong) NSArray<CCNAppearanceOption *> *appearanceOptions;
-@property (nonatomic, strong) NSButton *desaturationCheckbox;
+@property (nonatomic, strong) NSButton *launchAtLoginCheckbox;
+@property (nonatomic, strong) NSPopUpButton *presencePopup;
+@property (nonatomic, strong) NSArray<CCNPreferencesOption *> *appearanceOptions;
+@property (nonatomic, strong) NSArray<CCNPreferencesOption *> *desaturationOptions;
 @end
 
 @implementation CCNPreferencesGeneral
@@ -160,89 +271,180 @@ static const CGFloat kAppearanceCheckboxTopPadding = 10.0;
     [self setupUI];
 }
 
+- (void)viewWillAppear {
+    [super viewWillAppear];
+
+    // Somebody can take Podlive out of the login items in System Settings whilst this pane is shut, and
+    // the system is what holds that answer, so it is asked again every time the pane is looked at.
+    [self updateUI];
+}
+
 - (void)setupUI {
-    let appearances = @[ @(CCNApplicationAppearanceLight), @(CCNApplicationAppearanceDark), @(CCNApplicationAppearanceAuto) ];
+    [self addLaunchAtLoginRow];
+    [self addPresenceRow];
+    [self addAppearanceRow];
+    [self addDesaturationRow];
+
+    [self updateUI];
+}
+
+// MARK: - Setup
+
+- (void)addLaunchAtLoginRow {
+    let launchAtLoginCheckbox = [NSButton checkboxWithTitle:NSLocalizedString(@"Launch at Login", @"General Checkbox")
+                                                     target:self
+                                                     action:@selector(toggleLaunchAtLogin:)];
+    launchAtLoginCheckbox.translatesAutoresizingMaskIntoConstraints = NO;
+    self.launchAtLoginCheckbox = launchAtLoginCheckbox;
+
+    [self.settingsGrid addRowWithViews:@[
+        [CCNPreferencesBase settingsLabelWithString:NSLocalizedString(@"Start-up", @"General Checkbox Label")],
+        launchAtLoginCheckbox
+    ]];
+}
+
+- (void)addPresenceRow {
+    let presencePopup = NSPopUpButton.new;
+    presencePopup.translatesAutoresizingMaskIntoConstraints = NO;
+    [presencePopup addItemsWithTitles:@[
+        NSLocalizedString(@"Dock", @"Application Presence Item"),
+        NSLocalizedString(@"Menu Bar", @"Application Presence Item"),
+        NSLocalizedString(@"Dock and Menu Bar", @"Application Presence Item")
+    ]];
+    presencePopup.target = self;
+    presencePopup.action = @selector(choosePresence:);
+    self.presencePopup = presencePopup;
+
+    [self.settingsGrid addRowWithViews:@[
+        [CCNPreferencesBase settingsLabelWithString:NSLocalizedString(@"Show Podlive", @"Application Presence Label")],
+        presencePopup
+    ]];
+}
+
+- (void)addAppearanceRow {
+    let options = @[
+        [CCNAppearanceOption optionWithValue:CCNApplicationAppearanceLight],
+        [CCNAppearanceOption optionWithValue:CCNApplicationAppearanceDark],
+        [CCNAppearanceOption optionWithValue:CCNApplicationAppearanceAuto]
+    ];
     let titles = @[
         NSLocalizedString(@"Light", @"Appearance choice"),
         NSLocalizedString(@"Dark", @"Appearance choice"),
         NSLocalizedString(@"Auto", @"Appearance choice, follows the system setting")
     ];
 
-    let options = NSMutableArray.new;
-    let columns = NSMutableArray.new;
+    @weakify(self);
+    for (CCNPreferencesOption *theOption in options) {
+        theOption.selectionHandler = ^(NSInteger value) {
+            @strongify(self);
+            NSAppearance.applicationAppearance = (CCNApplicationAppearance)value;
+            [self updateUI];
+        };
+    }
+    self.appearanceOptions = options;
+
+    let appearanceRow = [self.settingsGrid addRowWithViews:@[
+        [CCNPreferencesBase settingsLabelWithString:NSLocalizedString(@"Appearance", @"Appearance Selector Label")],
+        [self pickerWithOptions:options titles:titles]
+    ]];
+
+    // Where Podlive lives and how it looks are two subjects, and the row spacing alone does not say so.
+    appearanceRow.topPadding = kSettingGroupTopPadding;
+}
+
+- (void)addDesaturationRow {
+    let options = @[
+        [CCNDesaturationOption optionWithValue:0],
+        [CCNDesaturationOption optionWithValue:1]
+    ];
+    let titles = @[
+        NSLocalizedString(@"In Colour", @"Inactive window choice"),
+        NSLocalizedString(@"Greyscale", @"Inactive window choice")
+    ];
 
     @weakify(self);
-    for (NSInteger index = 0; index < appearances.count; index++) {
-        let appearance = (CCNApplicationAppearance)[appearances[index] integerValue];
-
-        let option = [CCNAppearanceOption optionForAppearance:appearance];
-        option.selectionHandler = ^(CCNApplicationAppearance chosenAppearance) {
+    for (CCNPreferencesOption *theOption in options) {
+        theOption.selectionHandler = ^(NSInteger value) {
             @strongify(self);
-            [self chooseAppearance:chosenAppearance];
+            NSUserDefaults.standardUserDefaults.desaturatesWhenWindowIsInactive = (value != 0);
+            [self updateUI];
         };
-        [options addObject:option];
+    }
+    self.desaturationOptions = options;
 
+    [self.settingsGrid addRowWithViews:@[
+        [CCNPreferencesBase settingsLabelWithString:NSLocalizedString(@"Inactive Window", @"Inactive window Selector Label")],
+        [self pickerWithOptions:options titles:titles]
+    ]];
+}
+
+// A row of choices, each with its name under it. Both pickers in this pane are built here, so they
+// stand the same distance apart and carry their names in the same place.
+- (NSStackView *)pickerWithOptions:(NSArray<CCNPreferencesOption *> *)options titles:(NSArray<NSString *> *)titles {
+    let columns = NSMutableArray.new;
+
+    for (NSUInteger index = 0; index < options.count; index++) {
         let label = NSTextField.podliveLabel;
         label.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
         label.alignment = NSTextAlignmentCenter;
         label.stringValue = titles[index];
 
-        let column = [NSStackView stackViewWithViews:@[ option, label ]];
+        let column = [NSStackView stackViewWithViews:@[ options[index], label ]];
         column.orientation = NSUserInterfaceLayoutOrientationVertical;
         column.spacing = kLabelSpacing;
         [columns addObject:column];
     }
-
-    self.appearanceOptions = [NSArray arrayWithArray:options];
 
     let picker = [NSStackView stackViewWithViews:columns];
     picker.orientation = NSUserInterfaceLayoutOrientationHorizontal;
     picker.alignment = NSLayoutAttributeTop;
     picker.spacing = kOptionSpacing;
 
-    [self.settingsGrid addRowWithViews:@[
-        [CCNPreferencesBase settingsLabelWithString:NSLocalizedString(@"Appearance", @"Appearance Selector Label")],
-        picker
-    ]];
-
-    // Under the picker rather than beside it, because it belongs to the same setting: both say how the
-    // app looks. The empty cell keeps it out of the label column.
-    let desaturationCheckbox = [NSButton checkboxWithTitle:NSLocalizedString(@"Greyscale whilst the window is inactive", @"Appearance Checkbox")
-                                                    target:self
-                                                    action:@selector(toggleDesaturation:)];
-    desaturationCheckbox.translatesAutoresizingMaskIntoConstraints = NO;
-    self.desaturationCheckbox = desaturationCheckbox;
-
-    let desaturationRow = [self.settingsGrid addRowWithViews:@[ NSGridCell.emptyContentView, desaturationCheckbox ]];
-
-    // A checkbox belonging to the picture above it still needs to stand clear of it, and the row spacing
-    // the grid uses between separate settings is not enough for that.
-    desaturationRow.topPadding = kAppearanceCheckboxTopPadding;
-
-    [self updateSelection];
+    return picker;
 }
 
 // MARK: - Actions
 
-- (void)chooseAppearance:(CCNApplicationAppearance)appearance {
-    NSAppearance.applicationAppearance = appearance;
+// The system holds whether Podlive is a login item, so the checkbox is put back to what the system says
+// rather than to what was clicked. A refusal then shows as the box springing back, which is the truth.
+- (void)toggleLaunchAtLogin:(NSButton *)sender {
+    NSError *error = nil;
+    let service = SMAppService.mainAppService;
+    let succeeded = (sender.state == NSControlStateValueOn
+                     ? [service registerAndReturnError:&error]
+                     : [service unregisterAndReturnError:&error]);
 
-    [self updateSelection];
-}
-
-- (void)toggleDesaturation:(NSButton *)sender {
-    NSUserDefaults.standardUserDefaults.desaturatesWhenWindowIsInactive = (sender.state == NSControlStateValueOn);
-}
-
-- (void)updateSelection {
-    let chosenAppearance = NSAppearance.applicationAppearance;
-    for (CCNAppearanceOption *theOption in self.appearanceOptions) {
-        theOption.selected = (theOption.appearanceMode == chosenAppearance);
+    if (!succeeded) {
+        CCNLogError(@"could not change the login item: %@", error.localizedDescription);
     }
 
-    self.desaturationCheckbox.state = (NSUserDefaults.standardUserDefaults.desaturatesWhenWindowIsInactive
-                                       ? NSControlStateValueOn
-                                       : NSControlStateValueOff);
+    [self updateUI];
+}
+
+- (void)choosePresence:(NSPopUpButton *)sender {
+    NSUserDefaults.standardUserDefaults.applicationPresence = (CCNApplicationPresence)sender.indexOfSelectedItem;
+}
+
+// MARK: - Helper
+
+- (void)updateUI {
+    let defaults = NSUserDefaults.standardUserDefaults;
+
+    self.launchAtLoginCheckbox.state = (SMAppService.mainAppService.status == SMAppServiceStatusEnabled
+                                        ? NSControlStateValueOn
+                                        : NSControlStateValueOff);
+
+    [self.presencePopup selectItemAtIndex:defaults.applicationPresence];
+
+    let chosenAppearance = NSAppearance.applicationAppearance;
+    for (CCNPreferencesOption *theOption in self.appearanceOptions) {
+        theOption.selected = (theOption.value == chosenAppearance);
+    }
+
+    let desaturates = defaults.desaturatesWhenWindowIsInactive;
+    for (CCNPreferencesOption *theOption in self.desaturationOptions) {
+        theOption.selected = ((theOption.value != 0) == desaturates);
+    }
 }
 
 // MARK: - CCNPreferencesWindowControllerProtocol

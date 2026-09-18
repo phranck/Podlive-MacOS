@@ -19,6 +19,7 @@ static NSString *const CCNParseServerUrl     = @"ParseServerUrl";
 static const CGFloat kSquircleRadiusRatio = 0.225;
 
 NSString *const CCNDidChangeInterfaceShapeNotification = @"CCNDidChangeInterfaceShapeNotification";
+NSString *const CCNDidChangeApplicationPresenceNotification = @"CCNDidChangeApplicationPresenceNotification";
 NSString *const CCNDidChangeDesaturationSettingNotification = @"CCNDidChangeDesaturationSettingNotification";
 NSString *const CCNDidChangeSpectrumSettingNotification = @"CCNDidChangeSpectrumSettingNotification";
 

@@ -297,9 +297,6 @@
 /* Player Checkbox Label */
 "Analyzer" = "Analyzer";
 
-/* Appearance Checkbox */
-"Greyscale whilst the window is inactive" = "Greyscale whilst the window is inactive";
-
 /* Player Checkbox */
 "Show the spectrum in the player" = "Show the spectrum in the player";
 
@@ -395,3 +392,30 @@
 
 /* Status menu, opens the main window */
 "Open %@" = "Open %@";
+
+/* General Checkbox Label */
+"Start-up" = "Start-up";
+
+/* General Checkbox */
+"Launch at Login" = "Launch at Login";
+
+/* Application Presence Label */
+"Show Podlive" = "Show Podlive";
+
+/* Application Presence Item */
+"Dock" = "Dock";
+
+/* Application Presence Item */
+"Menu Bar" = "Menu Bar";
+
+/* Application Presence Item */
+"Dock and Menu Bar" = "Dock and Menu Bar";
+
+/* Inactive window Selector Label */
+"Inactive Window" = "Inactive Window";
+
+/* Inactive window choice */
+"In Colour" = "In Colour";
+
+/* Inactive window choice */
+"Greyscale" = "Greyscale";

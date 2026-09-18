@@ -28,8 +28,23 @@ typedef NS_ENUM(NSInteger, CCNInterfaceShape) {
  */
 FOUNDATION_EXPORT CGFloat CCNCornerRadiusForShape(CCNInterfaceShape shape, CGFloat edgeLength);
 
+/**
+ Where Podlive shows itself on the Mac.
+
+ The Dock and the menu bar are two separate places to be reached from, and an installation that has
+ said nothing is in both.
+ */
+typedef NS_ENUM(NSInteger, CCNApplicationPresence) {
+    CCNApplicationPresenceDock = 0,
+    CCNApplicationPresenceMenuBar = 1,
+    CCNApplicationPresenceBoth = 2
+};
+
 /// Posted when the interface shape changes, so anything drawing itself in it redraws.
 FOUNDATION_EXPORT NSString *const CCNDidChangeInterfaceShapeNotification;
+
+/// Posted when Podlive is asked to show itself somewhere else, which the application delegate answers.
+FOUNDATION_EXPORT NSString *const CCNDidChangeApplicationPresenceNotification;
 
 /// Posted when the greyscale setting changes, so every view that follows the window's state re-reads it.
 FOUNDATION_EXPORT NSString *const CCNDidChangeDesaturationSettingNotification;

@@ -12,6 +12,7 @@ NSString *const CCNPrefChannelFilterCriteria               = @"ChannelFilterCrit
 static NSString *const kInterfaceShapeKey                  = @"InterfaceShape";
 static NSString *const kNotificationSoundKey               = @"NotificationSound";
 static NSString *const kDesaturationKey                    = @"DesaturateWhenWindowIsInactive";
+static NSString *const kApplicationPresenceKey             = @"ApplicationPresence";
 static NSString *const kSpectrumAnalyzerKey                = @"ShowsSpectrumAnalyzer";
 
 const float kDefaultPlayerVolume = 0.75;
@@ -50,6 +51,27 @@ static NSString *CCNPlayerVolumeKeyForChannelId(NSString *channelId) {
     [self synchronize];
 
     [NSNotificationCenter.defaultCenter postNotificationName:CCNDidChangeInterfaceShapeNotification object:nil];
+}
+
+// An installation that has said nothing is in both places, which is what Podlive has always done, so
+// the absent entry reads as that rather than as the Dock alone that -integerForKey: would give.
+- (CCNApplicationPresence)applicationPresence {
+    if (![self objectForKey:kApplicationPresenceKey]) {
+        return CCNApplicationPresenceBoth;
+    }
+
+    return [self integerForKey:kApplicationPresenceKey];
+}
+
+- (void)setApplicationPresence:(CCNApplicationPresence)applicationPresence {
+    if (applicationPresence == self.applicationPresence) {
+        return;
+    }
+
+    [self setInteger:applicationPresence forKey:kApplicationPresenceKey];
+    [self synchronize];
+
+    [NSNotificationCenter.defaultCenter postNotificationName:CCNDidChangeApplicationPresenceNotification object:nil];
 }
 
 // Both of these are on unless somebody has said otherwise, so the absent entry has to read as YES

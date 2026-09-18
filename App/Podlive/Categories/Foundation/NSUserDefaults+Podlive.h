@@ -15,6 +15,14 @@
 @property (nonatomic, assign) CCNInterfaceShape interfaceShape;
 
 /**
+ Whether Podlive shows itself in the Dock, in the menu bar, or in both.
+
+ A new installation is in both. Setting it posts CCNDidChangeApplicationPresenceNotification, which the
+ application delegate answers by moving the Dock icon and the menu bar item to match.
+ */
+@property (nonatomic, assign) CCNApplicationPresence applicationPresence;
+
+/**
  Whether the podcast covers, their badges and the detail view lose their colour whilst the window is not
  the active one.
 
