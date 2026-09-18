@@ -5,7 +5,6 @@
 
 @interface CCNApplicationViewController : NSViewController  <NSWindowDelegate>
 
-- (void)showPreferences;
 - (void)showAvailablePodcasts;
 - (void)showSubscribedPodcasts;
 

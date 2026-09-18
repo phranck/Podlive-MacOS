@@ -15,9 +15,6 @@
 #import "CCNToolbarSymbolView.h"
 
 #import "CCNPreferencesWindowController.h"
-#import "CCNPreferencesGeneral.h"
-#import "CCNPreferencesAppearance.h"
-#import "CCNPreferencesAudio.h"
 
 #import "NSAppearance+Podlive.h"
 #import "NSApplication+MainMenu.h"
@@ -384,7 +381,6 @@ static NSString *const kSearchSymbolName = @"waveform.badge.magnifyingglass";
 
 @property (nonatomic, readonly) NSArray<NSString *> *defaultToolbarItemIdentifiers;
 @property (nonatomic, readonly) NSArray<NSString *> *selectableToolbarItemIdentifiers;
-@property (nonatomic, readonly) CCNPreferencesWindowController *preferences;
 
 @property (nonatomic, readonly) CCNLoginLogoutButton *authenticateButton;
 @property (nonatomic, readonly) CCNLoginLogoutButtonAction authenticateButtonLoggedOutStateAction;
@@ -600,24 +596,6 @@ static NSString *const kSearchSymbolName = @"waveform.badge.magnifyingglass";
     return @[
         kCCNChannelFilterIdentifier,
     ];
-}
-
-- (CCNPreferencesWindowController *)preferences {
-    static dispatch_once_t _onceToken;
-    static CCNPreferencesWindowController *_preferences = nil;
-
-    // CCNPreferencesSync is left out because nothing is behind its buttons yet, and a pane that does
-    // nothing is worse than one that is not offered.
-    dispatch_once(&_onceToken, ^{
-        _preferences = CCNPreferencesWindowController.new;
-
-        [_preferences setPreferencesViewControllers:@[
-            CCNPreferencesGeneral.new,
-            CCNPreferencesAppearance.new,
-            CCNPreferencesAudio.new
-        ]];
-    });
-    return _preferences;
 }
 
 - (CCNLoginLogoutButton *)authenticateButton {
@@ -1022,10 +1000,6 @@ static NSString *const kSignedOutAvatarSymbolName = @"person.crop.circle.badge.q
 }
 
 // MARK: - Public API
-
-- (void)showPreferences {
-    [self.preferences showPreferencesWindow];
-}
 
 - (void)showAvailablePodcasts {
     if (CCNChannelManager.sharedManager.channelFilterCriteria == CCNChannelFilterCriteriaAvailable) {

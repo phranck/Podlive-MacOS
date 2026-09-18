@@ -12,6 +12,9 @@
 #import "CCNNotificationSound.h"
 #import "CCNStatusItemController.h"
 #import "CCNChannel.h"
+#import "CCNPreferencesGeneral.h"
+#import "CCNPreferencesAppearance.h"
+#import "CCNPreferencesAudio.h"
 
 #import "NSAppearance+Podlive.h"
 #import "NSApplication+MainMenu.h"
@@ -141,6 +144,7 @@ static const NSTimeInterval kTerminationTimeout = 3.0;
 - (void)application:(NSApplication *)application didReceiveRemoteNotification:(NSDictionary<NSString *, id> *)userInfo {
     CCNLog(@"didReceiveRemoteNotification: %@", userInfo);
 
+
     // Only whilst Podlive is behind something else, which for something living in the menu bar is nearly
     // always. In front, the notification goes through
     // -userNotificationCenter:willPresentNotification:, which asks for it without a sound and makes the
@@ -215,6 +219,7 @@ static const NSTimeInterval kTerminationTimeout = 3.0;
     @weakify(self);
     [UNUserNotificationCenter.currentNotificationCenter getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings) {
         @strongify(self);
+
         if (settings.soundSetting == UNNotificationSettingEnabled) {
             [self playChosenSound];
         }
@@ -399,8 +404,30 @@ didReceiveNotificationResponse:(UNNotificationResponse *)response
 
 // MARK: - IBOutlets
 
+// The settings belong to the application rather than to its window, which is what lets them be opened
+// from the menu bar whilst no window is standing. Reached through the window, they could not be opened
+// before it had been built at least once.
 - (void)populatePreferencesWindow:(id)sender {
-    [self.appViewController showPreferences];
+    [self.preferences showPreferencesWindow];
+}
+
+- (CCNPreferencesWindowController *)preferences {
+    static dispatch_once_t onceToken;
+    static CCNPreferencesWindowController *preferences = nil;
+
+    // CCNPreferencesSync is left out because nothing is behind its buttons yet, and a pane that does
+    // nothing is worse than one that is not offered.
+    dispatch_once(&onceToken, ^{
+        preferences = CCNPreferencesWindowController.new;
+
+        [preferences setPreferencesViewControllers:@[
+            CCNPreferencesGeneral.new,
+            CCNPreferencesAppearance.new,
+            CCNPreferencesAudio.new
+        ]];
+    });
+
+    return preferences;
 }
 
 - (void)populateMainWindow {
