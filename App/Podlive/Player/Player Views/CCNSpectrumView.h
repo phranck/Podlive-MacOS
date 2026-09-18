@@ -15,6 +15,11 @@ NS_ASSUME_NONNULL_BEGIN
 /// rather than deciding a colour of its own. Nil leaves it in the colour text is drawn in.
 @property (nullable, nonatomic, strong) NSColor *tintColor;
 
+/// How wide a single bar is drawn, in points. Nought lets each bar fill the room it is given, which is
+/// what the player bar wants; a figure makes the row a comb of that thickness, spread over the width it
+/// has.
+@property (nonatomic, assign) CGFloat barWidth;
+
 @end
 
 NS_ASSUME_NONNULL_END

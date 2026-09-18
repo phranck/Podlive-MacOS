@@ -46,6 +46,12 @@ static const CGFloat kPeakMarkOpacity = 0.95;
     [self setNeedsDisplay:YES];
 }
 
+- (void)setBarWidth:(CGFloat)barWidth {
+    _barWidth = barWidth;
+
+    [self setNeedsDisplay:YES];
+}
+
 - (void)setBands:(NSArray<NSNumber *> *)bands {
     _bands = [bands copy];
 
@@ -68,7 +74,10 @@ static const CGFloat kPeakMarkOpacity = 0.95;
     }
 
     let slot = NSWidth(self.bounds) / count;
-    let width = slot * (1.0 - kBarSpacingShare);
+
+    // A bar of its own width stands in the middle of its slot, so the row keeps its spread whilst the
+    // bars themselves are as thin as they were asked to be.
+    let width = (self.barWidth > 0.0 ? MIN(self.barWidth, slot) : slot * (1.0 - kBarSpacingShare));
     let radius = width / 2;
     let height = NSHeight(self.bounds);
 

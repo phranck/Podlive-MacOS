@@ -31,9 +31,9 @@ static const CGFloat kControlEdgeLength = 26.0;
 // What stands between the cover, the sound and the controls.
 static const CGFloat kRowSpacing = 10.0;
 
-// How much room the analyser gives up at its right hand end, on top of that spacing. The strip reads
-// better short than stretched across everything between the cover and the controls.
-static const CGFloat kSpectrumNarrowing = 102.0;
+// How thick a single bar is drawn here. The strip spans everything between the cover and the controls,
+// and the bars are a comb across it rather than a row of blocks.
+static const CGFloat kSpectrumBarWidth = 2.5;
 
 // How far the analyser is held off the top and the bottom of the row, so the bars read as a strip
 // inside it rather than as something filling it.
@@ -106,7 +106,11 @@ static const CGFloat kSpectrumInset = 6.0;
 
     let spectrumView = CCNSpectrumView.new;
     spectrumView.translatesAutoresizingMaskIntoConstraints = NO;
-    spectrumView.tintColor = (tint.color ? tint.foregroundColor : NSColor.controlTextColor);
+    spectrumView.barWidth = kSpectrumBarWidth;
+
+    // The colour of what is playing itself, not the colour that reads on it. The card carries that
+    // colour lightly, so the bars are what shows it.
+    spectrumView.tintColor = (tint.color ?: NSColor.controlTextColor);
     self.spectrumView = spectrumView;
     [self addSubview:spectrumView];
 
@@ -145,7 +149,7 @@ static const CGFloat kSpectrumInset = 6.0;
         [playPauseButton.heightAnchor constraintEqualToConstant:kControlEdgeLength],
 
         [spectrumView.leadingAnchor constraintEqualToAnchor:coverView.trailingAnchor constant:kRowSpacing],
-        [spectrumView.trailingAnchor constraintEqualToAnchor:playPauseButton.leadingAnchor constant:-(kRowSpacing + kSpectrumNarrowing)],
+        [spectrumView.trailingAnchor constraintEqualToAnchor:playPauseButton.leadingAnchor constant:-kRowSpacing],
         [spectrumView.topAnchor constraintEqualToAnchor:self.topAnchor constant:kSpectrumInset],
         [spectrumView.bottomAnchor constraintEqualToAnchor:self.bottomAnchor constant:-kSpectrumInset],
     ]];
