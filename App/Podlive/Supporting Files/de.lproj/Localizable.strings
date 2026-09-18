@@ -107,18 +107,6 @@
 /* Button Title */
 "Login" = "Anmelden";
 
-/* Button Title */
-"← Forgot Password" = "← Passwort vergessen";
-
-/* Button Title */
-"← Login" = "← Anmelden";
-
-/* Button Title */
-"Login →" = "Anmelden →";
-
-/* Button Title */
-"Signup →" = "Registrieren →";
-
 /* Alert Message */
 "No email address found." = "Keine Email-Adresse gefunden.";
 

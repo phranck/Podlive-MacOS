@@ -62,7 +62,8 @@
         case CCNAuthenticationTypeLogin: {
             self.contentView.headline.stringValue        = [NSString stringWithFormat:NSLocalizedString(@"%@ Login", @"Login Window Headline"), NSApplication.applicationName];
             self.contentView.headlineSubtext.stringValue = [NSString stringWithFormat:NSLocalizedString(@"If you already have a \"%@\" account just enter your username and password to synchronize your favourite podcasts to all your devices.", @"Login Window Headline Subtext"), [NSApplication applicationName]];
-            self.contentView.switchButton.title          = NSLocalizedString(@"Signup →", @"Button Title");
+            self.contentView.switchButton.title          = NSLocalizedString(@"Signup", @"Button Title");
+            self.contentView.switchesBack                = NO;
 
             self.contentView.actionButton.actionHandler = ^(NSButton *actionButton) {
                 @strongify(self);
@@ -93,7 +94,8 @@
         case CCNAuthenticationTypeSignup: {
             self.contentView.headline.stringValue        = [NSString stringWithFormat:NSLocalizedString(@"%@ Signup", @"Signup Window Headline"), NSApplication.applicationName];
             self.contentView.headlineSubtext.stringValue = [NSString stringWithFormat:NSLocalizedString(@"Signup to \"%@\" to synchronize your favourite podcasts to all your connected devices.", @"Signup Window Headline Subtext"), [NSApplication applicationName]];
-            self.contentView.switchButton.title          = NSLocalizedString(@"← Login", @"Button Title");
+            self.contentView.switchButton.title          = NSLocalizedString(@"Login", @"Button Title");
+            self.contentView.switchesBack                = YES;
 
             self.contentView.switchButton.actionHandler = ^(NSButton *actionButton) {
                 @strongify(self);
@@ -110,7 +112,8 @@
         case CCNAuthenticationTypeForgotPassword: {
             self.contentView.headline.stringValue        = [NSString stringWithFormat:NSLocalizedString(@"%@ Password Reset", @"Password Reset Window Headline"), [NSApplication applicationName]];
             self.contentView.headlineSubtext.stringValue = NSLocalizedString(@"Please enter your email address in the textfield below. We will send you an email with a link to reset your password.", @"Password Reset Window Headline Subtext");
-            self.contentView.switchButton.title          = NSLocalizedString(@"Login →", @"Button Title");
+            self.contentView.switchButton.title          = NSLocalizedString(@"Login", @"Button Title");
+            self.contentView.switchesBack                = NO;
 
             self.contentView.switchButton.actionHandler = ^(NSButton *actionButton) {
                 @strongify(self);
