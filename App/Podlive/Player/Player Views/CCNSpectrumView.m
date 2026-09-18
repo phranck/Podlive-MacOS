@@ -9,6 +9,11 @@
 // as a solid block, without any of them becoming a hair.
 static const CGFloat kBarSpacingShare = 0.1;
 
+// The narrowest room a bar is given before the row starts showing fewer of them. Sixteen bands in the
+// width the player bar has come to six points each; in the strip beside the mini player they would come
+// to three, which reads as a texture rather than as a row of bars.
+static const CGFloat kMinimumBarSlot = 6.0;
+
 // What a silent band still shows, in points, so the row stays a row rather than disappearing between
 // two beats.
 static const CGFloat kRestingHeight = 2.0;
@@ -56,7 +61,8 @@ static const CGFloat kPeakMarkOpacity = 0.95;
 }
 
 - (void)drawRect:(NSRect)dirtyRect {
-    let count = self.bands.count;
+    let bands = [self bandsThatFit];
+    let count = bands.count;
     if (count == 0) {
         return;
     }
@@ -72,7 +78,7 @@ static const CGFloat kPeakMarkOpacity = 0.95;
 
     for (NSUInteger index = 0; index < count; index++) {
         let left = NSMinX(self.bounds) + (index * slot) + ((slot - width) / 2);
-        let level = MIN(MAX(self.bands[index].doubleValue, 0.0), 1.0);
+        let level = MIN(MAX(bands[index].doubleValue, 0.0), 1.0);
         let barHeight = MAX(level * height, kRestingHeight);
 
         // Rounded by half its width, so a bar at rest is a dot rather than a sliver.
@@ -94,6 +100,37 @@ static const CGFloat kPeakMarkOpacity = 0.95;
 
 // MARK: - Private
 
+/**
+ The readings this row has room to draw, which is all of them wherever there is room.
+
+ Where there is not, neighbouring bands are taken together and the loudest of each group is drawn. The
+ loudest rather than their average, because a beat that stands in one band is exactly what the row is
+ watched for and averaging is what would flatten it away.
+
+ @return One figure per bar, from low to high.
+ */
+- (NSArray<NSNumber *> *)bandsThatFit {
+    let room = (NSUInteger)floor(NSWidth(self.bounds) / kMinimumBarSlot);
+    if (room == 0 || self.bands.count <= room) {
+        return self.bands;
+    }
+
+    let drawn = [NSMutableArray arrayWithCapacity:room];
+    for (NSUInteger index = 0; index < room; index++) {
+        let from = (index * self.bands.count) / room;
+        let upTo = MAX(((index + 1) * self.bands.count) / room, from + 1);
+
+        var loudest = 0.0;
+        for (NSUInteger band = from; band < upTo && band < self.bands.count; band++) {
+            loudest = MAX(loudest, self.bands[band].doubleValue);
+        }
+
+        [drawn addObject:@(loudest)];
+    }
+
+    return drawn;
+}
+
 // How long a mark hangs is a matter of what reads well rather than of what the sound is doing, so it is
 // worked out here and not where the levels are measured. The fall goes by the clock rather than by the
 // reading, because how often readings arrive follows from the size of the buffer the audio engine hands
@@ -103,16 +140,20 @@ static const CGFloat kPeakMarkOpacity = 0.95;
     let elapsed = (self.lastPeakUpdate > 0.0 ? now - self.lastPeakUpdate : 0.0);
     self.lastPeakUpdate = now;
 
-    if (self.peaks.count != self.bands.count) {
-        self.peaks = [NSMutableArray arrayWithCapacity:self.bands.count];
-        for (NSUInteger index = 0; index < self.bands.count; index++) {
+    // Held against what is drawn rather than against what arrives, because a row showing eight bars of
+    // sixteen readings has eight marks to let fall.
+    let bands = [self bandsThatFit];
+
+    if (self.peaks.count != bands.count) {
+        self.peaks = [NSMutableArray arrayWithCapacity:bands.count];
+        for (NSUInteger index = 0; index < bands.count; index++) {
             [self.peaks addObject:@(0.0)];
         }
     }
 
     let fall = kPeakFallPerSecond * elapsed;
-    for (NSUInteger index = 0; index < self.bands.count; index++) {
-        let level = MIN(MAX(self.bands[index].doubleValue, 0.0), 1.0);
+    for (NSUInteger index = 0; index < bands.count; index++) {
+        let level = MIN(MAX(bands[index].doubleValue, 0.0), 1.0);
         self.peaks[index] = @(MAX(level, self.peaks[index].doubleValue - fall));
     }
 }
