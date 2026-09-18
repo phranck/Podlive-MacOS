@@ -31,6 +31,12 @@ FOUNDATION_EXPORT CGFloat CCNCornerRadiusForShape(CCNInterfaceShape shape, CGFlo
 /// Posted when the interface shape changes, so anything drawing itself in it redraws.
 FOUNDATION_EXPORT NSString *const CCNDidChangeInterfaceShapeNotification;
 
+/// Posted when the greyscale setting changes, so every view that follows the window's state re-reads it.
+FOUNDATION_EXPORT NSString *const CCNDidChangeDesaturationSettingNotification;
+
+/// Posted when the analyser is switched on or off, so the player picks it up whilst it is playing.
+FOUNDATION_EXPORT NSString *const CCNDidChangeSpectrumSettingNotification;
+
 @interface CCNConstants : NSObject
 
 // Parse Data

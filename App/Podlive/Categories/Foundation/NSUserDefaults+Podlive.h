@@ -14,7 +14,32 @@
  */
 @property (nonatomic, assign) CCNInterfaceShape interfaceShape;
 
+/**
+ Whether the podcast covers, their badges and the detail view lose their colour whilst the window is not
+ the active one.
+
+ A new installation does. Setting it posts CCNDidChangeDesaturationSettingNotification.
+ */
+@property (nonatomic, assign) BOOL desaturatesWhenWindowIsInactive;
+
+/**
+ Whether the player shows the spectrum of what is playing.
+
+ A new installation does. Switching it off stops the analysis as well as the drawing, because nothing is
+ measured whilst nobody is watching. Setting it posts CCNDidChangeSpectrumSettingNotification.
+ */
+@property (nonatomic, assign) BOOL showsSpectrumAnalyzer;
+
 @property (nonatomic, assign) CCNPlayerVolumeLevelPersistenceBehaviour volumeLevelPersistenceBehaviour;
+
+/**
+ The file a push notification plays, without its extension, as `CCNNotificationSound` names it.
+
+ Stored by file name rather than by position, so the list of sounds can be reordered without changing
+ what anybody chose. Nil until something has been chosen, which leaves the first sound in force.
+ */
+@property (nonatomic, copy, nullable) NSString *notificationSoundFileName;
+
 
 /**
  The one volume every channel plays at, which is what `volumeLevelPersistenceBehaviour` reaches for in

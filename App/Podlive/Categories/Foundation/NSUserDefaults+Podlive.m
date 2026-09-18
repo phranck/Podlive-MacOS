@@ -10,6 +10,9 @@ NSString *const CCNPrefVolumePersistanceBehaviour          = @"VolumePersistance
 
 NSString *const CCNPrefChannelFilterCriteria               = @"ChannelFilterCriteria";
 static NSString *const kInterfaceShapeKey                  = @"InterfaceShape";
+static NSString *const kNotificationSoundKey               = @"NotificationSound";
+static NSString *const kDesaturationKey                    = @"DesaturateWhenWindowIsInactive";
+static NSString *const kSpectrumAnalyzerKey                = @"ShowsSpectrumAnalyzer";
 
 const float kDefaultPlayerVolume = 0.75;
 
@@ -47,6 +50,55 @@ static NSString *CCNPlayerVolumeKeyForChannelId(NSString *channelId) {
     [self synchronize];
 
     [NSNotificationCenter.defaultCenter postNotificationName:CCNDidChangeInterfaceShapeNotification object:nil];
+}
+
+// Both of these are on unless somebody has said otherwise, so the absent entry has to read as YES
+// rather than as the NO that -boolForKey: would give.
+- (BOOL)desaturatesWhenWindowIsInactive {
+    if (![self objectForKey:kDesaturationKey]) {
+        return YES;
+    }
+
+    return [self boolForKey:kDesaturationKey];
+}
+
+- (void)setDesaturatesWhenWindowIsInactive:(BOOL)desaturates {
+    if (desaturates == self.desaturatesWhenWindowIsInactive) {
+        return;
+    }
+
+    [self setBool:desaturates forKey:kDesaturationKey];
+    [self synchronize];
+
+    [NSNotificationCenter.defaultCenter postNotificationName:CCNDidChangeDesaturationSettingNotification object:nil];
+}
+
+- (BOOL)showsSpectrumAnalyzer {
+    if (![self objectForKey:kSpectrumAnalyzerKey]) {
+        return YES;
+    }
+
+    return [self boolForKey:kSpectrumAnalyzerKey];
+}
+
+- (void)setShowsSpectrumAnalyzer:(BOOL)showsSpectrumAnalyzer {
+    if (showsSpectrumAnalyzer == self.showsSpectrumAnalyzer) {
+        return;
+    }
+
+    [self setBool:showsSpectrumAnalyzer forKey:kSpectrumAnalyzerKey];
+    [self synchronize];
+
+    [NSNotificationCenter.defaultCenter postNotificationName:CCNDidChangeSpectrumSettingNotification object:nil];
+}
+
+- (NSString *)notificationSoundFileName {
+    return [self stringForKey:kNotificationSoundKey];
+}
+
+- (void)setNotificationSoundFileName:(NSString *)notificationSoundFileName {
+    [self setObject:notificationSoundFileName forKey:kNotificationSoundKey];
+    [self synchronize];
 }
 
 - (float)playerVolume {
