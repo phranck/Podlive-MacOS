@@ -8,8 +8,12 @@
 
 /* Begin PBXBuildFile section */
 		1559A8095F4E0858C2F37935 /* CCNSegmentedControl.m in Sources */ = {isa = PBXBuildFile; fileRef = E29407B4A1FC6750803043C8 /* CCNSegmentedControl.m */; };
+		5A6AE5E9938944F5BD299E88 /* Notification Sounds in Resources */ = {isa = PBXBuildFile; fileRef = B4EA33A2F077FA0A3FC522C4 /* Notification Sounds */; };
 		64534663B50E1E47D8F2A457 /* CCNToolbarPillView.m in Sources */ = {isa = PBXBuildFile; fileRef = 9C8D390A840025C411487A0C /* CCNToolbarPillView.m */; };
+		AB2623D60E23EBCEAAF0E1A4 /* CCNNotificationSound.m in Sources */ = {isa = PBXBuildFile; fileRef = F4E15A47248D1899925B77EC /* CCNNotificationSound.m */; };
 		C76654675D55C27208533ADE /* CCNToolbarSymbolView.m in Sources */ = {isa = PBXBuildFile; fileRef = DABD5F8936C4CDCC5C209807 /* CCNToolbarSymbolView.m */; };
+		CAA63E1888E6C1FC80E1589B /* CCNSpectrumView.m in Sources */ = {isa = PBXBuildFile; fileRef = C3E801BE11B519A613746B22 /* CCNSpectrumView.m */; };
+		F0B66E57249A945F22B03FD4 /* CCNAudioStream.m in Sources */ = {isa = PBXBuildFile; fileRef = 484548D85F02CD6D842A080F /* CCNAudioStream.m */; };
 		FD1053A922300E6900A00C20 /* quite-impressed.caf in Resources */ = {isa = PBXBuildFile; fileRef = FD76CF62205B347000F55442 /* quite-impressed.caf */; };
 		FD1BAC6E1EF04EE700FC7F1B /* CCNPlayerImageView.m in Sources */ = {isa = PBXBuildFile; fileRef = FD1BAC6D1EF04EE700FC7F1B /* CCNPlayerImageView.m */; };
 		FD34550A21D66D0300014909 /* Cartfile in Resources */ = {isa = PBXBuildFile; fileRef = FD34550921D66D0300014909 /* Cartfile */; };
@@ -105,12 +109,21 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		35C4C7B460BE709A5F91838A /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.0.sdk/System/Library/Frameworks/Cocoa.framework; sourceTree = DEVELOPER_DIR; };
+		484548D85F02CD6D842A080F /* CCNAudioStream.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = CCNAudioStream.m; sourceTree = "<group>"; };
+		5899B2BAB773C17958563859 /* PodliveNotificationService.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PodliveNotificationService.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		66A66CF8A44B149CC629D4B8 /* CCNAudioStream.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = CCNAudioStream.h; sourceTree = "<group>"; };
+		99DCA5EDFC65F5BF7913BCCA /* CCNNotificationSound.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = CCNNotificationSound.h; sourceTree = "<group>"; };
 		9C8D390A840025C411487A0C /* CCNToolbarPillView.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = CCNToolbarPillView.m; sourceTree = "<group>"; };
 		B4C3420ADCCBACDB0DBBAF3F /* CCNToolbarSymbolView.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = CCNToolbarSymbolView.h; sourceTree = "<group>"; };
+		B4EA33A2F077FA0A3FC522C4 /* Notification Sounds */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder; path = "Notification Sounds"; sourceTree = "<group>"; };
+		C3E801BE11B519A613746B22 /* CCNSpectrumView.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = "Player Views/CCNSpectrumView.m"; sourceTree = "<group>"; };
 		C7F64D3C9E9FAF7543A9A7A1 /* CCNSegmentedControl.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = CCNSegmentedControl.h; sourceTree = "<group>"; };
 		D79566B3DE225BAF9C2BB099 /* CCNToolbarPillView.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = CCNToolbarPillView.h; sourceTree = "<group>"; };
 		DABD5F8936C4CDCC5C209807 /* CCNToolbarSymbolView.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = CCNToolbarSymbolView.m; sourceTree = "<group>"; };
 		E29407B4A1FC6750803043C8 /* CCNSegmentedControl.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = CCNSegmentedControl.m; sourceTree = "<group>"; };
+		F3755656EB06A8F4ACEE441F /* CCNSpectrumView.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = "Player Views/CCNSpectrumView.h"; sourceTree = "<group>"; };
+		F4E15A47248D1899925B77EC /* CCNNotificationSound.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = CCNNotificationSound.m; sourceTree = "<group>"; };
 		FD0526CE1E6A216E00941EC0 /* CCNChannelGridSectionHeaderView.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = CCNChannelGridSectionHeaderView.h; sourceTree = "<group>"; };
 		FD0526CF1E6A216E00941EC0 /* CCNChannelGridSectionHeaderView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = CCNChannelGridSectionHeaderView.m; sourceTree = "<group>"; };
 		FD0722B61E5CEB35000A2860 /* main.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = main.m; sourceTree = "<group>"; };
@@ -333,6 +346,14 @@
 			path = CCNToolbarPillView;
 			sourceTree = "<group>";
 		};
+		B8B3A371869209EA45A13803 /* OS X */ = {
+			isa = PBXGroup;
+			children = (
+				35C4C7B460BE709A5F91838A /* Cocoa.framework */,
+			);
+			name = "OS X";
+			sourceTree = "<group>";
+		};
 		D6F64B2E7CB2A6FD6CB107D4 /* CCNSegmentedControl */ = {
 			isa = PBXGroup;
 			children = (
@@ -368,6 +389,8 @@
 				FDEB0BFB1E7A86A20008EDD3 /* CCNPlayerView_Private.h */,
 				FDE9F01F1E79E18400D27FF6 /* CCNPlayerView.h */,
 				FDE9F0201E79E18400D27FF6 /* CCNPlayerView.m */,
+				F3755656EB06A8F4ACEE441F /* CCNSpectrumView.h */,
+				C3E801BE11B519A613746B22 /* CCNSpectrumView.m */,
 			);
 			name = "Player Views";
 			sourceTree = "<group>";
@@ -634,6 +657,8 @@
 				FDE9F01B1E79E15100D27FF6 /* CCNPlayerViewController.m */,
 				FD859FE81E93EA240089CD34 /* Player Controls */,
 				FD1BAC6B1EF04EAC00FC7F1B /* Player Views */,
+				66A66CF8A44B149CC629D4B8 /* CCNAudioStream.h */,
+				484548D85F02CD6D842A080F /* CCNAudioStream.m */,
 			);
 			path = Player;
 			sourceTree = "<group>";
@@ -665,6 +690,7 @@
 			isa = PBXGroup;
 			children = (
 				FD4BF8241EDC1E9B00BC15E9 /* Podlive.app */,
+				5899B2BAB773C17958563859 /* PodliveNotificationService.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -701,6 +727,7 @@
 				FD4603151E5D6E6E00BB5442 /* Podlive.entitlements */,
 				FD0722B91E5CEB3D000A2860 /* PrefixHeader.pch */,
 				FD76CF62205B347000F55442 /* quite-impressed.caf */,
+				B4EA33A2F077FA0A3FC522C4 /* Notification Sounds */,
 			);
 			path = "Supporting Files";
 			sourceTree = "<group>";
@@ -716,6 +743,8 @@
 				FD29587D1EAA473300B564CB /* CCNNotificationCoordinator.m */,
 				FDAE07271EDF0FD8009E5A2D /* Constants */,
 				FD0722B61E5CEB35000A2860 /* main.m */,
+				99DCA5EDFC65F5BF7913BCCA /* CCNNotificationSound.h */,
+				F4E15A47248D1899925B77EC /* CCNNotificationSound.m */,
 			);
 			path = Application;
 			sourceTree = "<group>";
@@ -743,6 +772,7 @@
 				FD34551A21D6784C00014909 /* Parse.framework */,
 				FD4C672E1E81105E001F012E /* QuartzCore.framework */,
 				FD36B9981E7893F100FB9456 /* Security.framework */,
+				B8B3A371869209EA45A13803 /* OS X */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -847,6 +877,7 @@
 				FD9A90772058636A00B9A5BE /* README.md in Resources */,
 				FD634D031EF1F76B006243A4 /* ProximaNova-Thin.otf in Resources */,
 				FD634D011EF1F76B006243A4 /* ProximaNova-ExtraBold.otf in Resources */,
+				5A6AE5E9938944F5BD299E88 /* Notification Sounds in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -958,6 +989,9 @@
 				1559A8095F4E0858C2F37935 /* CCNSegmentedControl.m in Sources */,
 				64534663B50E1E47D8F2A457 /* CCNToolbarPillView.m in Sources */,
 				C76654675D55C27208533ADE /* CCNToolbarSymbolView.m in Sources */,
+				F0B66E57249A945F22B03FD4 /* CCNAudioStream.m in Sources */,
+				CAA63E1888E6C1FC80E1589B /* CCNSpectrumView.m in Sources */,
+				AB2623D60E23EBCEAAF0E1A4 /* CCNNotificationSound.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1000,7 +1034,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 205;
+				CURRENT_PROJECT_VERSION = 206;
 				DEFINES_MODULE = YES;
 				DEVELOPMENT_TEAM = 2Z5E3BGZR8;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -1022,7 +1056,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
 				LIBRARY_SEARCH_PATHS = "$(inherited)";
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 1.0.15;
+				MARKETING_VERSION = 1.1.0;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
@@ -1065,7 +1099,7 @@
 				CODE_SIGN_IDENTITY = "Mac Developer";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 205;
+				CURRENT_PROJECT_VERSION = 206;
 				DEFINES_MODULE = YES;
 				DEVELOPMENT_TEAM = 2Z5E3BGZR8;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -1087,7 +1121,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
 				LIBRARY_SEARCH_PATHS = "$(inherited)";
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 1.0.15;
+				MARKETING_VERSION = 1.1.0;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",

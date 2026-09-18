@@ -5,7 +5,6 @@
 
 
 @class CCNChannel;
-@class AVPlayerItem;
 
 typedef NS_ENUM(NSInteger, CCNPlayerStatus) {
     CCNPlayerStatusPaused,
@@ -17,13 +16,13 @@ typedef NS_ENUM(NSInteger, CCNPlayerStatus) {
 
 
 @protocol CCNPlayerDelegate <NSObject>
+/// How long this channel has been playing, in seconds, roughly twice a second.
 - (void)playerCurrentPlayingTime:(NSTimeInterval)playingTime;
 
 @optional
-- (void)playerItemDidPlayToEndTime:(nonnull AVPlayerItem *)playerItem;
-- (void)playerItemFailedToPlayToEndTime:(nonnull AVPlayerItem *)playerItem error:(nullable NSError *)error;
-- (void)playerItemTimeJumped:(nonnull AVPlayerItem *)playerItem;
-- (void)playerItemPlaybackStalled:(nonnull AVPlayerItem *)playerItem;
+/// The stream stopped arriving, or never started. A live stream has no proper end, so this is the only
+/// way playing comes to an end without somebody asking for it.
+- (void)playerDidFailWithError:(nullable NSError *)error;
 @end
 
 @interface CCNPlayer : NSObject
@@ -35,6 +34,14 @@ typedef NS_ENUM(NSInteger, CCNPlayerStatus) {
 @property (nonnull, nonatomic, readonly) CCNChannel *currentChannel;
 @property (nonatomic, readonly) CCNPlayerStatus status;
 @property (nonatomic) float volume;
+
+/**
+ Called on the main thread with the loudness of each band of the spectrum, from low to high.
+
+ Each figure runs from 0 to 1. Leave it nil and nothing is measured at all, so a player nobody is
+ watching costs no arithmetic.
+ */
+@property (nullable, nonatomic, copy) void (^spectrumHandler)(NSArray<NSNumber *> *_Nonnull bands);
 
 - (void)play;
 - (void)resume;

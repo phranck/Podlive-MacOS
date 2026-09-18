@@ -3,19 +3,24 @@
 //  Copyright © 2017 cocoa:naut. All rights reserved.
 //
 
-#import <AVFoundation/AVFoundation.h>
 #import <MediaPlayer/MediaPlayer.h>
+
 #import "CCNPlayer.h"
+#import "CCNAudioStream.h"
 #import "CCNChannel.h"
 
-const CGFloat kCCNPlayerViewHeight = 65.0;
+const CGFloat kCCNPlayerViewHeight = 73.0;
+
+// How often the playing time is reported. Twice a second is often enough that a clock counting seconds
+// never looks stuck, and seldom enough to be free.
+static const NSTimeInterval kPlayingTimeInterval = 0.5;
 
 @interface CCNPlayer ()
-@property (nonatomic, strong) AVPlayer *player;
+@property (nonatomic, strong) CCNAudioStream *stream;
 @property (nonatomic, strong) CCNChannel *currentChannel;
-@property (nonatomic, strong) id playingTimeObserver;
-@property (nonatomic, strong) AVPlayerItem *observedPlayerItem;
-@property (nonatomic, assign) BOOL playbackEnded;
+@property (nonatomic, strong) NSTimer *playingTimeTimer;
+@property (nonatomic, strong) NSDate *startedPlayingAt;
+@property (nonatomic, assign) CCNPlayerStatus status;
 @end
 
 @implementation CCNPlayer
@@ -23,68 +28,18 @@ const CGFloat kCCNPlayerViewHeight = 65.0;
 CCN_SINGLETON(sharedInstance)
 
 - (instancetype)initSingleton {
-    return [super init];
+    self = [super init];
+    if (!self) return nil;
+
+    _status = CCNPlayerStatusUndefined;
+    _volume = 1.0;
+
+    return self;
 }
 
-// AVPlayerItem notifications observed with a nil object arrive for every item in the process, so the
-// registration is scoped to the item that is playing and follows it whenever the item is replaced.
-// Passing nil unregisters, which is what -stop needs.
-- (void)observeNotificationsForPlayerItem:(AVPlayerItem *)playerItem {
-    let nc = NSNotificationCenter.defaultCenter;
+// MARK: - Setup
 
-    if (self.observedPlayerItem) {
-        [nc removeObserver:self name:AVPlayerItemDidPlayToEndTimeNotification      object:self.observedPlayerItem];
-        [nc removeObserver:self name:AVPlayerItemFailedToPlayToEndTimeNotification object:self.observedPlayerItem];
-        [nc removeObserver:self name:AVPlayerItemTimeJumpedNotification            object:self.observedPlayerItem];
-        [nc removeObserver:self name:AVPlayerItemPlaybackStalledNotification       object:self.observedPlayerItem];
-    }
-
-    self.observedPlayerItem = playerItem;
-    self.playbackEnded = NO;
-
-    if (!playerItem) {
-        return;
-    }
-
-    [nc addObserver:self selector:@selector(handlePlayerItemDidPlayToEndTimeNotification:)      name:AVPlayerItemDidPlayToEndTimeNotification      object:playerItem];
-    [nc addObserver:self selector:@selector(handlePlayerItemFailedToPlayToEndTimeNotification:) name:AVPlayerItemFailedToPlayToEndTimeNotification object:playerItem];
-    [nc addObserver:self selector:@selector(handlePlayerItemTimeJumpedNotification:)            name:AVPlayerItemTimeJumpedNotification            object:playerItem];
-    [nc addObserver:self selector:@selector(handlePlayerItemPlaybackStalledNotification:)       name:AVPlayerItemPlaybackStalledNotification       object:playerItem];
-}
-
-- (void)handlePlayerItemDidPlayToEndTimeNotification:(NSNotification *)note {
-    self.playbackEnded = YES;
-
-    if ([self.delegate respondsToSelector:@selector(playerItemDidPlayToEndTime:)]) {
-        let playerItem = (AVPlayerItem *)note.object;
-        [self.delegate playerItemDidPlayToEndTime:playerItem];
-    }
-}
-
-- (void)handlePlayerItemFailedToPlayToEndTimeNotification:(NSNotification *)note {
-    if ([self.delegate respondsToSelector:@selector(playerItemFailedToPlayToEndTime:error:)]) {
-        let playerItem = (AVPlayerItem *)note.object;
-        let error = (NSError *)note.userInfo[AVPlayerItemFailedToPlayToEndTimeErrorKey];
-        [self.delegate playerItemFailedToPlayToEndTime:playerItem error:error];
-    }
-}
-
-- (void)handlePlayerItemTimeJumpedNotification:(NSNotification *)note {
-    if ([self.delegate respondsToSelector:@selector(playerItemTimeJumped:)]) {
-        let playerItem = (AVPlayerItem *)note.object;
-        [self.delegate playerItemTimeJumped:playerItem];
-    }
-}
-
-- (void)handlePlayerItemPlaybackStalledNotification:(NSNotification *)note {
-    if ([self.delegate respondsToSelector:@selector(playerItemPlaybackStalled:)]) {
-        let playerItem = (AVPlayerItem *)note.object;
-        [self.delegate playerItemPlaybackStalled:playerItem];
-    }
-}
-
-// The stream URL comes from the backend and can be absent or empty, and +[AVPlayerItem
-// playerItemWithURL:] raises on a nil URL rather than failing, so the channel is turned away before
+// The stream URL comes from the backend and can be absent, so the channel is turned away before
 // anything is built from it.
 - (BOOL)canPlayChannel:(CCNChannel *)channel {
     if (channel.streamURL) {
@@ -104,87 +59,40 @@ CCN_SINGLETON(sharedInstance)
     }
 
     let notificationCenter = NSNotificationCenter.defaultCenter;
-    __block var userInfo = NSMutableDictionary.new;
-    __block var playerItem = (AVPlayerItem *)nil;
-
-    @weakify(self);
-    let changedChannelBlock = ^{
-        @strongify(self);
-
-        userInfo[kUserInfoReplacedChannelKey] = self.currentChannel;
-        userInfo[kUserInfoPlayingChannelKey] = channel;
-        [notificationCenter postNotificationName:CCNPlayerDidChangedChannelNotification object:nil userInfo:userInfo];
-
-        self.currentChannel = channel;
-        playerItem = [AVPlayerItem playerItemWithURL:self.currentChannel.streamURL];
-        [self observeNotificationsForPlayerItem:playerItem];
-
-        [self.player pause];
-        [self.player replaceCurrentItemWithPlayerItem:playerItem];
-        [self.player play];
-
-        [self startPlayingTimeObserver];
-    };
 
     switch (self.status) {
-        case CCNPlayerStatusUndefined: {
-            self.currentChannel = channel;
-            playerItem = [AVPlayerItem playerItemWithURL:self.currentChannel.streamURL];
-            [self observeNotificationsForPlayerItem:playerItem];
-            self.player = [AVPlayer playerWithPlayerItem:playerItem];
-            self.player.volume = self.volume;
-            [self play];
-
-            [self startPlayingTimeObserver];
-
+        case CCNPlayerStatusUndefined:
+        case CCNPlayerStatusEnded: {
+            [self startChannel:channel];
             break;
         }
-        case CCNPlayerStatusPaused: {
-            if ([self.currentChannel isEqual:channel]) {
-                [self.player play];
 
-                userInfo[kUserInfoPlayingChannelKey] = self.currentChannel;
-                [notificationCenter postNotificationName:CCNPlayerDidResumePlayingNotification object:nil userInfo:userInfo];
+        case CCNPlayerStatusPaused: {
+            if (![self.currentChannel isEqual:channel]) {
+                [self startChannel:channel];
+                break;
             }
-            else {
-                changedChannelBlock();
-            }
+
+            [self resume];
             break;
         }
 
         default: {
             if ([self.currentChannel isEqual:channel]) {
                 [self pause];
+                break;
             }
-            else {
-                changedChannelBlock();
-            }
+
+            // Another channel whilst one is playing: the one that was on says so before the new one
+            // starts, because the grid follows both.
+            [notificationCenter postNotificationName:CCNPlayerDidChangedChannelNotification
+                                              object:nil
+                                            userInfo:@{ kUserInfoReplacedChannelKey: self.currentChannel,
+                                                        kUserInfoPlayingChannelKey: channel }];
+            [self startChannel:channel];
             break;
         }
     }
-}
-
-- (void)startPlayingTimeObserver {
-    if (self.playingTimeObserver) {
-        [self.player removeTimeObserver:self.playingTimeObserver];
-        self.playingTimeObserver = nil;
-    }
-
-    @weakify(self);
-
-    let startTime = NSDate.date;
-    __block var endTime = (NSDate *)nil;
-
-    CMTime interval = CMTimeMakeWithSeconds(0.5, 100);
-    self.playingTimeObserver = [self.player addPeriodicTimeObserverForInterval:interval
-                                                                         queue:NULL
-                                                                    usingBlock:^(CMTime time) {
-                                                                        endTime = NSDate.date;
-                                                                        let secondsElapsed = [endTime timeIntervalSinceDate:startTime];
-
-                                                                        @strongify(self);
-                                                                        [self.delegate playerCurrentPlayingTime:secondsElapsed];
-                                                                    }];
 }
 
 // MARK: - Audio Control
@@ -195,10 +103,7 @@ CCN_SINGLETON(sharedInstance)
         return;
     }
 
-    [self.player play];
-
-    let userInfo = @{ kUserInfoPlayingChannelKey: self.currentChannel };
-    [NSNotificationCenter.defaultCenter postNotificationName:CCNPlayerDidStartPlayingNotification object:nil userInfo:userInfo];
+    [self startChannel:self.currentChannel];
 }
 
 - (void)resume {
@@ -207,22 +112,32 @@ CCN_SINGLETON(sharedInstance)
         return;
     }
 
-    [self.player play];
+    // Opened afresh, because a live stream carried on without us. What comes back is the broadcast as
+    // it stands now, not the moment it was left at.
+    [self startChannel:self.currentChannel];
 
-    let userInfo = @{ kUserInfoPlayingChannelKey: self.currentChannel };
-    [NSNotificationCenter.defaultCenter postNotificationName:CCNPlayerDidResumePlayingNotification object:nil userInfo:userInfo];
+    [NSNotificationCenter.defaultCenter postNotificationName:CCNPlayerDidResumePlayingNotification
+                                                      object:nil
+                                                    userInfo:@{ kUserInfoPlayingChannelKey: self.currentChannel }];
 }
 
+// There is no holding a live stream, so this closes the connection and keeps the channel. What it is
+// not is a mute: a connection that stays open goes on using the line and goes on counting as a listener
+// for a broadcast nobody is listening to. -resume opens it again, wherever the broadcast has got to.
 - (void)pause {
     if (!self.currentChannel) {
-        CCNLogInfo(@"Nothing to stop. The player isn't playing.");
+        CCNLogInfo(@"Nothing to pause. The player isn't playing.");
         return;
     }
 
-    [self.player pause];
+    [self.stream stop];
+    self.stream = nil;
+    [self stopPlayingTimeTimer];
+    self.status = CCNPlayerStatusPaused;
 
-    let userInfo = @{ kUserInfoPlayingChannelKey: self.currentChannel };
-    [NSNotificationCenter.defaultCenter postNotificationName:CCNPlayerDidPausePlayingNotification object:nil userInfo:userInfo];
+    [NSNotificationCenter.defaultCenter postNotificationName:CCNPlayerDidPausePlayingNotification
+                                                      object:nil
+                                                    userInfo:@{ kUserInfoPlayingChannelKey: self.currentChannel }];
 }
 
 - (void)stop {
@@ -231,23 +146,17 @@ CCN_SINGLETON(sharedInstance)
         return;
     }
 
-    [self.player pause];
+    let channel = self.currentChannel;
 
-    // -removeTimeObserver: raises NSInvalidArgumentException on a nil observer, and -stop runs even
-    // when playback never got as far as installing one.
-    if (self.playingTimeObserver) {
-        [self.player removeTimeObserver:self.playingTimeObserver];
-        self.playingTimeObserver = nil;
-    }
-
-    [self observeNotificationsForPlayerItem:nil];
-    [self.player replaceCurrentItemWithPlayerItem:nil];
-    self.player = nil;
-
-    let userInfo = @{ kUserInfoPlayingChannelKey: self.currentChannel };
-    [NSNotificationCenter.defaultCenter postNotificationName:CCNPlayerDidStopPlayingNotification object:nil userInfo:userInfo];
-
+    [self.stream stop];
+    self.stream = nil;
+    [self stopPlayingTimeTimer];
+    self.status = CCNPlayerStatusUndefined;
     self.currentChannel = nil;
+
+    [NSNotificationCenter.defaultCenter postNotificationName:CCNPlayerDidStopPlayingNotification
+                                                      object:nil
+                                                    userInfo:@{ kUserInfoPlayingChannelKey: channel }];
 }
 
 - (void)togglePlayback {
@@ -269,35 +178,95 @@ CCN_SINGLETON(sharedInstance)
 
 // MARK: - Custom Accessors
 
-// AVPlayerTimeControlStatus and CCNPlayerStatus agree on their first three raw values and diverge
-// afterwards, so the mapping is spelled out and Ended comes from the end-time notification, which
-// AVFoundation does not express through timeControlStatus at all.
-- (CCNPlayerStatus)status {
-    if (!self.player) {
-        return CCNPlayerStatusUndefined;
-    }
-
-    if (self.playbackEnded) {
-        return CCNPlayerStatusEnded;
-    }
-
-    switch (self.player.timeControlStatus) {
-        case AVPlayerTimeControlStatusPaused:
-            return CCNPlayerStatusPaused;
-
-        case AVPlayerTimeControlStatusWaitingToPlayAtSpecifiedRate:
-            return CCNPlayerStatusWaiting;
-
-        case AVPlayerTimeControlStatusPlaying:
-            return CCNPlayerStatusPlaying;
-    }
-
-    return CCNPlayerStatusUndefined;
-}
-
 - (void)setVolume:(float)volume {
     _volume = volume;
-    self.player.volume = _volume;
+    self.stream.volume = _volume;
+}
+
+- (void)setSpectrumHandler:(void (^)(NSArray<NSNumber *> *))spectrumHandler {
+    _spectrumHandler = [spectrumHandler copy];
+    self.stream.spectrumHandler = _spectrumHandler;
+}
+
+// MARK: - Private
+
+- (void)startChannel:(CCNChannel *)channel {
+    [self.stream stop];
+
+    self.currentChannel = channel;
+    self.status = CCNPlayerStatusWaiting;
+
+    let stream = [[CCNAudioStream alloc] initWithURL:channel.streamURL];
+    stream.volume = self.volume;
+    stream.spectrumHandler = self.spectrumHandler;
+
+    @weakify(self);
+    stream.statusHandler = ^(CCNAudioStreamStatus status, NSError *error) {
+        @strongify(self);
+        [self streamDidReportStatus:status error:error];
+    };
+
+    self.stream = stream;
+    [stream play];
+
+    [self startPlayingTimeTimer];
+
+    [NSNotificationCenter.defaultCenter postNotificationName:CCNPlayerDidStartPlayingNotification
+                                                      object:nil
+                                                    userInfo:@{ kUserInfoPlayingChannelKey: channel }];
+}
+
+// The stream reports what it is doing; the player turns that into what the rest of the app watches.
+- (void)streamDidReportStatus:(CCNAudioStreamStatus)status error:(NSError *)error {
+    switch (status) {
+        case CCNAudioStreamStatusBuffering:
+            self.status = CCNPlayerStatusWaiting;
+            break;
+
+        case CCNAudioStreamStatusPlaying:
+            self.status = CCNPlayerStatusPlaying;
+            break;
+
+        case CCNAudioStreamStatusIdle:
+            // Whoever closed the stream has already said what that means for the player: holding it
+            // leaves the channel in place, stopping it takes everything down. Neither is undone here.
+            break;
+
+        case CCNAudioStreamStatusFailed: {
+            self.status = CCNPlayerStatusEnded;
+            [self stopPlayingTimeTimer];
+
+            if ([self.delegate respondsToSelector:@selector(playerDidFailWithError:)]) {
+                [self.delegate playerDidFailWithError:error];
+            }
+
+            if (self.currentChannel) {
+                [NSNotificationCenter.defaultCenter postNotificationName:CCNPlayerErrorPlayingNotification
+                                                                  object:nil
+                                                                userInfo:@{ kUserInfoPlayingChannelKey: self.currentChannel }];
+            }
+            break;
+        }
+    }
+}
+
+// What is counted is how long this channel has been on, not how far into a recording anybody is: a
+// live stream has no position to report.
+- (void)startPlayingTimeTimer {
+    [self stopPlayingTimeTimer];
+
+    self.startedPlayingAt = NSDate.date;
+
+    @weakify(self);
+    self.playingTimeTimer = [NSTimer scheduledTimerWithTimeInterval:kPlayingTimeInterval repeats:YES block:^(NSTimer *timer) {
+        @strongify(self);
+        [self.delegate playerCurrentPlayingTime:[NSDate.date timeIntervalSinceDate:self.startedPlayingAt]];
+    }];
+}
+
+- (void)stopPlayingTimeTimer {
+    [self.playingTimeTimer invalidate];
+    self.playingTimeTimer = nil;
 }
 
 @end

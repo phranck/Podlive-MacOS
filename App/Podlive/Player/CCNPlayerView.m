@@ -4,6 +4,7 @@
 //
 
 #import "CCNPlayerView.h"
+#import "CCNSpectrumView.h"
 #import "CCNPlayerView_Private.h"
 #import "CCNChannel.h"
 #import "CCNPlayerPlayPauseButton.h"
@@ -197,6 +198,10 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
     [self.contentContainer addSubview:_titleTextField];
 
 
+    _spectrumView = CCNSpectrumView.new;
+    _spectrumView.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.contentContainer addSubview:_spectrumView];
+
     _listenerTextField = [self defaultTextField];
     _listenerTextField.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:13.0];
     _listenerTextField.stringValue = @"";
@@ -265,6 +270,14 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
         [self.listenerTextField.leftAnchor constraintEqualToAnchor:self.listenerIcon.rightAnchor constant:kInnerEdgeMargin/2],
         [self.listenerTextField.firstBaselineAnchor constraintEqualToAnchor:self.listenerIcon.centerYAnchor
                                                                    constant:self.listenerTextField.font.capHeight/2],
+
+        // The room left beside what is being counted, between it and the buttons. The bars stand on the
+        // line the title begins at and reach up to the top edge of the bar, so the strip is as tall as
+        // the bar allows rather than as tall as the row of figures it starts beside.
+        [self.spectrumView.leftAnchor constraintEqualToAnchor:self.listenerTextField.rightAnchor constant:kOuterEdgeMargin],
+        [self.spectrumView.rightAnchor constraintEqualToAnchor:self.playPauseButton.leftAnchor constant:-kOuterEdgeMargin],
+        [self.spectrumView.topAnchor constraintEqualToAnchor:self.spectrumView.superview.topAnchor constant:kOuterEdgeMargin/2],
+        [self.spectrumView.bottomAnchor constraintEqualToAnchor:self.titleTextField.topAnchor],
     ]];
 }
 
@@ -280,10 +293,15 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
 
 - (void)handlePlayerDidPausePlayingNotification:(NSNotification *)note {
     self.playPauseButton.state = NSControlStateValueOff;
+
+    // Nothing is measured whilst the sound is held, so the bars are cleared rather than left standing
+    // at whatever the last moment of the broadcast happened to be.
+    self.spectrumView.bands = @[];
 }
 
 - (void)handlePlayerDidStopPlayingNotification:(NSNotification *)note {
     self.playPauseButton.state = NSControlStateValueOff;
+    self.spectrumView.bands = @[];
 }
 
 - (void)handlePlayerDidChangedChannelNotification:(NSNotification *)note {

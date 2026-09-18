@@ -87,12 +87,12 @@ static const CGFloat kSymbolInset = 2.0;
             return nil;
 
         case CCNPlayerImageTypeTimer:
-            symbolName = @"clock.circle";
+            symbolName = @"clock";
             description = NSLocalizedString(@"Playing time", @"Player symbol");
             break;
 
         case CCNPlayerImageTypeListener:
-            symbolName = @"hifispeaker.2.fill";
+            symbolName = @"hifispeaker.2";
             description = NSLocalizedString(@"Listeners", @"Player symbol");
             break;
     }

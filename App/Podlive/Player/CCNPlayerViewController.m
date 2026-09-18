@@ -4,6 +4,7 @@
 //
 
 #import "CCNPlayerViewController.h"
+#import "CCNSpectrumView.h"
 #import "CCNPlayerView.h"
 #import "CCNPlayerView_Private.h"
 #import "CCNPlayer.h"
@@ -31,6 +32,9 @@
 }
 
 - (void)dealloc {
+    // With nobody watching the bars, nothing is measured at all.
+    self.player.spectrumHandler = nil;
+
     let nc = NSNotificationCenter.defaultCenter;
     [nc removeObserver:self];
 
@@ -58,6 +62,7 @@
 - (void)setupUI {
     let defaults = NSUserDefaults.standardUserDefaults;
     self.player.delegate = self;
+    [self installSpectrumHandler];
 
     @weakify(self);
 
@@ -130,9 +135,15 @@
         }
     };
 
+    let spectrumSettingHandler = ^(NSNotification *note) {
+        @strongify(self);
+        [self installSpectrumHandler];
+    };
+
     self.notificationObservers = @[
         [notificationCenter addObserverForName:CCNPlayerDidStartPlayingNotification object:nil queue:mainQueue usingBlock:notificationHandler],
         [notificationCenter addObserverForName:CCNPlayerDidChangedChannelNotification object:nil queue:mainQueue usingBlock:notificationHandler],
+        [notificationCenter addObserverForName:CCNDidChangeSpectrumSettingNotification object:nil queue:mainQueue usingBlock:spectrumSettingHandler],
     ];
 }
 
@@ -142,28 +153,38 @@
     return (CCNPlayerView *)self.view;
 }
 
+// The bars are fed only whilst this controller exists, which is whilst something is playing, and only
+// whilst somebody wants to see them. The handler is what switches the analysis on, so a strip nobody has
+// asked for costs nothing at all rather than being measured and then hidden.
+- (void)installSpectrumHandler {
+    if (!NSUserDefaults.standardUserDefaults.showsSpectrumAnalyzer) {
+        self.player.spectrumHandler = nil;
+        self.contentView.spectrumView.hidden = YES;
+        self.contentView.spectrumView.bands = @[];
+        return;
+    }
+
+    self.contentView.spectrumView.hidden = NO;
+
+    @weakify(self);
+    self.player.spectrumHandler = ^(NSArray<NSNumber *> *bands) {
+        @strongify(self);
+        self.contentView.spectrumView.bands = bands;
+    };
+}
+
 // MARK: - CCNPlayerDelegate
 
 - (void)playerCurrentPlayingTime:(NSTimeInterval)playingTime {
     self.contentView.timeTextField.stringValue = [NSString stringFromTimeInterval:playingTime];
 }
 
-- (void)playerItemDidPlayToEndTime:(nonnull AVPlayerItem *)playerItem {
-    CCNLog(@"playerItemDidPlayToEndTime: %@", playerItem);
+// Nothing arrives any more, which for a live stream is the end of it. The player goes away rather than
+// sitting there with a clock that has stopped.
+- (void)playerDidFailWithError:(nullable NSError *)error {
+    CCNLogError(@"the stream stopped arriving: %@", error.localizedDescription);
+
     [self.player stop];
-}
-
-- (void)playerItemFailedToPlayToEndTime:(nonnull AVPlayerItem *)playerItem error:(nullable NSError *)error {
-    CCNLog(@"playerItemFailedToPlayToEndTime: %@", playerItem);
-    CCNLog(@"error: %@", error);
-}
-
-- (void)playerItemTimeJumped:(nonnull AVPlayerItem *)playerItem {
-    CCNLog(@"playerItemTimeJumped: %@", playerItem);
-}
-
-- (void)playerItemPlaybackStalled:(nonnull AVPlayerItem *)playerItem {
-    CCNLog(@"playerItemPlaybackStalled: %@", playerItem);
 }
 
 @end

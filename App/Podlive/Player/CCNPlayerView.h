@@ -7,8 +7,11 @@
 @class CCNPlayerStopButton;
 @class CCNPlayerVolumeControl;
 
+@class CCNSpectrumView;
+
 @interface CCNPlayerView : NSView
 
+@property (nonatomic, readonly) CCNSpectrumView *spectrumView;
 @property (nonatomic, readonly) CCNPlayerPlayPauseButton *playPauseButton;
 @property (nonatomic, readonly) CCNPlayerStopButton *stopButton;
 @property (nonatomic, readonly) CCNPlayerVolumeControl *volumeControl;

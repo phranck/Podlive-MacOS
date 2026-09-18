@@ -377,6 +377,7 @@ static NSString *const kSearchSymbolName = @"waveform.badge.magnifyingglass";
 
 @interface CCNApplicationViewController () <NSPopoverDelegate, NSToolbarDelegate, NSMenuItemValidation, NSTextFieldDelegate, CCNUserInfoViewDelegate>
 @property (nonatomic, strong) CCNPlayerViewController *playerViewController;
+@property (nonatomic, assign, getter=isPlayerBarVisible) BOOL playerBarVisible;
 @property (nonatomic, strong) NSLayoutConstraint *playerViewBottomConstraint;
 @property (nonatomic, strong) CCNChannelGridViewController *gridViewController;
 
@@ -744,6 +745,15 @@ static NSString *const kSignedOutAvatarSymbolName = @"person.crop.circle.badge.q
 // Out of sight the player sits its own full height below the window edge, which is further than the
 // gap it keeps whilst showing, so nothing of it is left peeking out.
 - (void)setPlayerBarVisible:(BOOL)playerBarVisible {
+    // Picking a held stream up again opens it afresh, so it reports that it has started playing whilst
+    // the bar has been standing there the whole time. Without this it would fly in a second time, from
+    // under a window edge it never went back to.
+    if (_playerBarVisible == playerBarVisible) {
+        return;
+    }
+
+    _playerBarVisible = playerBarVisible;
+
     let newConstant = (playerBarVisible ? -kOuterEdgeMargin : kCCNPlayerViewHeight);
 
     // The player's own height, the gap below it, and the same gap again above it, so the last row of
