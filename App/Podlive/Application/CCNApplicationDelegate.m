@@ -9,6 +9,8 @@
 #import "CCNApplicationDelegate.h"
 #import "CCNChannelGridFlowLayout.h"
 #import "CCNImageCache.h"
+#import "CCNChannelGridViewController.h"
+#import "CCNPlayerView.h"
 #import "CCNApplicationViewController.h"
 #import "CCNNotificationCoordinator.h"
 #import "CCNNotificationSound.h"
@@ -38,6 +40,19 @@ static const NSTimeInterval kTerminationTimeout = 3.0;
 
 #if DEBUG
 #pragma mark - Screenshot session
+
+// The one thing the session needs that the menu bar item keeps to itself. Declared here rather than
+// made public, because opening the panel from outside is not something the app does.
+@interface CCNStatusItemController (ScreenshotSession)
+- (void)toggleThePanel:(id)sender;
+@end
+
+@interface CCNChannelGridViewController (ScreenshotSession) <NSCollectionViewDelegate>
+@end
+
+@interface CCNPlayerView (ScreenshotSession)
+@property (nonatomic, readonly) CCNChannel *channel;
+@end
 
 // Temporary only in the sense that it never ships: the whole block is Debug and only runs when the app
 // is launched with -CCNCaptureShots YES, which is what Scripts/screenshots/capture.py does. It puts the
@@ -237,7 +252,7 @@ static NSString *const kShotDetailPodcastName = @"Der Weisheit";
 
 // One podcast opened up, which is the path a click on a cover takes.
 - (void)shotDetailView:(NSString *)prefix {
-    id grid = [self.appViewController valueForKey:@"gridViewController"];
+    CCNChannelGridViewController *grid = [self.appViewController valueForKey:@"gridViewController"];
     NSCollectionView *collectionView = [grid valueForKey:@"collectionView"];
     if (!collectionView || collectionView.numberOfSections == 0) {
         return;
@@ -245,7 +260,7 @@ static NSString *const kShotDetailPodcastName = @"Der Weisheit";
 
     let indexPath = [self indexPathOfChannelNamed:kShotDetailPodcastName inCollectionView:collectionView] ?: [NSIndexPath indexPathForItem:0 inSection:0];
     [collectionView selectItemsAtIndexPaths:[NSSet setWithObject:indexPath] scrollPosition:NSCollectionViewScrollPositionTop];
-    [(id<NSCollectionViewDelegate>)grid collectionView:collectionView didSelectItemsAtIndexPaths:[NSSet setWithObject:indexPath]];
+    [grid collectionView:collectionView didSelectItemsAtIndexPaths:[NSSet setWithObject:indexPath]];
     CCNSpin(2.0);
 
     // The opened view shows a larger cover than the grid does, and that one comes off the network the
@@ -355,9 +370,9 @@ static NSString *const kShotDetailPodcastName = @"Der Weisheit";
     CCNPlayer.sharedInstance.volume = 0.0;
     CCNSpin(6.0);
 
-    let content = [(id)self.playerViewController valueForKey:@"contentView"];
-    let shownChannel = (CCNChannel *)[content valueForKey:@"channel"];
-    let coverart = (NSImageView *)[content valueForKey:@"coverart"];
+    CCNPlayerView *content = [(id)self.playerViewController valueForKey:@"contentView"];
+    CCNChannel *shownChannel = content.channel;
+    NSImageView *coverart = (NSImageView *)[content valueForKey:@"coverart"];
     fprintf(stdout, "CCNSHOT-INFO player status %ld wanted %s shown %s cover %d listeners %ld\n",
             (long)CCNPlayer.sharedInstance.status,
             live.name.UTF8String,

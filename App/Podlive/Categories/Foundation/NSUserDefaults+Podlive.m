@@ -192,7 +192,7 @@ static NSString *CCNPlayerVolumeKeyForChannelId(NSString *channelId) {
 // Once per version, and only for what that version decides anew. Everything else somebody has set stays
 // exactly as they set it.
 - (void)applyWhatThisVersionDecides {
-    let version = NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"];
+    NSString *version = NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"];
     if ([[self stringForKey:kDecidedInVersionKey] isEqualToString:version]) {
         return;
     }
