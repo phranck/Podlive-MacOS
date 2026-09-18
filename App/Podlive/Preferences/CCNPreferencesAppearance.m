@@ -33,6 +33,11 @@ static const CGFloat kPlayerBarVerticalShare = 0.3;
 static const CGFloat kPlayerBarCoverInset = 2.0;
 static const CGFloat kPlayerBarMarkHeight = 2.0;
 
+// How far the two marks reach across the room between the cover and the end of the bar. The upper one
+// stops well short of it, because the bar is a pill and a line drawn to its edge runs into the curve.
+static const CGFloat kPlayerBarTopMarkShare = 0.78;
+static const CGFloat kPlayerBarBottomMarkShare = 0.5;
+
 // What stands in for a cover in that picture. Any colour would do, so it is one far enough from the
 // usual accent colour that the dynamic thumbnail and the system one never look alike.
 #define kSampleCoverHue        0.93
@@ -290,7 +295,7 @@ static const CGFloat kPlayerBarMarkHeight = 2.0;
     for (NSUInteger index = 0; index < 2; index++) {
         let markRect = NSMakeRect(markLeft,
                                   NSMidY(barRect) + (index == 0 ? 1.0 : -kPlayerBarMarkHeight - 2.0),
-                                  markWidth * (index == 0 ? 1.0 : 0.6),
+                                  markWidth * (index == 0 ? kPlayerBarTopMarkShare : kPlayerBarBottomMarkShare),
                                   kPlayerBarMarkHeight);
         [[NSBezierPath bezierPathWithRoundedRect:markRect xRadius:kPlayerBarMarkHeight / 2 yRadius:kPlayerBarMarkHeight / 2] fill];
     }
