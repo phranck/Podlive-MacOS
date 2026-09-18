@@ -40,9 +40,9 @@ static const NSUInteger kPlayerArrivalSampleCount = 240;
 
 #pragma mark - CCNToolbarSearchControl
 
-// Open, the control is wide enough for a podcast name and still leaves the filter in the middle of the
-// title bar. Shut, it is as wide as it is tall, which is what makes it a round button.
-static const CGFloat kToolbarSearchOpenWidth    = 200.0;
+// Open, the control is wide enough for a podcast name and still leaves a gap between itself and the
+// filter it grows towards. Shut, it is as wide as it is tall, which is what makes it a round button.
+static const CGFloat kToolbarSearchOpenWidth    = 185.0;
 static const CGFloat kSearchSymbolLeftInset     = 10.0;
 static const CGFloat kSearchTextGap             = 8.0;
 
