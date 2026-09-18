@@ -353,3 +353,12 @@
 
 /* Button Title */
 "Forgot Password" = "Passwort vergessen";
+
+/* Status menu, empty list */
+"Nobody is live right now" = "Gerade ist niemand live";
+
+/* Status menu, more live podcasts than the panel lists */
+"Show them all in the window" = "Alle im Fenster anzeigen";
+
+/* Status menu, opens the main window */
+"Open %@" = "%@ öffnen";

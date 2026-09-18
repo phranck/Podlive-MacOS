@@ -36,6 +36,15 @@ typedef NS_ENUM(NSInteger, CCNChannelFilterCriteria) {
 @property (nullable, nonatomic, copy) NSString *searchTerm;
 
 /**
+ Every podcast on air, in the order both lists are kept in.
+
+ Where -channelsForCurrentFilterCriteria answers with what the window is showing, this looks past the
+ toolbar segment and the search field, because what is live has nothing to do with either. The menu bar
+ item is what needs that. Nil until the first fetch has answered.
+ */
+@property (nullable, nonatomic, readonly) NSArray<CCNChannel *> *liveChannels;
+
+/**
  Opens a LiveQuery subscription on the Channel class and reports what changes as it changes.
 
  A channel going live, a listener joining or a channel being switched off arrives over the connection

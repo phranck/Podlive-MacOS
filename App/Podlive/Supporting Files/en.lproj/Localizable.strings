@@ -386,3 +386,12 @@
 
 /* Button Title */
 "Forgot Password" = "Forgot Password";
+
+/* Status menu, empty list */
+"Nobody is live right now" = "Nobody is live right now";
+
+/* Status menu, more live podcasts than the panel lists */
+"Show them all in the window" = "Show them all in the window";
+
+/* Status menu, opens the main window */
+"Open %@" = "Open %@";

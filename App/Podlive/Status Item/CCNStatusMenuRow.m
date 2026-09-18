@@ -1,0 +1,285 @@
+//
+//  Created by Frank Gregor on 18/09/2026.
+//  Copyright © 2026 cocoa:naut. All rights reserved.
+//
+
+#import "CCNStatusMenuRow.h"
+#import "CCNChannel.h"
+
+#import "NSFont+Podlive.h"
+#import "NSImage+Podlive.h"
+#import "NSImageView+Podlive.h"
+#import "NSString+Podlive.h"
+#import "NSTextField+Tools.h"
+
+// Stated as macros, because the cover below is worked out from the two of them and a constant cannot be
+// built from another constant in C.
+#define kChannelRowHeight 44.0
+
+// What a row keeps between its edge and what it shows. The highlight reaches the row's edge, so this is
+// also the distance the highlight stands clear of the text.
+#define kRowPadding 8.0
+
+const CGFloat kCCNStatusMenuChannelRowHeight = kChannelRowHeight;
+const CGFloat kCCNStatusMenuActionRowHeight  = 28.0;
+
+// The gap between the cover and the wording beside it, and between that wording and the figure on the
+// right.
+static const CGFloat kRowSpacing = 8.0;
+
+// The cover in a row, which is as tall as the row leaves it.
+static const CGFloat kCoverEdgeLength = kChannelRowHeight - (2 * kRowPadding);
+
+// The mark beside the listener figure, drawn at the size the wording beside it is set in.
+static const CGFloat kListenerSymbolPointSize = 10.0;
+
+static const CGFloat kChannelNameFontSize    = 13.0;
+static const CGFloat kChannelCreatorFontSize = 11.0;
+static const CGFloat kListenerCountFontSize  = 11.0;
+static const CGFloat kActionTitleFontSize    = 13.0;
+
+
+// MARK: - CCNStatusMenuRow
+
+@interface CCNStatusMenuRow ()
+@property (nonatomic, assign, getter=isHighlighted) BOOL highlighted;
+@end
+
+@implementation CCNStatusMenuRow
+
+- (instancetype)init {
+    self = [super initWithFrame:NSZeroRect];
+    if (!self) return nil;
+
+    self.translatesAutoresizingMaskIntoConstraints = NO;
+    self.wantsLayer = YES;
+
+    return self;
+}
+
+// MARK: - NSView
+
+// Tracked over whatever the row currently covers rather than over a rectangle measured now. The panel
+// is built before it is laid out, so a rectangle taken here would be nothing at all.
+//
+// Active always, not only in the key window: the panel hangs off the menu bar and is usually open
+// whilst another application is in front, which is the whole point of it.
+- (void)updateTrackingAreas {
+    [super updateTrackingAreas];
+
+    for (NSTrackingArea *theArea in self.trackingAreas) {
+        [self removeTrackingArea:theArea];
+    }
+
+    [self addTrackingArea:[[NSTrackingArea alloc] initWithRect:NSZeroRect
+                                                      options:(NSTrackingActiveAlways | NSTrackingMouseEnteredAndExited | NSTrackingInVisibleRect)
+                                                        owner:self
+                                                     userInfo:nil]];
+}
+
+- (void)mouseEntered:(NSEvent *)event {
+    self.highlighted = YES;
+}
+
+- (void)mouseExited:(NSEvent *)event {
+    self.highlighted = NO;
+}
+
+- (void)mouseUp:(NSEvent *)event {
+    if (self.actionHandler) {
+        self.actionHandler();
+    }
+}
+
+- (void)drawRect:(NSRect)dirtyRect {
+    if (!self.isHighlighted) {
+        return;
+    }
+
+    // The colour the system uses for something chosen in a list that is not the focus of the window,
+    // which is what a row under the pointer is.
+    [NSColor.unemphasizedSelectedContentBackgroundColor setFill];
+    [[NSBezierPath bezierPathWithRoundedRect:self.bounds xRadius:kCCNCornerRadius yRadius:kCCNCornerRadius] fill];
+}
+
+// MARK: - Custom Accessors
+
+- (void)setHighlighted:(BOOL)highlighted {
+    if (_highlighted == highlighted) {
+        return;
+    }
+
+    _highlighted = highlighted;
+    [self setNeedsDisplay:YES];
+}
+
+@end
+
+
+// MARK: - CCNStatusMenuChannelRow
+
+@interface CCNStatusMenuChannelRow ()
+@property (nonatomic, strong) CCNChannel *channel;
+@property (nonatomic, strong) NSImageView *coverView;
+@property (nonatomic, strong) NSTextField *nameLabel;
+@property (nonatomic, strong) NSTextField *creatorLabel;
+@property (nonatomic, strong) NSTextField *listenerLabel;
+@end
+
+@implementation CCNStatusMenuChannelRow
+
++ (instancetype)rowForChannel:(CCNChannel *)channel {
+    CCNStatusMenuChannelRow *row = CCNStatusMenuChannelRow.new;
+    row.channel = channel;
+    [row setupUI];
+    [row setupNotifications];
+
+    return row;
+}
+
+- (void)dealloc {
+    [NSNotificationCenter.defaultCenter removeObserver:self];
+}
+
+// MARK: - Setup
+
+- (void)setupUI {
+    let coverView = NSImageView.podliveRoundedImageView;
+    [coverView setImageFromURL:self.channel.coverartThumbnail200URL
+                   placeholder:NSImage.channelPlaceholder
+                      animated:NO];
+    self.coverView = coverView;
+    [self addSubview:coverView];
+
+    let nameLabel = NSTextField.podliveLabel;
+    nameLabel.font = [NSFont fontWithName:NSFont.podliveMediumFontName size:kChannelNameFontSize];
+    nameLabel.textColor = NSColor.controlTextColor;
+    nameLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+    nameLabel.stringValue = self.channel.name ?: @"";
+    self.nameLabel = nameLabel;
+    [self addSubview:nameLabel];
+
+    let creatorLabel = NSTextField.podliveLabel;
+    creatorLabel.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:kChannelCreatorFontSize];
+    creatorLabel.textColor = NSColor.secondaryLabelColor;
+    creatorLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+    creatorLabel.stringValue = self.channel.creator ?: @"";
+    self.creatorLabel = creatorLabel;
+    [self addSubview:creatorLabel];
+
+    // A template image tinted by the view rather than a symbol drawn in a colour, so the mark follows
+    // the appearance the panel is drawn in without being built again.
+    let listenerSymbol = [NSImage imageWithSystemSymbolName:@"hifispeaker.2"
+                                   accessibilityDescription:NSLocalizedString(@"Listeners", @"Player symbol")];
+    let symbolView = NSImageView.new;
+    symbolView.translatesAutoresizingMaskIntoConstraints = NO;
+    symbolView.image = [listenerSymbol imageWithSymbolConfiguration:
+                        [NSImageSymbolConfiguration configurationWithPointSize:kListenerSymbolPointSize
+                                                                        weight:NSFontWeightRegular]] ?: listenerSymbol;
+    symbolView.image.template = YES;
+    symbolView.contentTintColor = NSColor.secondaryLabelColor;
+    [self addSubview:symbolView];
+
+    let listenerLabel = NSTextField.podliveLabel;
+    listenerLabel.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:kListenerCountFontSize];
+    listenerLabel.textColor = NSColor.secondaryLabelColor;
+    listenerLabel.alignment = NSTextAlignmentRight;
+    self.listenerLabel = listenerLabel;
+    [self addSubview:listenerLabel];
+
+    [self updateListenerCount];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [coverView.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:kRowPadding],
+        [coverView.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
+        [coverView.widthAnchor constraintEqualToConstant:kCoverEdgeLength],
+        [coverView.heightAnchor constraintEqualToConstant:kCoverEdgeLength],
+
+        [nameLabel.leadingAnchor constraintEqualToAnchor:coverView.trailingAnchor constant:kRowSpacing],
+        [nameLabel.topAnchor constraintEqualToAnchor:coverView.topAnchor constant:-1.0],
+        [nameLabel.trailingAnchor constraintLessThanOrEqualToAnchor:symbolView.leadingAnchor constant:-kRowSpacing],
+
+        [creatorLabel.leadingAnchor constraintEqualToAnchor:nameLabel.leadingAnchor],
+        [creatorLabel.bottomAnchor constraintEqualToAnchor:coverView.bottomAnchor constant:1.0],
+        [creatorLabel.trailingAnchor constraintLessThanOrEqualToAnchor:symbolView.leadingAnchor constant:-kRowSpacing],
+
+        [symbolView.trailingAnchor constraintEqualToAnchor:listenerLabel.leadingAnchor constant:-4.0],
+        [symbolView.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
+
+        [listenerLabel.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-kRowPadding],
+        [listenerLabel.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
+    ]];
+
+    // The wording gives way before the figure does, because a name can be any length whilst a listener
+    // count is three characters and is the reason the row is read at all.
+    [nameLabel setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
+    [creatorLabel setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
+    [listenerLabel setContentCompressionResistancePriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
+}
+
+- (void)setupNotifications {
+    [NSNotificationCenter.defaultCenter addObserver:self
+                                           selector:@selector(handleListenerCountUpdatedNotification:)
+                                               name:CCNPushNotificationChannelListenerCountUpdated
+                                             object:nil];
+}
+
+// MARK: - Notifications
+
+// Nothing is fetched. The manager has already put the figure into the channel by the time this arrives,
+// exactly as it does for the grid, so the label is written again and that is all.
+- (void)handleListenerCountUpdatedNotification:(NSNotification *)note {
+    if (![self.channel.channelId isEqualToString:note.userInfo[kUserInfoChannelIdKey]]) {
+        return;
+    }
+
+    [self updateListenerCount];
+}
+
+// MARK: - Custom Accessors
+
+- (void)setPlaying:(BOOL)playing {
+    if (_playing == playing) {
+        return;
+    }
+
+    _playing = playing;
+    self.nameLabel.textColor = (playing ? NSColor.controlAccentColor : NSColor.controlTextColor);
+}
+
+// MARK: - Private
+
+- (void)updateListenerCount {
+    self.listenerLabel.stringValue = [NSString stringWithFormat:@"%li", (long)self.channel.listenerCount];
+}
+
+@end
+
+
+// MARK: - CCNStatusMenuActionRow
+
+@implementation CCNStatusMenuActionRow
+
++ (instancetype)rowWithTitle:(NSString *)title {
+    CCNStatusMenuActionRow *row = CCNStatusMenuActionRow.new;
+    [row setupUIWithTitle:title];
+
+    return row;
+}
+
+- (void)setupUIWithTitle:(NSString *)title {
+    let titleLabel = NSTextField.podliveLabel;
+    titleLabel.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:kActionTitleFontSize];
+    titleLabel.textColor = NSColor.controlTextColor;
+    titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+    titleLabel.stringValue = title;
+    [self addSubview:titleLabel];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [titleLabel.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:kRowPadding],
+        [titleLabel.trailingAnchor constraintLessThanOrEqualToAnchor:self.trailingAnchor constant:-kRowPadding],
+        [titleLabel.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
+    ]];
+}
+
+@end

@@ -9,6 +9,7 @@
 #import "CCNApplicationViewController.h"
 #import "CCNNotificationCoordinator.h"
 #import "CCNNotificationSound.h"
+#import "CCNStatusItemController.h"
 #import "CCNChannel.h"
 
 #import "NSAppearance+Podlive.h"
@@ -22,6 +23,9 @@ static const NSTimeInterval kTerminationTimeout = 3.0;
 @interface CCNApplicationDelegate () <UNUserNotificationCenterDelegate>
 @property (nonatomic, strong) NSWindow *window;
 @property (nonatomic, strong) CCNApplicationViewController *appViewController;
+
+// Held for as long as the app runs, because letting go of it takes the item out of the menu bar.
+@property (nonatomic, strong) CCNStatusItemController *statusItemController;
 @end
 
 // MARK: - AppDelegate
@@ -38,6 +42,10 @@ static const NSTimeInterval kTerminationTimeout = 3.0;
 
     [NSApp populateMainMenu];
     [self populateMainWindow];
+
+    // After the window, and on its own from then on: the item stays in the menu bar whether the window
+    // is open, closed or behind something else.
+    self.statusItemController = CCNStatusItemController.new;
 
     [CCNUserManager.sharedManager startListening];
     [CCNChannelManager.sharedManager startListening];
