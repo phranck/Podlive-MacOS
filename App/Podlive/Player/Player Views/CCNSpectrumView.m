@@ -61,9 +61,25 @@ static const CGFloat kPeakMarkOpacity = 0.95;
 
 // MARK: - NSView
 
-// Decoration, so a click goes to whatever lies under it.
+// Decoration whilst nobody wants its clicks, so one goes to whatever lies under it. Where a handler is
+// set, the row takes them.
 - (NSView *)hitTest:(NSPoint)point {
-    return nil;
+    return (self.clickHandler ? [super hitTest:point] : nil);
+}
+
+- (void)mouseDown:(NSEvent *)event {
+}
+
+- (void)mouseUp:(NSEvent *)event {
+    if (self.clickHandler) {
+        self.clickHandler();
+    }
+}
+
+- (void)setStyle:(CCNSpectrumStyle)style {
+    _style = style;
+
+    [self setNeedsDisplay:YES];
 }
 
 - (void)drawRect:(NSRect)dirtyRect {
@@ -85,25 +101,43 @@ static const CGFloat kPeakMarkOpacity = 0.95;
     let barColor = [ink colorWithAlphaComponent:kBarOpacity];
     let markColor = [ink colorWithAlphaComponent:kPeakMarkOpacity];
 
+    // From the middle a band reaches half as far in each direction, so a full deflection still fills the
+    // row and the two ways of drawing it can be held against one another.
+    let fromTheMiddle = (self.style == CCNSpectrumStyleFromTheMiddle);
+    let reach = (fromTheMiddle ? height / 2 : height);
+
     for (NSUInteger index = 0; index < count; index++) {
         let left = NSMinX(self.bounds) + (index * slot) + ((slot - width) / 2);
         let level = MIN(MAX(bands[index].doubleValue, 0.0), 1.0);
-        let barHeight = MAX(level * height, kRestingHeight);
+
+        // Half a bar out of the middle, or a whole one off the floor.
+        let barReach = MAX(level * reach, kRestingHeight / (fromTheMiddle ? 2 : 1));
+        let barHeight = (fromTheMiddle ? barReach * 2 : barReach);
+        let barBottom = (fromTheMiddle ? NSMidY(self.bounds) - barReach : NSMinY(self.bounds));
 
         // Rounded by half its width, so a bar at rest is a dot rather than a sliver.
         [barColor setFill];
-        let bar = NSMakeRect(left, NSMinY(self.bounds), width, barHeight);
+        let bar = NSMakeRect(left, barBottom, width, barHeight);
         [[NSBezierPath bezierPathWithRoundedRect:bar xRadius:radius yRadius:MIN(radius, barHeight / 2)] fill];
 
         let peak = (index < self.peaks.count ? self.peaks[index].doubleValue : 0.0);
-        let markBottom = MIN(peak * height, height - kPeakMarkHeight);
-        if (markBottom < barHeight + kPeakMarkClearance) {
+        let markReach = MIN(peak * reach, reach - kPeakMarkHeight);
+        if (markReach < barReach + kPeakMarkClearance) {
             continue;
         }
 
+        // One mark above the bar, and a second below it where the bars grow both ways, because a band
+        // that reaches in two directions has two ends to remember.
         [markColor setFill];
-        let mark = NSMakeRect(left, NSMinY(self.bounds) + markBottom, width, kPeakMarkHeight);
-        [[NSBezierPath bezierPathWithRoundedRect:mark xRadius:radius yRadius:kPeakMarkHeight / 2] fill];
+        let top = NSMakeRect(left, (fromTheMiddle ? NSMidY(self.bounds) + markReach : NSMinY(self.bounds) + markReach), width, kPeakMarkHeight);
+        [[NSBezierPath bezierPathWithRoundedRect:top xRadius:radius yRadius:kPeakMarkHeight / 2] fill];
+
+        if (!fromTheMiddle) {
+            continue;
+        }
+
+        let bottom = NSMakeRect(left, NSMidY(self.bounds) - markReach - kPeakMarkHeight, width, kPeakMarkHeight);
+        [[NSBezierPath bezierPathWithRoundedRect:bottom xRadius:radius yRadius:kPeakMarkHeight / 2] fill];
     }
 }
 

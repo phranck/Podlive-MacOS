@@ -108,6 +108,7 @@ static const CGFloat kSpectrumInset = 6.0;
     let spectrumView = CCNSpectrumView.new;
     spectrumView.translatesAutoresizingMaskIntoConstraints = NO;
     spectrumView.barWidth = kSpectrumBarWidth;
+    spectrumView.style = NSUserDefaults.standardUserDefaults.spectrumStyle;
 
     // The colour of what is playing itself, not the colour that reads on it. The card carries that
     // colour lightly, so the bars are what shows it.

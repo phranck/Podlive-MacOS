@@ -16,6 +16,7 @@ static NSString *const kApplicationPresenceKey             = @"ApplicationPresen
 static NSString *const kMainWindowWasOpenKey               = @"MainWindowWasOpen";
 static NSString *const kSpectrumAnalyzerKey                = @"ShowsSpectrumAnalyzer";
 static NSString *const kPlayerTintModeKey                  = @"PlayerTintMode";
+static NSString *const kSpectrumStyleKey                   = @"SpectrumStyle";
 
 const float kDefaultPlayerVolume = 0.75;
 
@@ -150,6 +151,27 @@ static NSString *CCNPlayerVolumeKeyForChannelId(NSString *channelId) {
     [self synchronize];
 
     [NSNotificationCenter.defaultCenter postNotificationName:CCNDidChangeSpectrumSettingNotification object:nil];
+}
+
+// An installation that has said nothing draws from the middle, so the absent entry has to read as that
+// rather than as the nought that -integerForKey: would give.
+- (CCNSpectrumStyle)spectrumStyle {
+    if (![self objectForKey:kSpectrumStyleKey]) {
+        return CCNSpectrumStyleFromTheMiddle;
+    }
+
+    return [self integerForKey:kSpectrumStyleKey];
+}
+
+- (void)setSpectrumStyle:(CCNSpectrumStyle)spectrumStyle {
+    if (spectrumStyle == self.spectrumStyle) {
+        return;
+    }
+
+    [self setInteger:spectrumStyle forKey:kSpectrumStyleKey];
+    [self synchronize];
+
+    [NSNotificationCenter.defaultCenter postNotificationName:CCNDidChangeSpectrumStyleNotification object:nil];
 }
 
 - (NSString *)notificationSoundFileName {

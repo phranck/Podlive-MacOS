@@ -55,6 +55,14 @@
  */
 @property (nonatomic, assign) BOOL showsSpectrumAnalyzer;
 
+/**
+ How the analyser draws its bands.
+
+ A new installation draws them from a line through the middle. Clicking the analyser in the player
+ changes it, and setting it posts CCNDidChangeSpectrumStyleNotification.
+ */
+@property (nonatomic, assign) CCNSpectrumStyle spectrumStyle;
+
 @property (nonatomic, assign) CCNPlayerVolumeLevelPersistenceBehaviour volumeLevelPersistenceBehaviour;
 
 /**

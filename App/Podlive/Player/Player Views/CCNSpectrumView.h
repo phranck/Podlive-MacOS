@@ -15,6 +15,18 @@ NS_ASSUME_NONNULL_BEGIN
 /// rather than deciding a colour of its own. Nil leaves it in the colour text is drawn in.
 @property (nullable, nonatomic, strong) NSColor *tintColor;
 
+/// How the bands are drawn: standing on the floor of the row, or growing from a line through its
+/// middle in both directions.
+@property (nonatomic, assign) CCNSpectrumStyle style;
+
+/**
+ Run when the row is clicked, which is what changes the style.
+
+ Leave it nil and the row is decoration: a click goes to whatever lies under it, which is what the
+ player bar wants everywhere but here.
+ */
+@property (nullable, nonatomic, copy) void (^clickHandler)(void);
+
 /// How wide a single bar is drawn, in points. Nought lets each bar fill the room it is given, which is
 /// what the player bar wants; a figure makes the row a comb of that thickness, spread over the width it
 /// has.

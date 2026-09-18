@@ -21,6 +21,7 @@
 #import "NSImageView+Podlive.h"
 #import "NSString+Podlive.h"
 #import "NSTextField+Tools.h"
+#import "NSUserDefaults+Podlive.h"
 #import "NSView+Podlive.h"
 
 
@@ -242,6 +243,16 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
 
     _spectrumView = CCNSpectrumView.new;
     _spectrumView.translatesAutoresizingMaskIntoConstraints = NO;
+    _spectrumView.style = NSUserDefaults.standardUserDefaults.spectrumStyle;
+
+    // Clicking the bars changes how they are drawn. There is nothing else in the bar to click there, and
+    // a switch in the settings for something this small would be a setting nobody finds.
+    _spectrumView.clickHandler = ^{
+        let defaults = NSUserDefaults.standardUserDefaults;
+        defaults.spectrumStyle = (defaults.spectrumStyle == CCNSpectrumStyleFromTheMiddle
+                                  ? CCNSpectrumStyleFromTheFloor
+                                  : CCNSpectrumStyleFromTheMiddle);
+    };
     [self.contentContainer addSubview:_spectrumView];
 
     _listenerTextField = [self defaultTextField];
@@ -267,6 +278,7 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
     [nc addObserver:self selector:@selector(handlePlayerDidChangedChannelNotification:)         name:CCNPlayerDidChangedChannelNotification object:nil];
     [nc addObserver:self selector:@selector(handlePushNotificationChannelListenerCountUpdated:) name:CCNPushNotificationChannelListenerCountUpdated object:nil];
     [nc addObserver:self selector:@selector(handleDidChangePlayerTintNotification:)            name:CCNDidChangePlayerTintNotification object:nil];
+    [nc addObserver:self selector:@selector(handleDidChangeSpectrumStyleNotification:)          name:CCNDidChangeSpectrumStyleNotification object:nil];
 }
 
 - (void)setupConstraints {
@@ -377,6 +389,10 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
 // Everything in the bar draws from one place, so telling that place to draw again is the whole of it.
 // The two controls that hold colours of their own are told as well, because neither is redrawn by the
 // bar being redrawn.
+- (void)handleDidChangeSpectrumStyleNotification:(NSNotification *)note {
+    self.spectrumView.style = NSUserDefaults.standardUserDefaults.spectrumStyle;
+}
+
 - (void)handleDidChangePlayerTintNotification:(NSNotification *)note {
     [self updateTintWash];
 
@@ -386,14 +402,19 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
 
 // MARK: - Push Notifications
 
+// Written whenever the podcast on the bar is the one the count is about. Held against what the channel
+// says it would never be written at all: the manager puts the new figure into the channel before it
+// says so, which is what lets everything else ask the channel rather than read it out of the message.
 - (void)handlePushNotificationChannelListenerCountUpdated:(NSNotification *)note {
     let userInfo      = note.userInfo;
     let listenerCount = [userInfo[kUserInfoListenerCountKey] integerValue];
     let channelId     = (NSString *)userInfo[kUserInfoChannelIdKey];
 
-    if ([self.channel.channelId isEqualToString:channelId] && self.channel.listenerCount != listenerCount) {
-        [self.listenerTextField setStringValue:[self listenerCountTextForCount:listenerCount] animated:YES];
+    if (![self.channel.channelId isEqualToString:channelId]) {
+        return;
     }
+
+    [self.listenerTextField setStringValue:[self listenerCountTextForCount:listenerCount] animated:YES];
 }
 
 // MARK: - Helper

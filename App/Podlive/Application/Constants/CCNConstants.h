@@ -61,6 +61,20 @@ FOUNDATION_EXPORT NSString *const CCNDidChangeApplicationPresenceNotification;
 /// Posted when the greyscale setting changes, so every view that follows the window's state re-reads it.
 FOUNDATION_EXPORT NSString *const CCNDidChangeDesaturationSettingNotification;
 
+/**
+ How an analyser draws its bands.
+
+ From the floor, which is how a level meter is usually read, or from a line through the middle in both
+ directions, which fills the height it has whether the sound is loud or quiet.
+ */
+typedef NS_ENUM(NSInteger, CCNSpectrumStyle) {
+    CCNSpectrumStyleFromTheFloor = 0,
+    CCNSpectrumStyleFromTheMiddle = 1
+};
+
+/// Posted when the analyser is asked to draw its bands the other way, which is a click on it.
+FOUNDATION_EXPORT NSString *const CCNDidChangeSpectrumStyleNotification;
+
 /// Posted when the analyser is switched on or off, so the player picks it up whilst it is playing.
 FOUNDATION_EXPORT NSString *const CCNDidChangeSpectrumSettingNotification;
 
