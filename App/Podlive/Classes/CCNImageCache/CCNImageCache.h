@@ -17,49 +17,25 @@ typedef void (^CCNImageAsyncLoadCompletion)(NSImage *_Nullable fetchedImage, BOO
 // MARK: - CCNImageCache
 
 /**
- A two-tier cache for the cover art the grid and the player show.
+ What the grid, the player and the menu bar panel draw their covers from.
 
- Images live in memory for as long as the system allows and on disk until they age out. The disk copy
- holds the bytes exactly as they were downloaded, so nothing is re-encoded on the way in or out.
+ Two tiers, and only one of them is ours. The bytes are kept by the system's own HTTP cache, which knows
+ what the server said about them and asks again only when it has to. What this class holds is the
+ expensive half: images already decoded, and decoded no larger than they are ever drawn.
  */
 @interface CCNImageCache : NSObject
 
 + (nonnull instancetype)sharedInstance;
 
-/** The serial queue every disk access runs on. */
-@property (nonatomic, readonly) dispatch_queue_t _Nonnull cacheQueue;
-
 /**
- Stores `imageData` under `imageKey` in both tiers.
+ A cover already decoded, or nothing.
 
- The bytes go to disk as they arrived, and the decoded image goes into memory at once, because the
- caller has just decoded it anyway.
+ Asked before anything is fetched, so a cover scrolling back into view is drawn from what is already
+ there rather than fetched again.
 
- @param imageData The downloaded bytes. Empty data is ignored.
- @param imageKey  Usually the absolute URL the image came from.
- */
-- (void)cacheImageData:(NSData *_Nonnull)imageData forKey:(NSString *_Nonnull)imageKey;
-
-/**
- The image for `imageKey` from memory only.
-
- Cheap enough for the main thread, which is what makes it the right first question whilst the grid is
- scrolling.
-
- @param imageKey The key the image was stored under.
- @return The image, or nil when it is not in memory.
+ @param imageKey The image's URL as a string.
+ @return The image, or nil where it is not in memory.
  */
 - (NSImage *_Nullable)cachedImageInMemoryForKey:(NSString *_Nonnull)imageKey;
-
-/**
- The image for `imageKey` from memory, falling back to the disk copy.
-
- Reads and decodes from disk on a miss, so call it from `cacheQueue` rather than the main thread. A
- disk hit is promoted into memory on the way out.
-
- @param imageKey The key the image was stored under.
- @return The image, or nil when neither tier holds it.
- */
-- (NSImage *_Nullable)cachedImageForKey:(NSString *_Nonnull)imageKey;
 
 @end

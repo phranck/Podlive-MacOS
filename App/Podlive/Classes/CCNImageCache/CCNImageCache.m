@@ -4,20 +4,56 @@
 //
 
 #import "CCNImageCache.h"
-#import "NSString+Tools.h"
 
-// Cover art rarely changes and nothing else ever deletes from the cache directory, so without this
-// the folder grows for the life of the installation.
-static const NSTimeInterval kDiskCacheMaxAge = 30 * 24 * 60 * 60;
+@import ImageIO;
 
-// The memory tier is bounded by the byte cost of the images put into it. macOS empties an NSCache
-// under pressure on its own; this only keeps it from growing without limit in the meantime.
+// The bytes are kept by the system's own HTTP cache, which is what these two size. Measured against
+// the covers on the staging server: one is about a megabyte, so this holds a few hundred of them.
+static const NSUInteger kURLCacheMemoryCapacity = 16 * 1024 * 1024;
+static const NSUInteger kURLCacheDiskCapacity = 512 * 1024 * 1024;
+
+// Decoded images, which is the expensive tier. macOS empties an NSCache under pressure on its own, so
+// this only keeps it from growing without limit in the meantime.
 static const NSUInteger kMemoryCacheCostLimit = 32 * 1024 * 1024;
+
+// The largest a cover is ever drawn is the 200 point picture in an opened podcast, which is 400 pixels
+// on a Retina screen. Anything beyond this is decoded, held and never seen, so the image is brought
+// down to it before it is kept.
+static const CGFloat kLargestDrawnCoverInPixels = 512.0;
+
+
+// What the category below reaches for. Private to this file, because nothing outside it decodes or
+// keeps an image.
+@interface CCNImageCache (Private)
+- (NSImage *_Nullable)imageFromData:(NSData *)data;
+- (void)keepImage:(NSImage *)image forKey:(NSString *)imageKey costingBytes:(NSUInteger)bytes;
+@end
 
 
 // MARK: - NSImage+AsyncLoading
 
 @implementation NSImage (AsyncLoading)
+
+// One session for every cover, so they share a cache. The default configuration already caches, and the
+// two capacities are set here because the shared cache is small and shared with everything else.
++ (NSURLSession *)coverSession {
+    static dispatch_once_t onceToken;
+    static NSURLSession *_session = nil;
+
+    dispatch_once(&onceToken, ^{
+        let configuration = NSURLSessionConfiguration.defaultSessionConfiguration;
+        configuration.URLCache = [[NSURLCache alloc] initWithMemoryCapacity:kURLCacheMemoryCapacity
+                                                              diskCapacity:kURLCacheDiskCapacity
+                                                              directoryURL:nil];
+        // What the server says, which for these covers is a year of freshness plus an ETag, so a second
+        // launch asks nothing and a changed cover is noticed all the same.
+        configuration.requestCachePolicy = NSURLRequestUseProtocolCachePolicy;
+
+        _session = [NSURLSession sessionWithConfiguration:configuration];
+    });
+
+    return _session;
+}
 
 + (void)loadFromURL:(NSURL *_Nonnull)imageURL placeholderImage:(NSImage *_Nonnull)placeholderImage prefetchHandler:(nonnull CCNImageAsyncPrefetchHandler)prefetchHandler fetchCompletion:(nonnull CCNImageAsyncLoadCompletion)fetchCompletion {
     NSParameterAssert(imageURL != nil);
@@ -25,8 +61,8 @@ static const NSUInteger kMemoryCacheCostLimit = 32 * 1024 * 1024;
     let imageCache = CCNImageCache.sharedInstance;
     let imageKey = imageURL.absoluteString;
 
-    // An image already in memory goes straight to the caller, so a cell that scrolls back into view
-    // shows its cover art rather than the placeholder.
+    // An image already decoded goes straight to the caller, so a cover scrolling back into view is there
+    // rather than the placeholder.
     let memoryImage = [imageCache cachedImageInMemoryForKey:imageKey];
     dispatch_async(dispatch_get_main_queue(), ^{
         prefetchHandler(memoryImage ?: placeholderImage);
@@ -36,29 +72,26 @@ static const NSUInteger kMemoryCacheCostLimit = 32 * 1024 * 1024;
         return;
     }
 
-    dispatch_async(imageCache.cacheQueue, ^{
-        let diskImage = [imageCache cachedImageForKey:imageKey];
-        if (diskImage) {
-            dispatch_async(dispatch_get_main_queue(), ^{
-                fetchCompletion(diskImage, YES);
-            });
+    let request = [NSURLRequest requestWithURL:imageURL];
+
+    // Whether this came off the disk or the network is what the caller is told, and the session knows:
+    // a response it answered from its own cache is already stored for this request.
+    let wasCached = ([NSImage.coverSession.configuration.URLCache cachedResponseForRequest:request] != nil);
+
+    let task = [NSImage.coverSession dataTaskWithRequest:request
+                                       completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+        let image = [imageCache imageFromData:data];
+        if (!image) {
             return;
         }
 
-        let task = [NSURLSession.sharedSession dataTaskWithRequest:[NSURLRequest requestWithURL:imageURL]
-                                                 completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
-            let fetchedImage = [[NSImage alloc] initWithData:data];
-            if (!fetchedImage) {
-                return;
-            }
+        [imageCache keepImage:image forKey:imageKey costingBytes:data.length];
 
-            [imageCache cacheImageData:data forKey:imageKey];
-            dispatch_async(dispatch_get_main_queue(), ^{
-                fetchCompletion(fetchedImage, NO);
-            });
-        }];
-        [task resume];
-    });
+        dispatch_async(dispatch_get_main_queue(), ^{
+            fetchCompletion(image, wasCached);
+        });
+    }];
+    [task resume];
 }
 
 + (void)cacheImageInBackgroundWithURL:(NSURL *_Nonnull)imageURL {
@@ -67,19 +100,18 @@ static const NSUInteger kMemoryCacheCostLimit = 32 * 1024 * 1024;
     let imageCache = CCNImageCache.sharedInstance;
     let imageKey = imageURL.absoluteString;
 
-    dispatch_async(imageCache.cacheQueue, ^{
-        if ([imageCache cachedImageForKey:imageKey]) {
-            return;
-        }
+    if ([imageCache cachedImageInMemoryForKey:imageKey]) {
+        return;
+    }
 
-        let task = [NSURLSession.sharedSession dataTaskWithRequest:[NSURLRequest requestWithURL:imageURL]
-                                                 completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
-            if ([[NSImage alloc] initWithData:data]) {
-                [imageCache cacheImageData:data forKey:imageKey];
-            }
-        }];
-        [task resume];
-    });
+    let task = [NSImage.coverSession dataTaskWithRequest:[NSURLRequest requestWithURL:imageURL]
+                                       completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+        let image = [imageCache imageFromData:data];
+        if (image) {
+            [imageCache keepImage:image forKey:imageKey costingBytes:data.length];
+        }
+    }];
+    [task resume];
 }
 
 @end
@@ -102,105 +134,66 @@ CCN_SINGLETON(sharedInstance)
     _memoryCache = NSCache.new;
     _memoryCache.totalCostLimit = kMemoryCacheCostLimit;
 
-    [self pruneDiskCache];
-
     return self;
 }
 
 // MARK: - API
-
-- (void)cacheImageData:(NSData *_Nonnull)imageData forKey:(NSString *_Nonnull)imageKey {
-    if (imageData.length == 0 || imageKey.length == 0) {
-        return;
-    }
-
-    let image = [[NSImage alloc] initWithData:imageData];
-    if (image) {
-        [self.memoryCache setObject:image forKey:imageKey cost:imageData.length];
-    }
-
-    dispatch_async(self.cacheQueue, ^{
-        [imageData writeToFile:[self cacheFilePathForKey:imageKey] atomically:YES];
-    });
-}
 
 - (NSImage *_Nullable)cachedImageInMemoryForKey:(NSString *_Nonnull)imageKey {
     NSParameterAssert(imageKey != nil);
     return [self.memoryCache objectForKey:imageKey];
 }
 
-- (NSImage *_Nullable)cachedImageForKey:(NSString *_Nonnull)imageKey {
-    NSParameterAssert(imageKey != nil);
+// MARK: - Private
 
-    let memoryImage = [self.memoryCache objectForKey:imageKey];
-    if (memoryImage) {
-        return memoryImage;
+- (void)keepImage:(NSImage *)image forKey:(NSString *)imageKey costingBytes:(NSUInteger)bytes {
+    if (!image || imageKey.length == 0) {
+        return;
     }
 
-    let cachedData = [NSData dataWithContentsOfFile:[self cacheFilePathForKey:imageKey]];
-    if (!cachedData) {
+    [self.memoryCache setObject:image forKey:imageKey cost:bytes];
+}
+
+/**
+ A cover brought down to the size it is drawn at, decoded once.
+
+ Read through ImageIO rather than handed to NSImage whole. A cover arrives at whatever size it was
+ uploaded at, often a megabyte and two thousand pixels across, and every one of those pixels would be
+ decoded and held for a picture drawn at a fraction of it.
+
+ @param data The bytes as they came off the network or out of the cache.
+ @return The image at no more than the size it is ever drawn at, or nil where the bytes are not an image.
+ */
+- (NSImage *_Nullable)imageFromData:(NSData *)data {
+    if (data.length == 0) {
         return nil;
     }
 
-    let cachedImage = [[NSImage alloc] initWithData:cachedData];
-    if (cachedImage) {
-        [self.memoryCache setObject:cachedImage forKey:imageKey cost:cachedData.length];
+    let source = CGImageSourceCreateWithData((__bridge CFDataRef)data, (__bridge CFDictionaryRef)@{
+        (id)kCGImageSourceShouldCache: @NO,
+    });
+
+    if (!source) {
+        return nil;
     }
 
-    return cachedImage;
-}
-
-// MARK: - Custom Accessors
-
-- (dispatch_queue_t)cacheQueue {
-    static dispatch_once_t onceToken;
-    static dispatch_queue_t _cacheQueue;
-    dispatch_once(&onceToken, ^{
-        _cacheQueue = dispatch_queue_create("com.cocoanaut.image-cache.queue", DISPATCH_QUEUE_SERIAL);
+    let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, (__bridge CFDictionaryRef)@{
+        (id)kCGImageSourceCreateThumbnailFromImageAlways: @YES,
+        (id)kCGImageSourceCreateThumbnailWithTransform: @YES,
+        (id)kCGImageSourceShouldCacheImmediately: @YES,
+        (id)kCGImageSourceThumbnailMaxPixelSize: @(kLargestDrawnCoverInPixels),
     });
-    return _cacheQueue;
-}
 
-// MARK: - Private Helper
+    CFRelease(source);
 
-// Runs once at start-up. Anything older than the age limit is fetched again on next use, which costs
-// one request and keeps the directory from growing for ever.
-- (void)pruneDiskCache {
-    dispatch_async(self.cacheQueue, ^{
-        let fileManager = NSFileManager.defaultManager;
-        let cacheDirectoryURL = [NSURL fileURLWithPath:[self cacheDirectory] isDirectory:YES];
-        let cachedFileURLs = [fileManager contentsOfDirectoryAtURL:cacheDirectoryURL
-                                       includingPropertiesForKeys:@[ NSURLContentModificationDateKey ]
-                                                          options:NSDirectoryEnumerationSkipsHiddenFiles
-                                                            error:NULL];
+    if (!thumbnail) {
+        return nil;
+    }
 
-        let expiryDate = [NSDate dateWithTimeIntervalSinceNow:-kDiskCacheMaxAge];
-        for (NSURL *cachedFileURL in cachedFileURLs) {
-            NSDate *modificationDate = nil;
-            if (![cachedFileURL getResourceValue:&modificationDate forKey:NSURLContentModificationDateKey error:NULL]) {
-                continue;
-            }
+    let image = [[NSImage alloc] initWithCGImage:thumbnail size:NSZeroSize];
+    CGImageRelease(thumbnail);
 
-            if ([modificationDate compare:expiryDate] == NSOrderedAscending) {
-                [fileManager removeItemAtURL:cachedFileURL error:NULL];
-            }
-        }
-    });
-}
-
-- (NSString *)cacheFilePathForKey:(NSString *_Nonnull)imageKey {
-    NSParameterAssert(imageKey != nil);
-    return [[self cacheDirectory] stringByAppendingPathComponent:imageKey.SHA1String];
-}
-
-- (NSString *)cacheDirectory {
-    static dispatch_once_t onceToken;
-    static NSString *_cacheDirectory = nil;
-    dispatch_once(&onceToken, ^{
-        _cacheDirectory = [NSHomeDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"Library/Caches/%@", NSStringFromClass(CCNImageCache.class)]];
-        [NSFileManager.defaultManager createDirectoryAtPath:_cacheDirectory withIntermediateDirectories:YES attributes:nil error:NULL];
-    });
-    return _cacheDirectory;
+    return image;
 }
 
 @end

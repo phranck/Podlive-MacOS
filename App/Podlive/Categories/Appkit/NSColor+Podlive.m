@@ -8,7 +8,6 @@
 // The player bar draws in one colour throughout, and these are the two weights it uses besides full
 // strength: a control under the pointer, and the empty part of the volume slider.
 // Half of what a chosen control carries, so a hover reads as an offer rather than as a choice.
-static const CGFloat kToolbarHoverAlpha = 0.5;
 
 static const CGFloat kPlayerHoverAlpha = 0.6;
 static const CGFloat kPlayerTrackAlpha = 0.25;
