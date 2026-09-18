@@ -56,6 +56,14 @@ NSCollectionViewSupplementaryElementKind const CCNSelectedItemFrameKeyPath      
 @property (nullable, copy) CCNChannelGridFlowLayoutAnimationCompletion sectionAnimationCompletion;
 @end
 
+CGFloat CCNGridWindowWidthForColumns(NSUInteger columns) {
+    if (columns == 0) {
+        return 0.0;
+    }
+
+    return (columns * kGridItemWidth) + ((columns - 1) * kGridItemPadding) + (2 * kCCNGridEdgePadding);
+}
+
 @implementation CCNChannelGridFlowLayout
 
 - (instancetype)init {

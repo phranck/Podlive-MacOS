@@ -17,7 +17,9 @@ static const NSUInteger kPacketsBeforePlaying = 48;
 // How wide the spectrum is. Sixteen bars is what a strip beside the cover art can show without any of
 // them being a hair's breadth. A macro, because the band edges are an array on the object and a const
 // variable is not a constant to C.
-#define kSpectrumBandCount 16
+// Far more bands than any analyser draws at once. What is shown groups these down to whatever fits,
+// so a wider row gets more bars rather than the same bars spread further apart.
+#define kSpectrumBandCount 64
 
 // What the bars cover. Below forty hertz a stream carries little and a desk speaker reproduces none of
 // it, and above sixteen kilohertz the encoder has already cut everything away.

@@ -59,6 +59,17 @@ typedef void (^CCNChannelGridFlowLayoutAnimationCompletion)(void);
 /// How tall a section header stands whilst it is fully there.
 FOUNDATION_EXPORT const CGFloat kSectionHeaderHeight;
 
+/**
+ How wide a window has to be for exactly this many podcasts to stand in a row.
+
+ The grid keeps its own measurements, so anything that wants to line up with a number of columns asks
+ here rather than repeating them. The player does, for its smallest and its largest width.
+
+ @param columns How many podcasts are to fit across.
+ @return The width of the window, including the grid's inset on both sides.
+ */
+FOUNDATION_EXPORT CGFloat CCNGridWindowWidthForColumns(NSUInteger columns);
+
 FOUNDATION_EXPORT const CGFloat kDetailViewExpandedHeight;
 FOUNDATION_EXPORT NSCollectionViewSupplementaryElementKind const CCNCollectionElementKindItemDetail;
 FOUNDATION_EXPORT NSString *const CCNSelectedItemFrameKeyPath;

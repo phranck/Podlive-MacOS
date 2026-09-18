@@ -6,6 +6,7 @@
 #import "CCNApplicationDelegate.h"
 #import "CCNApplicationViewController.h"
 #import "CCNChannelGridViewController.h"
+#import "CCNChannelGridFlowLayout.h"
 #import "CCNPlayerViewController.h"
 #import "CCNUserInfoViewController.h"
 #import "CCNAuthViewController.h"
@@ -522,12 +523,37 @@ static NSString *const kSearchSymbolName = @"waveform.badge.magnifyingglass";
         [self.gridViewController.view.rightAnchor constraintEqualToAnchor:self.gridViewController.view.superview.rightAnchor],
         [self.gridViewController.view.bottomAnchor constraintEqualToAnchor:self.gridViewController.view.superview.bottomAnchor],
         
-        // The player floats clear of the window on three sides rather than sitting flush against it.
-        [self.playerViewController.view.leftAnchor constraintEqualToAnchor:self.playerViewController.view.superview.leftAnchor constant:kOuterEdgeMargin],
-        [self.playerViewController.view.rightAnchor constraintEqualToAnchor:self.playerViewController.view.superview.rightAnchor constant:-kOuterEdgeMargin],
+        // The player floats clear of the window on three sides rather than sitting flush against it, and
+        // it stands in the middle of whatever width is left over.
+        [self.playerViewController.view.centerXAnchor constraintEqualToAnchor:self.playerViewController.view.superview.centerXAnchor],
         [self.playerViewController.view.heightAnchor constraintEqualToConstant:kCCNPlayerViewHeight],
 
         self.playerViewBottomConstraint
+    ]];
+
+    [self constrainPlayerWidth];
+}
+
+// The player follows the window between two widths and stops at both. Stretched wider, the analyser
+// spreads its bands across room they were never measured for, and the bar stops reading as a control
+// and starts reading as a stripe.
+//
+// Both bounds come from the grid: the narrower is the window that holds four podcasts across, the wider
+// the one that holds five, each less the gap the player keeps at either side.
+- (void)constrainPlayerWidth {
+    let playerView = self.playerViewController.view;
+    let narrowest = CCNGridWindowWidthForColumns(4) - (2 * kOuterEdgeMargin);
+    let widest = CCNGridWindowWidthForColumns(5) - (2 * kOuterEdgeMargin);
+
+    // Asked for rather than demanded, so the two bounds win wherever the window is outside them.
+    let followsTheWindow = [playerView.widthAnchor constraintEqualToAnchor:playerView.superview.widthAnchor
+                                                                constant:-(2 * kOuterEdgeMargin)];
+    followsTheWindow.priority = NSLayoutPriorityDefaultHigh;
+
+    [NSLayoutConstraint activateConstraints:@[
+        [playerView.widthAnchor constraintGreaterThanOrEqualToConstant:narrowest],
+        [playerView.widthAnchor constraintLessThanOrEqualToConstant:widest],
+        followsTheWindow,
     ]];
 }
 
