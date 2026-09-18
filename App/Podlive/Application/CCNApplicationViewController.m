@@ -10,6 +10,9 @@
 #import "CCNUserInfoViewController.h"
 #import "CCNAuthViewController.h"
 #import "CCNLoginLogoutButton.h"
+#import "CCNSegmentedControl.h"
+#import "CCNToolbarPillView.h"
+#import "CCNToolbarSymbolView.h"
 
 #import "CCNPreferencesWindowController.h"
 #import "CCNPreferencesGeneral.h"
@@ -31,145 +34,17 @@
 
 typedef void(^CCNLoginLogoutButtonAction)(__kindof NSButton *actionButton);
 
-// Everything in the title bar stands this tall: the two filter pills, the search button and the
-// avatar. The pill is the reference and the other two take their size from it, so the bar reads as one
-// row of controls rather than as three things that happen to sit beside each other.
-static const CGFloat kToolbarItemHeight = 34.0;
+
 
 // How finely the player's arrival is handed to Core Animation. At this many the step between two
 // samples is under a tenth of a point, which is less than a screen can draw.
 static const NSUInteger kPlayerArrivalSampleCount = 240;
-
-#pragma mark - CCNChannelFilterControl
-
-// AppKit has no control that draws a pill behind a symbol with its label centred underneath: a
-// segmented control has no labels below, and a toolbar item group places its labels against the group
-// rather than under each symbol, which leaves them visibly off to one side. So this draws it.
-static const CGFloat kFilterSymbolPointSize = 24.0;
-static const CGFloat kFilterPillWidth       = 66.0;
-static const CGFloat kFilterSegmentSpacing  = 6.0;
-
-@interface CCNChannelFilterSegment : NSObject
-@property (nonatomic, assign) CCNChannelFilterCriteria criteria;
-@property (nonatomic, copy) NSString *symbolName;
-@property (nonatomic, copy) NSString *label;
-@property (nonatomic, assign) BOOL enabled;
-@end
-
-@implementation CCNChannelFilterSegment
-@end
-
-
-@interface CCNChannelFilterControl : NSView
-@property (nonatomic, copy) NSArray<CCNChannelFilterSegment *> *segments;
-@property (nonatomic, assign) CCNChannelFilterCriteria selectedCriteria;
-@property (nonatomic, copy) void (^selectionHandler)(CCNChannelFilterCriteria criteria);
-@end
-
-@implementation CCNChannelFilterControl
-
-- (instancetype)initWithSegments:(NSArray<CCNChannelFilterSegment *> *)segments {
-    self = [super initWithFrame:NSZeroRect];
-    if (!self) return nil;
-
-    _segments = [segments copy];
-    _selectedCriteria = CCNChannelFilterCriteriaAvailable;
-
-    return self;
-}
-
-// Without this the control has no size of its own: a toolbar lays its item out by constraints, and a
-// view that states no size collapses to nothing and draws nothing.
-- (NSSize)intrinsicContentSize {
-    let width = (self.segments.count * kFilterPillWidth) + ((self.segments.count - 1) * kFilterSegmentSpacing);
-
-    return NSMakeSize(width, kToolbarItemHeight);
-}
-
-- (void)setSelectedCriteria:(CCNChannelFilterCriteria)selectedCriteria {
-    if (_selectedCriteria == selectedCriteria) {
-        return;
-    }
-
-    _selectedCriteria = selectedCriteria;
-    [self setNeedsDisplay:YES];
-}
-
-// Every segment is the same width, so the two sit evenly whatever their labels say.
-- (NSRect)pillRectForSegmentAtIndex:(NSInteger)index {
-    let originX = index * (kFilterPillWidth + kFilterSegmentSpacing);
-
-    return NSMakeRect(originX, NSMidY(self.bounds) - kToolbarItemHeight / 2, kFilterPillWidth, kToolbarItemHeight);
-}
-
-- (void)updateTrackingAreas {
-    [super updateTrackingAreas];
-    [self removeAllToolTips];
-
-    for (NSInteger index = 0; index < self.segments.count; index++) {
-        [self addToolTipRect:[self pillRectForSegmentAtIndex:index]
-                       owner:self.segments[index].label
-                    userData:NULL];
-    }
-}
-
-- (void)mouseUp:(NSEvent *)event {
-    let point = [self convertPoint:event.locationInWindow fromView:nil];
-
-    for (NSInteger index = 0; index < self.segments.count; index++) {
-        let segment = self.segments[index];
-        let segmentRect = NSMakeRect(index * (kFilterPillWidth + kFilterSegmentSpacing), 0, kFilterPillWidth, NSHeight(self.bounds));
-
-        if (NSPointInRect(point, segmentRect) && segment.enabled) {
-            self.selectedCriteria = segment.criteria;
-            if (self.selectionHandler) {
-                self.selectionHandler(segment.criteria);
-            }
-            return;
-        }
-    }
-}
-
-- (void)drawRect:(NSRect)dirtyRect {
-    for (NSInteger index = 0; index < self.segments.count; index++) {
-        let segment = self.segments[index];
-        let pillRect = [self pillRectForSegmentAtIndex:index];
-        let isSelected = (segment.criteria == self.selectedCriteria);
-
-        if (isSelected) {
-            let pillPath = [NSBezierPath bezierPathWithRoundedRect:pillRect
-                                                           xRadius:NSHeight(pillRect) / 2
-                                                           yRadius:NSHeight(pillRect) / 2];
-            [NSColor.unemphasizedSelectedContentBackgroundColor setFill];
-            [pillPath fill];
-        }
-
-        let symbolColor = (segment.enabled
-                           ? (isSelected ? NSColor.labelColor : NSColor.secondaryLabelColor)
-                           : NSColor.tertiaryLabelColor);
-
-        let symbol = [NSImage hierarchicalSymbolNamed:segment.symbolName
-                                            pointSize:kFilterSymbolPointSize
-                                                color:symbolColor
-                                          description:segment.label];
-        let symbolRect = NSMakeRect(NSMidX(pillRect) - symbol.size.width / 2,
-                                    NSMidY(pillRect) - symbol.size.height / 2,
-                                    symbol.size.width,
-                                    symbol.size.height);
-        [symbol drawInRect:symbolRect];
-
-    }
-}
-
-@end
-
 
 #pragma mark - CCNToolbarSearchControl
 
 // Open, the control is wide enough for a podcast name and still leaves the filter in the middle of the
 // title bar. Shut, it is as wide as it is tall, which is what makes it a round button.
 static const CGFloat kToolbarSearchOpenWidth    = 200.0;
-static const CGFloat kSearchSymbolPointSize     = 18.0;
 static const CGFloat kSearchSymbolLeftInset     = 10.0;
 static const CGFloat kSearchTextGap             = 8.0;
 
@@ -205,6 +80,11 @@ static NSString *const kSearchSymbolName = @"waveform.badge.magnifyingglass";
 @property (nonatomic, strong) NSLayoutConstraint *widthConstraint;
 @property (nonatomic, strong) NSImage *symbol;
 @property (nonatomic, assign) NSRect symbolInk;
+@property (nonatomic, strong) NSTrackingArea *tracker;
+@property (nonatomic, assign, getter=isMouseHovered) BOOL mouseHovered;
+@property (nonatomic, strong) CCNToolbarPillView *pill;
+@property (nonatomic, strong) CCNToolbarPillView *hoverPill;
+@property (nonatomic, strong) CCNToolbarSymbolView *symbolView;
 
 // Whilst it is opening, the width is stepped once per frame rather than handed to an animator.
 @property (nonatomic, strong) CADisplayLink *openingLink;
@@ -228,6 +108,22 @@ static NSString *const kSearchSymbolName = @"waveform.badge.magnifyingglass";
     self.bordered = NO;
     self.title = @"";
 
+    // Two of them, because the surface a chosen control stands on and the one the pointer leaves behind
+    // it are different materials: the glass cannot be shown at half its weight.
+    _hoverPill = [CCNToolbarPillView pillViewWithStyle:CCNToolbarPillStyleHover];
+    _hoverPill.hidden = YES;
+    [self addSubview:_hoverPill];
+
+    _pill = [CCNToolbarPillView pillViewWithStyle:CCNToolbarPillStyleSelection];
+    _pill.hidden = YES;
+    [self addSubview:_pill];
+
+    _symbolView = [CCNToolbarSymbolView symbolViewNamed:kSearchSymbolName
+                                              inkHeight:kCCNToolbarSymbolInkHeight
+                                                  color:NSColor.labelColor
+                                            description:NSLocalizedString(@"Search podcasts", @"Search Field Placeholder")];
+    [self addSubview:_symbolView];
+
     let textField = NSTextField.new;
     textField.bezeled = NO;
     textField.drawsBackground = NO;
@@ -243,10 +139,10 @@ static NSString *const kSearchSymbolName = @"waveform.badge.magnifyingglass";
     _textField = textField;
     [self addSubview:textField];
 
-    self.widthConstraint = [self.widthAnchor constraintEqualToConstant:kToolbarItemHeight];
+    self.widthConstraint = [self.widthAnchor constraintEqualToConstant:kCCNToolbarItemHeight];
     [NSLayoutConstraint activateConstraints:@[
         self.widthConstraint,
-        [self.heightAnchor constraintEqualToConstant:kToolbarItemHeight]
+        [self.heightAnchor constraintEqualToConstant:kCCNToolbarItemHeight]
     ]];
 
     [self rebuildSymbol];
@@ -285,7 +181,7 @@ static NSString *const kSearchSymbolName = @"waveform.badge.magnifyingglass";
     }
 
     _open = open;
-    [self setNeedsDisplay:YES];
+    [self updatePillOpacity];
 
     // Shutting whilst it is still opening drops what was to happen once it had opened, which is the
     // caret going into a field that is on its way off screen again.
@@ -295,7 +191,7 @@ static NSString *const kSearchSymbolName = @"waveform.badge.magnifyingglass";
         self.textField.hidden = YES;
     }
 
-    let targetWidth = (open ? kToolbarSearchOpenWidth : kToolbarItemHeight);
+    let targetWidth = (open ? kToolbarSearchOpenWidth : kCCNToolbarItemHeight);
 
     if (!animated) {
         self.widthConstraint.constant = targetWidth;
@@ -368,10 +264,7 @@ static NSString *const kSearchSymbolName = @"waveform.badge.magnifyingglass";
 // rather than once and for all. Where its ink sits inside it is measured at the same time, because
 // that is what the drawing below centres and it costs a bitmap to find out.
 - (void)rebuildSymbol {
-    self.symbol = [NSImage hierarchicalSymbolNamed:kSearchSymbolName
-                                         pointSize:kSearchSymbolPointSize
-                                             color:NSColor.labelColor
-                                       description:NSLocalizedString(@"Search podcasts", @"Search Field Placeholder")];
+    self.symbol = self.symbolView.image;
     self.symbolInk = self.symbol.inkBounds;
 
     [self setNeedsLayout:YES];
@@ -397,8 +290,8 @@ static NSString *const kSearchSymbolName = @"waveform.badge.magnifyingglass";
 // in its image than it does low, and centring the image therefore leaves a point more space under the
 // glyph than over it, which is enough to make a round button read as an egg.
 - (NSRect)symbolRect {
-    let travel = kToolbarSearchOpenWidth - kToolbarItemHeight;
-    let progress = MIN(MAX((travel > 0.0 ? (NSWidth(self.bounds) - kToolbarItemHeight) / travel : 0.0), 0.0), 1.0);
+    let travel = kToolbarSearchOpenWidth - kCCNToolbarItemHeight;
+    let progress = MIN(MAX((travel > 0.0 ? (NSWidth(self.bounds) - kCCNToolbarItemHeight) / travel : 0.0), 0.0), 1.0);
 
     let centredInkX = NSMidX(self.bounds);
     let insetInkX = NSMinX(self.bounds) + kSearchSymbolLeftInset + NSWidth(self.symbolInk) / 2;
@@ -420,6 +313,19 @@ static NSString *const kSearchSymbolName = @"waveform.badge.magnifyingglass";
 - (void)layout {
     [super layout];
 
+    let radius = NSHeight(self.bounds) / 2;
+    self.pill.frame = self.bounds;
+    self.pill.cornerRadius = radius;
+    self.hoverPill.frame = self.bounds;
+    self.hoverPill.cornerRadius = radius;
+    self.symbolView.frame = self.symbolRect;
+
+    // Still wider than a button means it is on its way in or out, and the surface travels with it.
+    // Hidden the moment the field gave up the caret, it would vanish whilst the symbol slid back alone.
+    let travelling = (NSWidth(self.bounds) > kCCNToolbarItemHeight + 0.5);
+    self.pill.hidden = !(self.isOpen || travelling);
+    self.hoverPill.hidden = (self.isOpen || travelling || !self.isMouseHovered);
+
     let lineHeight = ceil(self.textField.font.ascender - self.textField.font.descender + self.textField.font.leading);
     let originX = self.symbolInkMaxX + kSearchTextGap;
     let maxX = NSMaxX(self.bounds) - kSearchSymbolLeftInset;
@@ -431,14 +337,39 @@ static NSString *const kSearchSymbolName = @"waveform.badge.magnifyingglass";
 }
 
 // The same pill the filter draws, at the same height, so the two read as one row of controls.
-- (void)drawRect:(NSRect)dirtyRect {
-    let pillPath = [NSBezierPath bezierPathWithRoundedRect:self.bounds
-                                                   xRadius:NSHeight(self.bounds) / 2
-                                                   yRadius:NSHeight(self.bounds) / 2];
-    [NSColor.unemphasizedSelectedContentBackgroundColor setFill];
-    [pillPath fill];
+// The same surface the filter stands on, under the same rule: a control shows it whilst it is showing
+// something rather than offering it. Open, it is showing a search; shut, it is a button, and a button
+// answers the pointer rather than standing there as though it had been chosen.
+// Which surface shows is decided whilst laying out rather than here, because the control is still
+// narrowing when it is no longer open and the surface has to narrow with it.
+- (void)updatePillOpacity {
+    [self setNeedsLayout:YES];
+}
 
-    [self.symbol drawInRect:self.symbolRect];
+// MARK: - Following the pointer
+
+- (void)updateTrackingAreas {
+    [super updateTrackingAreas];
+
+    if (self.tracker) {
+        [self removeTrackingArea:self.tracker];
+    }
+
+    self.tracker = [[NSTrackingArea alloc] initWithRect:NSZeroRect
+                                                options:(NSTrackingActiveInKeyWindow | NSTrackingMouseEnteredAndExited | NSTrackingInVisibleRect)
+                                                  owner:self
+                                               userInfo:nil];
+    [self addTrackingArea:self.tracker];
+}
+
+- (void)mouseEntered:(NSEvent *)event {
+    self.mouseHovered = YES;
+    [self updatePillOpacity];
+}
+
+- (void)mouseExited:(NSEvent *)event {
+    self.mouseHovered = NO;
+    [self updatePillOpacity];
 }
 
 @end
@@ -456,7 +387,7 @@ static NSString *const kSearchSymbolName = @"waveform.badge.magnifyingglass";
 @property (nonatomic, readonly) CCNLoginLogoutButton *authenticateButton;
 @property (nonatomic, readonly) CCNLoginLogoutButtonAction authenticateButtonLoggedOutStateAction;
 @property (nonatomic, readonly) CCNLoginLogoutButtonAction authenticateButtonLoggedInStateAction;
-@property (nonatomic, strong) CCNChannelFilterControl *channelFilterControl;
+@property (nonatomic, strong) CCNSegmentedControl *channelFilterControl;
 @property (nonatomic, strong) CCNToolbarSearchControl *searchControl;
 
 @property (nonatomic, strong) NSPopover *userInfoPopover;
@@ -591,46 +522,42 @@ static NSString *const kSearchSymbolName = @"waveform.badge.magnifyingglass";
 
 // MARK: - Custom Accessors
 
-- (CCNChannelFilterControl *)channelFilterControl {
+// The segments stand in the order the criteria are numbered, so one is the other's index and no table
+// is needed to get from a segment to what it filters by.
+- (CCNSegmentedControl *)channelFilterControl {
     if (_channelFilterControl) {
         return _channelFilterControl;
     }
 
-    let all = CCNChannelFilterSegment.new;
-    all.criteria = CCNChannelFilterCriteriaAvailable;
-    all.label = NSLocalizedString(@"All", @"Toolbar label, every podcast");
-    all.enabled = YES;
-    all.symbolName = @"square.grid.3x3.topleft.filled";
+    let all = [CCNSegmentedControlSegment segmentWithSymbolName:@"square.grid.3x3.topleft.filled"
+                                                          label:NSLocalizedString(@"All", @"Toolbar label, every podcast")];
 
-    let subscribed = CCNChannelFilterSegment.new;
-    subscribed.criteria = CCNChannelFilterCriteriaSubscribed;
-    subscribed.label = NSLocalizedString(@"Subscribed", @"Toolbar label, the podcasts this account follows");
+    let subscribed = [CCNSegmentedControlSegment segmentWithSymbolName:@"star.square.on.square"
+                                                                 label:NSLocalizedString(@"Subscribed", @"Toolbar label, the podcasts this account follows")];
     subscribed.enabled = PFUser.currentUser.hasSubscribedChannels;
-    subscribed.symbolName = @"star.square.on.square";
 
     @weakify(self);
-    _channelFilterControl = [[CCNChannelFilterControl alloc] initWithSegments:@[ all, subscribed ]];
-    _channelFilterControl.selectedCriteria = CCNChannelManager.sharedManager.channelFilterCriteria;
-    _channelFilterControl.selectionHandler = ^(CCNChannelFilterCriteria criteria) {
+    _channelFilterControl = [[CCNSegmentedControl alloc] initWithSegments:@[ all, subscribed ]];
+    [_channelFilterControl setSelectedIndex:CCNChannelManager.sharedManager.channelFilterCriteria animated:NO];
+    _channelFilterControl.selectionHandler = ^(NSInteger selectedIndex) {
         @strongify(self);
-        [self applyChannelFilterCriteria:criteria];
+        [self applyChannelFilterCriteria:(CCNChannelFilterCriteria)selectedIndex];
     };
 
     return _channelFilterControl;
 }
 
 - (void)setChannelFilterCriteria:(CCNChannelFilterCriteria)criteria enabled:(BOOL)enabled {
-    for (CCNChannelFilterSegment *theSegment in self.channelFilterControl.segments) {
-        if (theSegment.criteria == criteria) {
-            theSegment.enabled = enabled;
-        }
+    if (criteria >= (CCNChannelFilterCriteria)self.channelFilterControl.segments.count) {
+        return;
     }
 
+    self.channelFilterControl.segments[criteria].enabled = enabled;
     [self.channelFilterControl setNeedsDisplay:YES];
 }
 
 - (void)showChannelFilterCriteriaAsSelected:(CCNChannelFilterCriteria)criteria {
-    self.channelFilterControl.selectedCriteria = criteria;
+    [self.channelFilterControl setSelectedIndex:criteria animated:YES];
 }
 
 - (CCNToolbarSearchControl *)searchControl {
@@ -683,36 +610,64 @@ static NSString *const kSearchSymbolName = @"waveform.badge.magnifyingglass";
 
     dispatch_once(&_onceToken, ^{
         let user = PFUser.currentUser;
-        let avatarImage = self.loggedOutToolbarAvatar;
+        let placeholder = self.toolbarAvatarPlaceholder;
 
         _button = [CCNLoginLogoutButton
-                   buttonWithImage:avatarImage
+                   buttonWithImage:nil
                    actionHandler:(CCNUserManager.sharedManager.userIsAuthenticated ? self.authenticateButtonLoggedInStateAction : self.authenticateButtonLoggedOutStateAction)
         ];
-        _button.frame = NSMakeRect(0, 0, avatarImage.size.width, avatarImage.size.height);
+        // Stated rather than taken from the image. An avatar arrives at whatever size the server sent
+        // it, and a symbol's picture is larger than the mark drawn in it, so neither says how tall the
+        // button belongs in the title bar.
+        _button.frame = NSMakeRect(0, 0, kCCNToolbarItemHeight, kCCNToolbarItemHeight);
+        _button.symbolName = (user.email ? kSignedInAvatarSymbolName : kSignedOutAvatarSymbolName);
+        _button.accessibilityLabel = (user.email
+                                      ? NSLocalizedString(@"Account", @"Toolbar avatar")
+                                      : NSLocalizedString(@"Not signed in", @"Toolbar avatar"));
 
         if (user.email) {
-            _button.loggedIn = user.isAuthenticated;
-
-            // The avatar is shown as it is either way. The ring around it is what says whether anybody
-            // is signed in, and tinting a photograph does not mute it: -imageTintedWithColor: fills
-            // everything the alpha covers, which for a photograph is all of it.
-            [CCNUserManager.sharedManager avatarImageForUser:user withPlaceholderImage:avatarImage completion:^(NSImage *fetchedImage) {
-                _button.image = fetchedImage;
+            @weakify(self);
+            [CCNUserManager.sharedManager avatarImageForUser:user withPlaceholderImage:placeholder completion:^(NSImage *fetchedImage) {
+                @strongify(self);
+                [self showAvatarImage:fetchedImage orSymbolNamed:kSignedInAvatarSymbolName placeholder:placeholder];
             }];
         }
     });
     return _button;
 }
 
-// The toolbar avatar is built at first draw, on login and on logout, and all three need the same
-// size. Two of them also need the muted tint that says nobody is signed in.
-- (NSImage *)toolbarAvatarPlaceholder {
-    return [NSImage anonymousAvatarWithSize:NSMakeSize(kToolbarItemHeight, kToolbarItemHeight)];
+// The fetch answers with the placeholder wherever there is no picture to be had, and a symbol is drawn
+// by its mark whilst a photograph is drawn to fill the circle, so the two go to different places.
+- (void)showAvatarImage:(NSImage *)image orSymbolNamed:(NSString *)symbolName placeholder:(NSImage *)placeholder {
+    if (image == placeholder) {
+        [self showAvatarSymbolNamed:symbolName];
+        return;
+    }
+
+    self.authenticateButton.image = image;
 }
 
-- (NSImage *)loggedOutToolbarAvatar {
-    return [self.toolbarAvatarPlaceholder imageTintedWithColor:NSColor.userLoggedOutStatusColor];
+// The symbol says whether anybody is signed in, so what it says is what anybody listening is told.
+- (void)showAvatarSymbolNamed:(NSString *)symbolName {
+    let signedIn = [symbolName isEqualToString:kSignedInAvatarSymbolName];
+
+    self.authenticateButton.symbolName = symbolName;
+    self.authenticateButton.accessibilityLabel = (signedIn
+                                                  ? NSLocalizedString(@"Account", @"Toolbar avatar")
+                                                  : NSLocalizedString(@"Not signed in", @"Toolbar avatar"));
+}
+
+// What stands in the avatar's place whilst somebody is signed in and has no picture of their own, and
+// whilst nobody is. The question mark says the second on its own, so nothing is tinted red as well.
+static NSString *const kSignedInAvatarSymbolName = @"person.circle";
+static NSString *const kSignedOutAvatarSymbolName = @"person.crop.circle.badge.questionmark";
+
+// The fetch wants an image to fall back on, and it is only ever compared against what comes back.
+- (NSImage *)toolbarAvatarPlaceholder {
+    return [NSImage hierarchicalSymbolNamed:kSignedInAvatarSymbolName
+                                  inkHeight:kCCNToolbarSymbolInkHeight
+                                      color:NSColor.secondaryLabelColor
+                                description:NSLocalizedString(@"Account", @"Toolbar avatar")];
 }
 
 - (CCNLoginLogoutButtonAction)authenticateButtonLoggedOutStateAction {
@@ -740,22 +695,22 @@ static NSString *const kSearchSymbolName = @"waveform.badge.magnifyingglass";
 
 - (void)handleLogInSignupNotification:(NSNotification *)note {
     PFUser *user = note.object;
-    self.authenticateButton.loggedIn = YES;
     self.authenticateButton.actionHandler = self.authenticateButtonLoggedInStateAction;
 
     [self resetSegmentedControlToAvailable];
 
+    let placeholder = self.toolbarAvatarPlaceholder;
+
     @weakify(self);
-    [CCNUserManager.sharedManager avatarImageForUser:user withPlaceholderImage:self.toolbarAvatarPlaceholder completion:^(NSImage *fetchedImage) {
+    [CCNUserManager.sharedManager avatarImageForUser:user withPlaceholderImage:placeholder completion:^(NSImage *fetchedImage) {
         @strongify(self);
-        self.authenticateButton.image = fetchedImage;
+        [self showAvatarImage:fetchedImage orSymbolNamed:kSignedInAvatarSymbolName placeholder:placeholder];
     }];
 }
 
 - (void)handleLogOutNotification:(NSNotification *)note {
-    self.authenticateButton.loggedIn = NO;
     self.authenticateButton.actionHandler = self.authenticateButtonLoggedOutStateAction;
-    self.authenticateButton.image = self.loggedOutToolbarAvatar;
+    [self showAvatarSymbolNamed:kSignedOutAvatarSymbolName];
 
     [self resetSegmentedControlToAvailable];
 }

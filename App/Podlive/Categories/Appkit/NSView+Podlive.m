@@ -5,6 +5,7 @@
 
 #import <objc/runtime.h>
 #import "NSView+Podlive.h"
+#import "NSColor+Podlive.h"
 
 @implementation NSView (Podlive)
 

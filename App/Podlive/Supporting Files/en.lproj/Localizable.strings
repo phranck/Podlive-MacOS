@@ -374,3 +374,9 @@
 
 /* Player button */
 "Stop" = "Stop";
+
+/* Toolbar avatar */
+"Not signed in" = "Not signed in";
+
+/* Button Title */
+"Forgot Password" = "Forgot Password";

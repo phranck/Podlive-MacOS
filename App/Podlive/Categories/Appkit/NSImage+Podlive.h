@@ -66,6 +66,22 @@ NS_ASSUME_NONNULL_BEGIN
                                   description:(NSString *)description;
 
 /**
+ The same symbol drawn in one colour throughout, at a given height of mark.
+
+ For a symbol that has to survive being held back: every layer carries the same weight, so dimming the
+ lot leaves the mark whole rather than leaving only its brightest parts behind.
+
+ @param inkHeight   How tall the drawn mark is to be, in points.
+ @param color       The one colour it is drawn in.
+ @param description What the symbol shows, read out by VoiceOver.
+ @return The symbol, or nil when this system carries no symbol under that name.
+ */
++ (nullable NSImage *)monochromeSymbolNamed:(NSString *)symbolName
+                                  inkHeight:(CGFloat)inkHeight
+                                      color:(NSColor *)color
+                                description:(NSString *)description;
+
+/**
  A system symbol drawn in more than one colour.
 
  The colours are handed to the symbol's layers in order, so a symbol of two layers takes the first two.

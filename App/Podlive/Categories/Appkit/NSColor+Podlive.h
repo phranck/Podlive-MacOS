@@ -12,6 +12,19 @@
  */
 @interface NSColor (Podlive)
 
+// MARK: - Title bar
+
+/**
+ What lies behind the chosen segment of the filter, and behind the search field whilst it is open.
+
+ One colour for one meaning: a control carries it when it is showing something rather than offering it.
+ */
++ (NSColor *)toolbarSelectionColor;
+
+/** The lighter version of it that follows the pointer, so every control answers a hover the same way. */
++ (NSColor *)toolbarHoverColor;
+
+
 // MARK: - Account status
 
 /** The ring around the avatar whilst somebody is signed in. */
