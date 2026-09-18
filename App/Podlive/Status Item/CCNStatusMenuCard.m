@@ -35,6 +35,21 @@ static NSString *const kHoverAnimationKey = @"CCNStatusMenuCardHover";
 static const CGFloat kActionSymbolPointSize = 20.0;
 static const CGFloat kActionSymbolSpacing = 4.0;
 
+/**
+ How tall the symbol and the name stand in an action card.
+
+ Both are the heights SwiftUI gives them, measured by building beam's own card in an NSHostingView: a
+ symbol at 20 points comes out 25 tall and a name at the menu size less two comes out 15, which makes
+ the card 68 against the 92 it is wide.
+
+ AppKit is not the same. A symbol image asked for at 20 points measures 21 to 24 depending on which
+ symbol it is, and the app's own typeface is a point shorter than the system's at the same size, so the
+ cards came out between 63 and 66 tall and the three of them differed from one another. Stating both
+ heights is what makes every card the size beam's is.
+ */
+static const CGFloat kActionSymbolBoxHeight = 25.0;
+static const CGFloat kActionTitleBoxHeight = 15.0;
+
 // What an action card keeps above and below the pair it holds. Nothing at the sides: the name spans the
 // card and is centred in it, which is what leaves three of them room in the width of the panel.
 static const CGFloat kActionVerticalPadding = 12.0;
@@ -165,6 +180,12 @@ CGFloat CCNStatusMenuSecondaryFontSize(void) {
                                                                         weight:NSFontWeightRegular]] ?: symbol;
     symbolView.image.template = YES;
     symbolView.contentTintColor = NSColor.secondaryLabelColor;
+
+    // Drawn at the size it was asked for and left in the middle of its box, never fitted to it. The box
+    // is the same for all three cards whilst the symbols in them are not, which is what holds the cards
+    // to one height.
+    symbolView.imageScaling = NSImageScaleNone;
+    symbolView.imageAlignment = NSImageAlignCenter;
     self.symbolView = symbolView;
 
     let titleLabel = NSTextField.podliveLabel;
@@ -175,8 +196,8 @@ CGFloat CCNStatusMenuSecondaryFontSize(void) {
     titleLabel.stringValue = title;
     self.titleLabel = titleLabel;
 
-    [self addContentView:symbolView height:0.0];
-    [self addContentView:titleLabel height:0.0];
+    [self addContentView:symbolView height:kActionSymbolBoxHeight];
+    [self addContentView:titleLabel height:kActionTitleBoxHeight];
 
     // Over the material rather than in it, because a visual effect view mixes what is behind the window
     // and not what is drawn on top of it. Under the symbol and the name, which stay readable on it.
