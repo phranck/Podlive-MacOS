@@ -316,7 +316,6 @@ CCN_SINGLETON(sharedManager)
 
     for (PFObject *theObject in objects) {
         let theChannel = [CCNChannel channelWithObject:theObject];
-        [NSImage cacheImageInBackgroundWithURL:theChannel.coverartThumbnail200URL];
 
         if (theChannel.isLive) {
             [liveChannels addObject:theChannel];
@@ -324,6 +323,14 @@ CCN_SINGLETON(sharedManager)
         else {
             [offlineChannels addObject:theChannel];
         }
+    }
+
+    // Only the covers of what is live are fetched ahead, because that is the row the grid draws at the
+    // top and the one the menu bar panel shows. Everything else is fetched when it is drawn, which for
+    // a list of several hundred podcasts is the difference between a handful of requests and all of them
+    // on every refresh.
+    for (CCNChannel *liveChannel in liveChannels) {
+        [NSImage cacheImageInBackgroundWithURL:liveChannel.coverartThumbnail200URL];
     }
 
     // A failed request leaves the previous lists standing, because an empty grid says "there are no

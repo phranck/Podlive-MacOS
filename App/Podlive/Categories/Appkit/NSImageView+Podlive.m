@@ -62,21 +62,36 @@ static const NSTimeInterval kImageFadeDuration = 0.15;
     }];
 }
 
+// What this view was last asked to show. A grid reuses its views, so a request that comes back late
+// belongs to whatever podcast stood here before, and putting its cover up now would show the wrong one.
+static const void *kRequestedImageURLKey = &kRequestedImageURLKey;
+
 - (void)setImageFromURL:(NSURL *)imageURL placeholder:(NSImage *)placeholderImage animated:(BOOL)animated {
+    objc_setAssociatedObject(self, kRequestedImageURLKey, imageURL.absoluteString, OBJC_ASSOCIATION_COPY_NONATOMIC);
+
     if (!imageURL) {
         self.image = placeholderImage;
         return;
     }
+
+    let requested = imageURL.absoluteString;
 
     @weakify(self);
     [NSImage loadFromURL:imageURL
         placeholderImage:placeholderImage
          prefetchHandler:^(NSImage *cachedImage) {
              @strongify(self);
+             if (![self isStillWaitingFor:requested]) {
+                 return;
+             }
              self.image = cachedImage;
          }
          fetchCompletion:^(NSImage *fetchedImage, BOOL isCached) {
              @strongify(self);
+             if (![self isStillWaitingFor:requested]) {
+                 return;
+             }
+
              if (animated) {
                  [self ccn_fadeToImage:fetchedImage];
              }
@@ -84,6 +99,10 @@ static const NSTimeInterval kImageFadeDuration = 0.15;
                  self.image = fetchedImage;
              }
          }];
+}
+
+- (BOOL)isStillWaitingFor:(NSString *)imageURLString {
+    return [objc_getAssociatedObject(self, kRequestedImageURLKey) isEqualToString:imageURLString];
 }
 
 // Swapping the image in place would pop, so the view fades out, takes the new image whilst it is
