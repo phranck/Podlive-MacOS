@@ -32,9 +32,9 @@ static const CGFloat kControlEdgeLength = 26.0;
 static const CGFloat kRowSpacing = 10.0;
 
 // How thick a single bar is drawn here. The strip spans everything between the cover and the controls,
-// and the bars are a comb across it rather than a row of blocks. Wide enough to read as bars: the room
-// each one is given comes to about ten points, so this leaves a little over half of it as the gap.
-static const CGFloat kSpectrumBarWidth = 4.0;
+// and the bars are a comb across it rather than a row of blocks. The room each one is given comes to
+// about ten points, so this leaves a little under half of it as the gap.
+static const CGFloat kSpectrumBarWidth = 6.0;
 
 // How far the analyser is held off the top and the bottom of the row, so the bars read as a strip
 // inside it rather than as something filling it.
