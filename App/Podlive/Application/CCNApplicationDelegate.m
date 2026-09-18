@@ -3,6 +3,7 @@
 //  Copyright © 2017 cocoa:naut. All rights reserved.
 //
 
+@import CoreServices;
 @import UserNotifications;
 
 #import "CCNApplicationDelegate.h"
@@ -48,11 +49,7 @@ static const NSTimeInterval kTerminationTimeout = 3.0;
     // there inactive and refusing to come forward until something else had been in front in between.
     [self applyApplicationPresence];
 
-    // Put back the way it was left. Somebody who closed the window and quit wants Podlive in the menu
-    // bar, not a window in front of what they were doing.
-    if (NSUserDefaults.standardUserDefaults.mainWindowWasOpen) {
-        [self populateMainWindow];
-    }
+    [self openTheWindowIfItBelongsOnScreen];
 
     [NSNotificationCenter.defaultCenter addObserver:self
                                            selector:@selector(applyApplicationPresence)
@@ -275,6 +272,38 @@ didReceiveNotificationResponse:(UNNotificationResponse *)response
 }
 
 // MARK: - Setup
+
+/**
+ Opens the window where it was open when Podlive last quit, unless this is a login.
+
+ Two things decide it. Somebody who closed the window and quit wants Podlive in the menu bar rather than
+ a window in front of what they are doing, which is what the stored state answers. And a launch at login
+ opens nothing at all, whatever was stored: nobody logs in to be handed a window, and the app is in the
+ menu bar waiting either way.
+
+ What is opened comes forward, which is what an application does when somebody asks for it. Without that
+ the window stood there belonging to an application nobody had activated, and where Podlive lives in the
+ menu bar alone a click on it does not put that right the way it would for an ordinary application.
+ */
+- (void)openTheWindowIfItBelongsOnScreen {
+    if (!NSUserDefaults.standardUserDefaults.mainWindowWasOpen || [self wasLaunchedAtLogin]) {
+        return;
+    }
+
+    [self populateMainWindow];
+    [NSApp activate];
+}
+
+// Whether macOS started Podlive because somebody logged in rather than because they asked for it. The
+// event that starts an application says so, and it is the only place it is said.
+- (BOOL)wasLaunchedAtLogin {
+    let event = NSAppleEventManager.sharedAppleEventManager.currentAppleEvent;
+    if (event.eventClass != kCoreEventClass || event.eventID != kAEOpenApplication) {
+        return NO;
+    }
+
+    return ([event paramDescriptorForKeyword:keyAEPropData].enumCodeValue == keyAELaunchedAsLogInItem);
+}
 
 /**
  Puts Podlive where the settings say it belongs.
