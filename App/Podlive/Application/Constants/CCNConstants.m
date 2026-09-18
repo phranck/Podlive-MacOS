@@ -100,9 +100,15 @@ const CGFloat kCCNCornerRadius       = kWindowCornerRadiusOnTwentySeven - kGridE
 
 // AppKit answers for itself from macOS 27. The two figures below are for the versions that cannot be
 // asked and have to be read off a machine running each of them.
+
+// Read on macOS 26.6.2 (build 25G83) through -[NSWindow _cornerRadius]. That version rounds a window
+// with a toolbar far harder than one without: 16 for a plain titled window, 26 for one carrying a
+// toolbar, unified or not. Podlive's window carries a unified toolbar, so 26 is the figure it takes.
 //
-// TODO: replace the macOS 26 figure with what a machine running it reports.
-static const CGFloat kWindowCornerRadiusOnTwentySix   = kWindowCornerRadiusOnTwentySeven;
+// What is drawn reaches further than that, 31.5 against 26, because the curve is continuous rather than
+// a quarter circle. The radius is what the concentric arithmetic here is built on, so it is the radius
+// that is written down, the same reading the figure below and the public API on macOS 27 both give.
+static const CGFloat kWindowCornerRadiusOnTwentySix   = 26.0;
 
 // Read on macOS 15.7.7 (build 24G720) through -[NSWindow _cornerRadius], and the same for a plain
 // window, one with a toolbar and one with a unified toolbar. That private reading is what the public
