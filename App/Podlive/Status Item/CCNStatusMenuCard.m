@@ -24,8 +24,9 @@ const CGFloat kCCNStatusMenuInnerCornerRadius = kCardCornerRadius - kCardPadding
 static const CGFloat kHoverScale = 1.04;
 static const NSTimeInterval kHoverDuration = 0.15;
 
-// The veil laid over a card whilst the pointer rests on it, on top of the material it already carries.
-static const CGFloat kHoverVeilAlpha = 0.04;
+// The colour a card is filled with whilst the pointer rests on it is the one the system marks a chosen
+// row in, which follows the accent colour set in System Settings. A veil of white was all but invisible
+// against the material the card already carries.
 
 // What the growing and shrinking is held under, so a card caught half way is taken up from where it is.
 static NSString *const kHoverAnimationKey = @"CCNStatusMenuCardHover";
@@ -178,14 +179,14 @@ CGFloat CCNStatusMenuSecondaryFontSize(void) {
     [self addContentView:titleLabel height:0.0];
 
     // Over the material rather than in it, because a visual effect view mixes what is behind the window
-    // and not what is drawn on top of it.
+    // and not what is drawn on top of it. Under the symbol and the name, which stay readable on it.
     let hoverVeil = NSView.new;
     hoverVeil.translatesAutoresizingMaskIntoConstraints = NO;
     hoverVeil.wantsLayer = YES;
-    hoverVeil.layer.backgroundColor = [NSColor.whiteColor colorWithAlphaComponent:kHoverVeilAlpha].CGColor;
+    hoverVeil.layer.backgroundColor = NSColor.selectedContentBackgroundColor.CGColor;
     hoverVeil.alphaValue = 0.0;
     self.hoverVeil = hoverVeil;
-    [self addSubview:hoverVeil];
+    [self addSubview:hoverVeil positioned:NSWindowBelow relativeTo:self.contentStack];
 
     [NSLayoutConstraint activateConstraints:@[
         [hoverVeil.topAnchor constraintEqualToAnchor:self.topAnchor],
@@ -244,7 +245,7 @@ CGFloat CCNStatusMenuSecondaryFontSize(void) {
 
     _highlighted = highlighted;
 
-    let mark = (highlighted ? NSColor.labelColor : NSColor.secondaryLabelColor);
+    let mark = (highlighted ? NSColor.selectedMenuItemTextColor : NSColor.secondaryLabelColor);
     self.symbolView.contentTintColor = mark;
     self.titleLabel.textColor = mark;
 

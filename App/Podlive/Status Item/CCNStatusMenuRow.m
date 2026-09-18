@@ -34,6 +34,10 @@ static const CGFloat kCoverEdgeLength = kChannelRowHeight - (2 * kRowPadding);
 // The mark beside the listener figure, drawn at the size the wording beside it is set in.
 static const CGFloat kListenerSymbolPointSize = 10.0;
 
+// How much of the selected wording the quieter lines keep whilst a row is marked. They are still the
+// quieter lines, and dropping them to the secondary colour over the accent makes them unreadable.
+static const CGFloat kSecondaryOnSelectionAlpha = 0.8;
+
 // The sizes come from the menu the panel hangs off, through CCNStatusMenuFontSize().
 
 
@@ -105,10 +109,10 @@ static const CGFloat kListenerSymbolPointSize = 10.0;
         return;
     }
 
-    // The colour the system uses for something chosen in a list that is not the focus of the window,
-    // which is what a row under the pointer is. Rounded by the card's own corner less the distance the
-    // card holds it away from that corner, so the two curves keep the same gap the whole way round.
-    [NSColor.unemphasizedSelectedContentBackgroundColor setFill];
+    // The colour the system marks a chosen row in, which follows whatever accent colour is set in
+    // System Settings. Rounded by the card's own corner less the distance the card holds it away from
+    // that corner, so the two curves keep the same gap the whole way round.
+    [NSColor.selectedContentBackgroundColor setFill];
     [[NSBezierPath bezierPathWithRoundedRect:self.bounds
                                     xRadius:kCCNStatusMenuInnerCornerRadius
                                     yRadius:kCCNStatusMenuInnerCornerRadius] fill];
@@ -123,6 +127,14 @@ static const CGFloat kListenerSymbolPointSize = 10.0;
 
     _highlighted = highlighted;
     [self setNeedsDisplay:YES];
+    [self highlightingDidChange];
+}
+
+// MARK: - For subclasses
+
+// What a row holds has to be recoloured when the fill behind it changes, and only the row knows what it
+// holds.
+- (void)highlightingDidChange {
 }
 
 @end
@@ -136,6 +148,7 @@ static const CGFloat kListenerSymbolPointSize = 10.0;
 @property (nonatomic, strong) NSTextField *nameLabel;
 @property (nonatomic, strong) NSTextField *creatorLabel;
 @property (nonatomic, strong) NSTextField *listenerLabel;
+@property (nonatomic, strong) NSImageView *listenerSymbolView;
 @end
 
 @implementation CCNStatusMenuChannelRow
@@ -189,7 +202,7 @@ static const CGFloat kListenerSymbolPointSize = 10.0;
                         [NSImageSymbolConfiguration configurationWithPointSize:kListenerSymbolPointSize
                                                                         weight:NSFontWeightRegular]] ?: listenerSymbol;
     symbolView.image.template = YES;
-    symbolView.contentTintColor = NSColor.secondaryLabelColor;
+    self.listenerSymbolView = symbolView;
     [self addSubview:symbolView];
 
     let listenerLabel = NSTextField.podliveLabel;
@@ -200,6 +213,7 @@ static const CGFloat kListenerSymbolPointSize = 10.0;
     [self addSubview:listenerLabel];
 
     [self updateListenerCount];
+    [self updateColors];
 
     [NSLayoutConstraint activateConstraints:@[
         [coverView.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:kRowPadding],
@@ -256,10 +270,33 @@ static const CGFloat kListenerSymbolPointSize = 10.0;
     }
 
     _playing = playing;
-    self.nameLabel.textColor = (playing ? NSColor.controlAccentColor : NSColor.controlTextColor);
+    [self updateColors];
+}
+
+- (void)highlightingDidChange {
+    [self updateColors];
 }
 
 // MARK: - Private
+
+// A marked row is filled with the accent colour, so everything on it takes the colour the system writes
+// on that fill. The mark a podcast carries whilst it is playing gives way to it: the accent name would
+// disappear into the accent fill, and a row under the pointer is being looked at rather than listened
+// for.
+- (void)updateColors {
+    let highlighted = self.isHighlighted;
+
+    self.nameLabel.textColor = (highlighted
+                                ? NSColor.selectedMenuItemTextColor
+                                : (self.isPlaying ? NSColor.controlAccentColor : NSColor.controlTextColor));
+
+    let quieter = (highlighted
+                   ? [NSColor.selectedMenuItemTextColor colorWithAlphaComponent:kSecondaryOnSelectionAlpha]
+                   : NSColor.secondaryLabelColor);
+    self.creatorLabel.textColor = quieter;
+    self.listenerLabel.textColor = quieter;
+    self.listenerSymbolView.contentTintColor = quieter;
+}
 
 - (void)updateListenerCount {
     self.listenerLabel.stringValue = [NSString stringWithFormat:@"%li", (long)self.channel.listenerCount];
@@ -270,7 +307,15 @@ static const CGFloat kListenerSymbolPointSize = 10.0;
 
 // MARK: - CCNStatusMenuActionRow
 
+@interface CCNStatusMenuActionRow ()
+@property (nonatomic, strong) NSTextField *titleLabel;
+@end
+
 @implementation CCNStatusMenuActionRow
+
+- (void)highlightingDidChange {
+    self.titleLabel.textColor = (self.isHighlighted ? NSColor.selectedMenuItemTextColor : NSColor.controlTextColor);
+}
 
 + (instancetype)rowWithTitle:(NSString *)title {
     CCNStatusMenuActionRow *row = CCNStatusMenuActionRow.new;
@@ -285,6 +330,7 @@ static const CGFloat kListenerSymbolPointSize = 10.0;
     titleLabel.textColor = NSColor.controlTextColor;
     titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
     titleLabel.stringValue = title;
+    self.titleLabel = titleLabel;
     [self addSubview:titleLabel];
 
     [NSLayoutConstraint activateConstraints:@[
