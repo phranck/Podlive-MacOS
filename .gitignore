@@ -78,3 +78,8 @@ App/Carthage/Checkouts
 .compile
 compile_commands.json
 buildServer.json
+
+# Local tooling and what the screenshot run produces
+.cache/
+default.profraw
+Screenshots/raw/

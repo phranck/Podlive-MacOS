@@ -7,6 +7,7 @@
 @import UserNotifications;
 
 #import "CCNApplicationDelegate.h"
+#import "CCNChannelGridFlowLayout.h"
 #import "CCNApplicationViewController.h"
 #import "CCNNotificationCoordinator.h"
 #import "CCNNotificationSound.h"
@@ -32,6 +33,61 @@ static const NSTimeInterval kTerminationTimeout = 3.0;
 // Held for as long as the app runs, because letting go of it takes the item out of the menu bar.
 @property (nonatomic, strong) CCNStatusItemController *statusItemController;
 @end
+
+
+#if DEBUG
+#pragma mark - Screenshot session
+
+// Temporary only in the sense that it never ships: the whole block is Debug and only runs when the app
+// is launched with -CCNCaptureShots YES, which is what Scripts/screenshots/capture.py does. It puts the
+// app into each state a store picture is made from and waits, between them, for the picture to be taken.
+//
+// The two sides talk over standard output and a signal. A file would be easier and does not work,
+// because this app is sandboxed: it cannot write where another process may read it.
+static volatile sig_atomic_t _shotWasTaken = 0;
+
+static void CCNListenForTheShutter(void) {
+    signal(SIGUSR1, SIG_IGN);
+
+    let source = dispatch_source_create(DISPATCH_SOURCE_TYPE_SIGNAL, SIGUSR1, 0, dispatch_get_main_queue());
+    dispatch_source_set_event_handler(source, ^{ _shotWasTaken = 1; });
+    dispatch_resume(source);
+}
+
+static void CCNSpin(NSTimeInterval seconds) {
+    let deadline = [NSDate dateWithTimeIntervalSinceNow:seconds];
+    while (deadline.timeIntervalSinceNow > 0) {
+        [NSRunLoop.currentRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
+    }
+}
+
+static void CCNAnnounceShot(NSString *state, NSInteger windowNumber) {
+    _shotWasTaken = 0;
+
+    fprintf(stdout, "CCNSHOT %s %ld\n", state.UTF8String, (long)windowNumber);
+    fflush(stdout);
+
+    // The run loop keeps turning whilst the picture is taken, because a window that stops drawing is
+    // caught mid animation.
+    let deadline = [NSDate dateWithTimeIntervalSinceNow:30.0];
+    while (!_shotWasTaken && deadline.timeIntervalSinceNow > 0) {
+        [NSRunLoop.currentRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
+    }
+}
+
+// A covered window hands back whatever was last composited into it, so every window is lifted and given
+// a moment to draw before the shutter.
+static void CCNShowThenAnnounce(NSWindow *window, NSString *state) {
+    [NSApp activateIgnoringOtherApps:YES];
+    [window orderFrontRegardless];
+    [window makeKeyWindow];
+    [window displayIfNeeded];
+    CCNSpin(1.2);
+
+    CCNAnnounceShot(state, window.windowNumber);
+}
+#endif
+
 
 // MARK: - AppDelegate
 
@@ -65,7 +121,171 @@ static const NSTimeInterval kTerminationTimeout = 3.0;
     // The silent pushes stay subscribed for now so the two can be compared whilst LiveQuery is on
     // trial. Both routes end in the same notifications, so a duplicate costs one extra refresh.
     [PFPush subscribeToChannelInBackground:CCNParseRealtimeNotifications];
+
+#if DEBUG
+    if ([NSUserDefaults.standardUserDefaults boolForKey:@"CCNCaptureShots"]) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            [self runShotSession];
+        });
+    }
+#endif
 }
+
+#if DEBUG
+// Every state the store pictures are made from, in one run. What differs between runs, the appearance
+// and the greyscale setting, arrives as launch arguments, so nothing here writes into the settings.
+- (void)runShotSession {
+    CCNListenForTheShutter();
+
+    [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+    [NSApp activateIgnoringOtherApps:YES];
+    [self populateMainWindow];
+
+    // Five podcasts across: five of 156 points, four gaps of 16, and the grid's own inset of 10 either
+    // side. The numbers come from CCNChannelGridFlowLayout.
+    let size = NSMakeSize((5 * 156.0) + (4 * 16.0) + (2 * 10.0), 860.0);
+    let screen = NSScreen.mainScreen.visibleFrame;
+    [self.window setFrame:NSMakeRect(NSMidX(screen) - size.width / 2, NSMidY(screen) - size.height / 2, size.width, size.height)
+                  display:YES];
+    [self.window makeKeyAndOrderFront:nil];
+
+    let prefix = [NSUserDefaults.standardUserDefaults stringForKey:@"CCNShotPrefix"] ?: @"shot";
+
+    // The podcasts are asked for and waited on. A fixed delay photographs an empty grid on a cold start.
+    __block BOOL channelsArrived = NO;
+    [CCNChannelManager.sharedManager updateWithCompletion:^{ channelsArrived = YES; }];
+
+    let deadline = [NSDate dateWithTimeIntervalSinceNow:60.0];
+    while (!channelsArrived && deadline.timeIntervalSinceNow > 0) {
+        [NSRunLoop.currentRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.2]];
+    }
+
+    fprintf(stdout, "CCNSHOT-INFO server %s channels %lu live %lu\n",
+            CCNConstants.parseServerUrl.UTF8String,
+            (unsigned long)[CCNChannelManager.sharedManager channelsForCurrentFilterCriteria].count,
+            (unsigned long)CCNChannelManager.sharedManager.liveChannels.count);
+    fflush(stdout);
+
+    // The covers arrive one request at a time after the list does.
+    CCNSpin(8.0);
+
+    CCNShowThenAnnounce(self.window, [prefix stringByAppendingString:@"-grid"]);
+
+    [self shotDetailView:prefix];
+    [self shotPlayer:prefix];
+    [self shotInactiveWindow:prefix];
+    [self shotPanel:prefix];
+    [self shotSettings:prefix];
+
+    [CCNPlayer.sharedInstance stop];
+    exit(0);
+}
+
+// One podcast opened up, which is the path a click on a cover takes.
+- (void)shotDetailView:(NSString *)prefix {
+    id grid = [self.appViewController valueForKey:@"gridViewController"];
+    NSCollectionView *collectionView = [grid valueForKey:@"collectionView"];
+    if (!collectionView || collectionView.numberOfSections == 0) {
+        return;
+    }
+
+    let indexPath = [NSIndexPath indexPathForItem:0 inSection:0];
+    [collectionView selectItemsAtIndexPaths:[NSSet setWithObject:indexPath] scrollPosition:NSCollectionViewScrollPositionTop];
+    [(id<NSCollectionViewDelegate>)grid collectionView:collectionView didSelectItemsAtIndexPaths:[NSSet setWithObject:indexPath]];
+    CCNSpin(3.0);
+
+    // Temporary, for the report that the offline heading stands in the middle of an opened live
+    // podcast: the three frames that decide where each of them lands.
+    {
+        let layout = collectionView.collectionViewLayout;
+        let selected = [layout layoutAttributesForItemAtIndexPath:indexPath];
+        let offlineHeader = [layout layoutAttributesForSupplementaryViewOfKind:NSCollectionElementKindSectionHeader
+                                                                  atIndexPath:[NSIndexPath indexPathForItem:0 inSection:1]];
+        let detail = [layout layoutAttributesForSupplementaryViewOfKind:CCNCollectionElementKindItemDetail atIndexPath:indexPath];
+        fprintf(stdout, "CCNSHOT-INFO selected %s | offline header %s (zIndex %ld) | detail %s (zIndex %ld)\n",
+                NSStringFromRect(selected.frame).UTF8String,
+                NSStringFromRect(offlineHeader.frame).UTF8String, (long)offlineHeader.zIndex,
+                NSStringFromRect(detail.frame).UTF8String, (long)detail.zIndex);
+        fflush(stdout);
+    }
+
+    CCNShowThenAnnounce(self.window, [prefix stringByAppendingString:@"-detail"]);
+
+    [grid performSelector:@selector(collapseOpenDetailView)];
+    CCNSpin(1.5);
+}
+
+// The bar, with the sound all the way down. The analyser still moves, because it watches the sound
+// before the volume reaches it.
+- (void)shotPlayer:(NSString *)prefix {
+    let live = CCNChannelManager.sharedManager.liveChannels.firstObject;
+    if (!live) {
+        return;
+    }
+
+    CCNPlayer.sharedInstance.volume = 0.0;
+    [CCNPlayer.sharedInstance setupPlayerWithChannel:live];
+    CCNSpin(14.0);
+    CCNPlayer.sharedInstance.volume = 0.0;
+
+    CCNShowThenAnnounce(self.window, [prefix stringByAppendingString:@"-player"]);
+}
+
+// What the greyscale setting does shows only whilst the window is not the one in use, so a second
+// window takes the focus and sits in a corner rather than over the picture.
+- (void)shotInactiveWindow:(NSString *)prefix {
+    if (!NSUserDefaults.standardUserDefaults.desaturatesWhenWindowIsInactive) {
+        return;
+    }
+
+    let corner = NSScreen.mainScreen.visibleFrame;
+    let helper = [[NSWindow alloc] initWithContentRect:NSMakeRect(NSMinX(corner) + 4, NSMinY(corner) + 4, 60, 40)
+                                             styleMask:NSWindowStyleMaskTitled
+                                               backing:NSBackingStoreBuffered
+                                                 defer:NO];
+    [helper makeKeyAndOrderFront:nil];
+    CCNSpin(2.0);
+
+    // Lifted but never made key, because being out of use is the whole point of this picture.
+    [self.window orderFrontRegardless];
+    CCNSpin(1.0);
+    CCNAnnounceShot([prefix stringByAppendingString:@"-greyscale"], self.window.windowNumber);
+
+    [helper close];
+    [self.window makeKeyAndOrderFront:nil];
+    CCNSpin(1.0);
+}
+
+- (void)shotPanel:(NSString *)prefix {
+    if (!self.statusItemController) {
+        return;
+    }
+
+    [self.statusItemController performSelector:@selector(toggleThePanel:) withObject:nil];
+    CCNSpin(2.5);
+
+    for (NSWindow *window in NSApp.windows) {
+        if ([window.className containsString:@"StatusMenuPanel"] && window.isVisible) {
+            CCNShowThenAnnounce(window, [prefix stringByAppendingString:@"-panel"]);
+        }
+    }
+
+    [self.statusItemController performSelector:@selector(toggleThePanel:) withObject:nil];
+    CCNSpin(1.0);
+}
+
+- (void)shotSettings:(NSString *)prefix {
+    [self populatePreferencesWindow:nil];
+    CCNSpin(3.0);
+
+    for (NSWindow *window in NSApp.windows) {
+        if ([window.className containsString:@"Preferences"]) {
+            CCNShowThenAnnounce(window, [prefix stringByAppendingString:@"-settings"]);
+            return;
+        }
+    }
+}
+#endif
 
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender {
     __block BOOL didReply = NO;

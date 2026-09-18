@@ -9,7 +9,7 @@
 
 // How many podcasts may stand in a row at the very most. The window's greatest width follows from this
 // and from the grid's own measurements, so widening the app is a matter of this one number.
-#define MAX_WINDOW_WIDTH_IN_GRIDITEMS 7
+#define MAX_WINDOW_WIDTH_IN_GRIDITEMS 8
 
 /**
  Where Podlive shows itself on the Mac.
