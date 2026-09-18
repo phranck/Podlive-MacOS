@@ -9,6 +9,11 @@
 // as a solid block, without any of them becoming a hair.
 static const CGFloat kBarSpacingShare = 0.1;
 
+// How much further a band drawn from the middle reaches than half the row. Its two halves add up to
+// more than the row is tall, so a loud passage fills it and is then held at its edges, which is what
+// makes the quiet passages in between visible at all.
+static const CGFloat kMiddleReachShare = 1.3;
+
 // The narrowest room a bar is given before the row starts showing fewer of them. Sixteen bands in the
 // width the player bar has come to six points each; in the strip beside the mini player they would come
 // to three, which reads as a texture rather than as a row of bars.
@@ -104,14 +109,15 @@ static const CGFloat kPeakMarkOpacity = 0.95;
     // From the middle a band reaches half as far in each direction, so a full deflection still fills the
     // row and the two ways of drawing it can be held against one another.
     let fromTheMiddle = (self.style == CCNSpectrumStyleFromTheMiddle);
-    let reach = (fromTheMiddle ? height / 2 : height);
+    let reach = (fromTheMiddle ? (height / 2) * kMiddleReachShare : height);
+    let furthest = (fromTheMiddle ? height / 2 : height);
 
     for (NSUInteger index = 0; index < count; index++) {
         let left = NSMinX(self.bounds) + (index * slot) + ((slot - width) / 2);
         let level = MIN(MAX(bands[index].doubleValue, 0.0), 1.0);
 
-        // Half a bar out of the middle, or a whole one off the floor.
-        let barReach = MAX(level * reach, kRestingHeight / (fromTheMiddle ? 2 : 1));
+        // Half a bar out of the middle, or a whole one off the floor, and never past the edge of the row.
+        let barReach = MIN(MAX(level * reach, kRestingHeight / (fromTheMiddle ? 2 : 1)), furthest);
         let barHeight = (fromTheMiddle ? barReach * 2 : barReach);
         let barBottom = (fromTheMiddle ? NSMidY(self.bounds) - barReach : NSMinY(self.bounds));
 
@@ -121,7 +127,7 @@ static const CGFloat kPeakMarkOpacity = 0.95;
         [[NSBezierPath bezierPathWithRoundedRect:bar xRadius:radius yRadius:MIN(radius, barHeight / 2)] fill];
 
         let peak = (index < self.peaks.count ? self.peaks[index].doubleValue : 0.0);
-        let markReach = MIN(peak * reach, reach - kPeakMarkHeight);
+        let markReach = MIN(peak * reach, furthest - kPeakMarkHeight);
         if (markReach < barReach + kPeakMarkClearance) {
             continue;
         }

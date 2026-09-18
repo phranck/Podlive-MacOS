@@ -23,6 +23,9 @@ static const CGFloat kForegroundStrength = 0.92;
 // behind the filled part rather than as a second mark.
 static const CGFloat kTrackStrength = 0.30;
 
+// How bright the colour is taken when it has to be seen against itself.
+static const CGFloat kBrightTintBrightness = 0.92;
+
 
 @interface CCNPlayerTint ()
 @property (nullable, nonatomic, strong) NSColor *coverColor;
@@ -78,6 +81,25 @@ CCN_SINGLETON(sharedTint)
         case CCNPlayerTintModeSystem:
             return NSColor.controlAccentColor;
     }
+}
+
+// Bright enough to stand on a surface of the same colour, and still the same colour: the hue is kept,
+// the colour in it is kept, and only the brightness is taken to where it reads.
+- (NSColor *)brightColor {
+    let tint = self.color;
+    if (!tint) {
+        return nil;
+    }
+
+    let color = [tint colorUsingColorSpace:NSColorSpace.sRGBColorSpace] ?: tint;
+
+    CGFloat hue = 0.0;
+    CGFloat saturation = 0.0;
+    CGFloat brightness = 0.0;
+    CGFloat alpha = 0.0;
+    [color getHue:&hue saturation:&saturation brightness:&brightness alpha:&alpha];
+
+    return [NSColor colorWithHue:hue saturation:saturation brightness:kBrightTintBrightness alpha:1.0];
 }
 
 // Untinted, the bar keeps the colours it has always drawn in. Tinted, everything on it is one mark in

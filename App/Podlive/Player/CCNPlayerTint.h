@@ -24,6 +24,14 @@
  */
 @property (nullable, nonatomic, readonly) NSColor *color;
 
+/**
+ The same colour, lifted until it reads on a surface wearing it.
+
+ What the menu bar panel draws its analyser in: the card there carries the tint as a wash, and bars in
+ the very same colour are bars nobody can see. Nil where there is no tint.
+ */
+@property (nullable, nonatomic, readonly) NSColor *brightColor;
+
 /** What every label, symbol and control in the bar is drawn in, so it reads on whatever is behind it. */
 @property (nonnull, nonatomic, readonly) NSColor *foregroundColor;
 

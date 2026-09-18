@@ -110,9 +110,9 @@ static const CGFloat kSpectrumInset = 6.0;
     spectrumView.barWidth = kSpectrumBarWidth;
     spectrumView.style = NSUserDefaults.standardUserDefaults.spectrumStyle;
 
-    // The colour of what is playing itself, not the colour that reads on it. The card carries that
-    // colour lightly, so the bars are what shows it.
-    spectrumView.tintColor = (tint.color ?: NSColor.controlTextColor);
+    // The colour of what is playing, taken to a brightness that stands on the card behind it. The card
+    // wears the same colour as a wash, and bars in the very same colour are bars nobody can see.
+    spectrumView.tintColor = (tint.brightColor ?: NSColor.controlTextColor);
     self.spectrumView = spectrumView;
     [self addSubview:spectrumView];
 
