@@ -285,9 +285,22 @@ didReceiveNotificationResponse:(UNNotificationResponse *)response
 - (void)applyApplicationPresence {
     let presence = NSUserDefaults.standardUserDefaults.applicationPresence;
 
-    [NSApp setActivationPolicy:(presence == CCNApplicationPresenceMenuBar
-                                ? NSApplicationActivationPolicyAccessory
-                                : NSApplicationActivationPolicyRegular)];
+    let wantedPolicy = (presence == CCNApplicationPresenceMenuBar
+                        ? NSApplicationActivationPolicyAccessory
+                        : NSApplicationActivationPolicyRegular);
+
+    // Only where it actually changes. Asking for the policy the app already has still takes it out of
+    // the running order and puts it back, which at launch leaves the window standing there inactive and
+    // refusing to come forward until something else has been in front in between.
+    if (NSApp.activationPolicy != wantedPolicy) {
+        [NSApp setActivationPolicy:wantedPolicy];
+
+        // An app that has just become one with a Dock icon has no place in the running order yet, and
+        // whatever window it has open is behind everything until it is given one.
+        if (wantedPolicy == NSApplicationActivationPolicyRegular) {
+            [NSApp activate];
+        }
+    }
 
     let wantsMenuBarItem = (presence != CCNApplicationPresenceDock);
     if (wantsMenuBarItem && !self.statusItemController) {
