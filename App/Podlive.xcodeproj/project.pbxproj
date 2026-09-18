@@ -30,15 +30,6 @@
 		FD34550A21D66D0300014909 /* Cartfile in Resources */ = {isa = PBXBuildFile; fileRef = FD34550921D66D0300014909 /* Cartfile */; };
 		FD34550F21D6770900014909 /* LWNavigationController.m in Sources */ = {isa = PBXBuildFile; fileRef = FD34550E21D6770900014909 /* LWNavigationController.m */; };
 		FD34551521D6771800014909 /* LWPreferencesWindowController.m in Sources */ = {isa = PBXBuildFile; fileRef = FD34551121D6771800014909 /* LWPreferencesWindowController.m */; };
-		FD34553621D67B1C00014909 /* EXTSelectorChecking.m in Sources */ = {isa = PBXBuildFile; fileRef = FD34552121D67B1C00014909 /* EXTSelectorChecking.m */; };
-		FD34553721D67B1C00014909 /* EXTConcreteProtocol.m in Sources */ = {isa = PBXBuildFile; fileRef = FD34552421D67B1C00014909 /* EXTConcreteProtocol.m */; };
-		FD34553821D67B1C00014909 /* EXTScope.m in Sources */ = {isa = PBXBuildFile; fileRef = FD34552921D67B1C00014909 /* EXTScope.m */; };
-		FD34553921D67B1C00014909 /* EXTRuntimeExtensions.m in Sources */ = {isa = PBXBuildFile; fileRef = FD34552A21D67B1C00014909 /* EXTRuntimeExtensions.m */; settings = {COMPILER_FLAGS = "-Wno-format -Wno-gnu-folding-constant"; }; };
-		FD34553A21D67B1C00014909 /* EXTADT.m in Sources */ = {isa = PBXBuildFile; fileRef = FD34552B21D67B1C00014909 /* EXTADT.m */; };
-		FD34553B21D67B1C00014909 /* NSInvocation+EXT.m in Sources */ = {isa = PBXBuildFile; fileRef = FD34552C21D67B1C00014909 /* NSInvocation+EXT.m */; };
-		FD34553C21D67B1C00014909 /* EXTSafeCategory.m in Sources */ = {isa = PBXBuildFile; fileRef = FD34552D21D67B1C00014909 /* EXTSafeCategory.m */; };
-		FD34553D21D67B1C00014909 /* NSMethodSignature+EXT.m in Sources */ = {isa = PBXBuildFile; fileRef = FD34552F21D67B1C00014909 /* NSMethodSignature+EXT.m */; };
-		FD34553E21D67B1C00014909 /* EXTNil.m in Sources */ = {isa = PBXBuildFile; fileRef = FD34553321D67B1C00014909 /* EXTNil.m */; };
 		FD4BF7E61EDC1E9B00BC15E9 /* LWPlayerVolumeControl.m in Sources */ = {isa = PBXBuildFile; fileRef = FD859FED1E9410420089CD34 /* LWPlayerVolumeControl.m */; };
 		FD4BF7E71EDC1E9B00BC15E9 /* LWChannelGridItemDetailView.m in Sources */ = {isa = PBXBuildFile; fileRef = FD4C672B1E7FF6A2001F012E /* LWChannelGridItemDetailView.m */; };
 		FD4BF7E91EDC1E9B00BC15E9 /* LWUserInfoViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = FD5FEE761E83B251002AC2A7 /* LWUserInfoViewController.m */; };
@@ -119,13 +110,16 @@
 		139397E2ED8FFACEF8DF20EC /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		168B789D7A0A61CA6849F170 /* LWPreferencesAppearance.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LWPreferencesAppearance.m; sourceTree = "<group>"; };
 		18629F9444499AF643D70418 /* Player Views/LWScrollingLabel.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = "Player Views/LWScrollingLabel.m"; sourceTree = "<group>"; };
+		190F42B69FD67F5A855BE0E7 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = text; name = README.md; path = Podlive/Vendor/libextobjc/README.md; sourceTree = SOURCE_ROOT; };
 		27749F07BD7C7061326E6822 /* LWStatusItemController.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LWStatusItemController.m; sourceTree = "<group>"; };
 		35C4C7B460BE709A5F91838A /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.0.sdk/System/Library/Frameworks/Cocoa.framework; sourceTree = DEVELOPER_DIR; };
 		3B16AEC48C0D5260506F2B9E /* LWStatusItemController.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = LWStatusItemController.h; sourceTree = "<group>"; };
 		3BDA8CB830959E95DA4CB6C6 /* LWPlayerTint.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = LWPlayerTint.h; sourceTree = "<group>"; };
 		478389AFB1A859C203018D71 /* LWPlayerTint.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LWPlayerTint.m; sourceTree = "<group>"; };
+		47954791A5F49BDB7B6CCDF1 /* EXTScope.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = EXTScope.h; path = Podlive/Vendor/libextobjc/EXTScope.h; sourceTree = SOURCE_ROOT; };
 		484548D85F02CD6D842A080F /* LWAudioStream.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LWAudioStream.m; sourceTree = "<group>"; };
 		489740AD5248F6670E28CD90 /* LWStatusMenuRow.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = LWStatusMenuRow.h; sourceTree = "<group>"; };
+		4B744150989E414D1893B8B8 /* metamacros.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = metamacros.h; path = Podlive/Vendor/libextobjc/metamacros.h; sourceTree = SOURCE_ROOT; };
 		5899B2BAB773C17958563859 /* PodliveNotificationService.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PodliveNotificationService.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		5A672D8BB439276259BD63A3 /* LWStatusMenuPanel.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = LWStatusMenuPanel.h; sourceTree = "<group>"; };
 		60483580395F805CD07D37F6 /* LWPreferencesAppearance.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = LWPreferencesAppearance.h; sourceTree = "<group>"; };
@@ -139,6 +133,7 @@
 		B0D5C33EE6D8F54E9F1B1E61 /* LWStatusMenuRow.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LWStatusMenuRow.m; sourceTree = "<group>"; };
 		B4C3420ADCCBACDB0DBBAF3F /* LWToolbarSymbolView.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = LWToolbarSymbolView.h; sourceTree = "<group>"; };
 		B4EA33A2F077FA0A3FC522C4 /* Notification Sounds */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder; path = "Notification Sounds"; sourceTree = "<group>"; };
+		B9DA4CFCB387166CF9CE03AC /* LICENSE.md */ = {isa = PBXFileReference; lastKnownFileType = text; name = LICENSE.md; path = Podlive/Vendor/libextobjc/LICENSE.md; sourceTree = SOURCE_ROOT; };
 		BA28E1D16D0E70B50F60E5B4 /* LWContentUnavailableView.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = LWContentUnavailableView.h; sourceTree = "<group>"; };
 		C3E801BE11B519A613746B22 /* Player Views/LWSpectrumView.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = "Player Views/LWSpectrumView.m"; sourceTree = "<group>"; };
 		C7F64D3C9E9FAF7543A9A7A1 /* LWSegmentedControl.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = LWSegmentedControl.h; sourceTree = "<group>"; };
@@ -183,30 +178,6 @@
 		FD34551321D6771800014909 /* LWPreferencesWindowController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = LWPreferencesWindowController.h; sourceTree = "<group>"; };
 		FD34551821D6782400014909 /* Bolts.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Bolts.framework; path = Carthage/Build/Mac/Bolts.framework; sourceTree = "<group>"; };
 		FD34551A21D6784C00014909 /* Parse.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Parse.framework; path = Carthage/Build/Mac/Parse.framework; sourceTree = "<group>"; };
-		FD34551E21D67B1C00014909 /* NSInvocation+EXT.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = "NSInvocation+EXT.h"; sourceTree = "<group>"; };
-		FD34551F21D67B1C00014909 /* EXTRuntimeExtensions.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = EXTRuntimeExtensions.h; sourceTree = "<group>"; };
-		FD34552021D67B1C00014909 /* EXTADT.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = EXTADT.h; sourceTree = "<group>"; };
-		FD34552121D67B1C00014909 /* EXTSelectorChecking.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EXTSelectorChecking.m; sourceTree = "<group>"; };
-		FD34552221D67B1C00014909 /* NSMethodSignature+EXT.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = "NSMethodSignature+EXT.h"; sourceTree = "<group>"; };
-		FD34552321D67B1C00014909 /* EXTSafeCategory.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = EXTSafeCategory.h; sourceTree = "<group>"; };
-		FD34552421D67B1C00014909 /* EXTConcreteProtocol.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EXTConcreteProtocol.m; sourceTree = "<group>"; };
-		FD34552521D67B1C00014909 /* extobjc.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = extobjc.h; sourceTree = "<group>"; };
-		FD34552621D67B1C00014909 /* metamacros.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = metamacros.h; sourceTree = "<group>"; };
-		FD34552721D67B1C00014909 /* extobjc_Prefix.pch */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = extobjc_Prefix.pch; sourceTree = "<group>"; };
-		FD34552821D67B1C00014909 /* EXTNil.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = EXTNil.h; sourceTree = "<group>"; };
-		FD34552921D67B1C00014909 /* EXTScope.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EXTScope.m; sourceTree = "<group>"; };
-		FD34552A21D67B1C00014909 /* EXTRuntimeExtensions.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EXTRuntimeExtensions.m; sourceTree = "<group>"; };
-		FD34552B21D67B1C00014909 /* EXTADT.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EXTADT.m; sourceTree = "<group>"; };
-		FD34552C21D67B1C00014909 /* NSInvocation+EXT.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = "NSInvocation+EXT.m"; sourceTree = "<group>"; };
-		FD34552D21D67B1C00014909 /* EXTSafeCategory.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EXTSafeCategory.m; sourceTree = "<group>"; };
-		FD34552E21D67B1C00014909 /* EXTSynthesize.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = EXTSynthesize.h; sourceTree = "<group>"; };
-		FD34552F21D67B1C00014909 /* NSMethodSignature+EXT.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = "NSMethodSignature+EXT.m"; sourceTree = "<group>"; };
-		FD34553021D67B1C00014909 /* EXTSelectorChecking.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = EXTSelectorChecking.h; sourceTree = "<group>"; };
-		FD34553121D67B1C00014909 /* EXTConcreteProtocol.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = EXTConcreteProtocol.h; sourceTree = "<group>"; };
-		FD34553221D67B1C00014909 /* EXTScope.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = EXTScope.h; sourceTree = "<group>"; };
-		FD34553321D67B1C00014909 /* EXTNil.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EXTNil.m; sourceTree = "<group>"; };
-		FD34553421D67B1C00014909 /* EXTKeyPathCoding.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = EXTKeyPathCoding.h; sourceTree = "<group>"; };
-		FD34553521D67B1C00014909 /* EXTCoroutine.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = EXTCoroutine.h; sourceTree = "<group>"; };
 		FD36B9981E7893F100FB9456 /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = System/Library/Frameworks/Security.framework; sourceTree = SDKROOT; };
 		FD36B99A1E7893FD00FB9456 /* IOKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = IOKit.framework; path = System/Library/Frameworks/IOKit.framework; sourceTree = SDKROOT; };
 		FD4603151E5D6E6E00BB5442 /* Podlive.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Podlive.entitlements; sourceTree = "<group>"; };
@@ -397,6 +368,17 @@
 			name = "OS X";
 			sourceTree = "<group>";
 		};
+		CA11426F84B7C4751689BA6A /* libextobjc */ = {
+			isa = PBXGroup;
+			children = (
+				B9DA4CFCB387166CF9CE03AC /* LICENSE.md */,
+				190F42B69FD67F5A855BE0E7 /* README.md */,
+				47954791A5F49BDB7B6CCDF1 /* EXTScope.h */,
+				4B744150989E414D1893B8B8 /* metamacros.h */,
+			);
+			name = libextobjc;
+			sourceTree = "<group>";
+		};
 		D6F64B2E7CB2A6FD6CB107D4 /* LWSegmentedControl */ = {
 			isa = PBXGroup;
 			children = (
@@ -483,47 +465,6 @@
 			);
 			path = LWPreferencesWindowController;
 			sourceTree = "<group>";
-		};
-		FD34551C21D67AFC00014909 /* Submodules */ = {
-			isa = PBXGroup;
-			children = (
-				FD34551D21D67B1C00014909 /* extobjc */,
-			);
-			name = Submodules;
-			path = ../Submodules;
-			sourceTree = "<group>";
-		};
-		FD34551D21D67B1C00014909 /* extobjc */ = {
-			isa = PBXGroup;
-			children = (
-				FD34552021D67B1C00014909 /* EXTADT.h */,
-				FD34552B21D67B1C00014909 /* EXTADT.m */,
-				FD34553121D67B1C00014909 /* EXTConcreteProtocol.h */,
-				FD34552421D67B1C00014909 /* EXTConcreteProtocol.m */,
-				FD34553521D67B1C00014909 /* EXTCoroutine.h */,
-				FD34553421D67B1C00014909 /* EXTKeyPathCoding.h */,
-				FD34552821D67B1C00014909 /* EXTNil.h */,
-				FD34553321D67B1C00014909 /* EXTNil.m */,
-				FD34552721D67B1C00014909 /* extobjc_Prefix.pch */,
-				FD34552521D67B1C00014909 /* extobjc.h */,
-				FD34551F21D67B1C00014909 /* EXTRuntimeExtensions.h */,
-				FD34552A21D67B1C00014909 /* EXTRuntimeExtensions.m */,
-				FD34552321D67B1C00014909 /* EXTSafeCategory.h */,
-				FD34552D21D67B1C00014909 /* EXTSafeCategory.m */,
-				FD34553221D67B1C00014909 /* EXTScope.h */,
-				FD34552921D67B1C00014909 /* EXTScope.m */,
-				FD34553021D67B1C00014909 /* EXTSelectorChecking.h */,
-				FD34552121D67B1C00014909 /* EXTSelectorChecking.m */,
-				FD34552E21D67B1C00014909 /* EXTSynthesize.h */,
-				FD34552621D67B1C00014909 /* metamacros.h */,
-				FD34551E21D67B1C00014909 /* NSInvocation+EXT.h */,
-				FD34552C21D67B1C00014909 /* NSInvocation+EXT.m */,
-				FD34552221D67B1C00014909 /* NSMethodSignature+EXT.h */,
-				FD34552F21D67B1C00014909 /* NSMethodSignature+EXT.m */,
-			);
-			name = extobjc;
-			path = Submodules/extobjc;
-			sourceTree = SOURCE_ROOT;
 		};
 		FD4D695E305BF2C900330847 /* LWLiveQueryClient */ = {
 			isa = PBXGroup;
@@ -708,6 +649,7 @@
 				FDF642AE1E5CC6300005EA72 /* Frameworks */,
 				FDF642871E5CC4870005EA72 /* Podlive */,
 				FDF642861E5CC4870005EA72 /* Products */,
+				CA11426F84B7C4751689BA6A /* libextobjc */,
 			);
 			sourceTree = "<group>";
 		};
@@ -734,7 +676,6 @@
 				FDE9F01E1E79E15500D27FF6 /* Player */,
 				FD3385221E6B750F007D0D74 /* Preferences */,
 				56479F034E9C012B81E45F9E /* Status Item */,
-				FD34551C21D67AFC00014909 /* Submodules */,
 				FDF6428B1E5CC4870005EA72 /* Supporting Files */,
 			);
 			path = Podlive;
@@ -957,9 +898,7 @@
 				FDAE070D1EDF0DDE009E5A2D /* NSDictionary+Podlive.m in Sources */,
 				FD4BF7EE1EDC1E9B00BC15E9 /* LWUserInfoView.m in Sources */,
 				FD4BF7EF1EDC1E9B00BC15E9 /* LWPlayer.m in Sources */,
-				FD34553921D67B1C00014909 /* EXTRuntimeExtensions.m in Sources */,
 				FD4BF7F01EDC1E9B00BC15E9 /* NSWindow+Podlive.m in Sources */,
-				FD34553721D67B1C00014909 /* EXTConcreteProtocol.m in Sources */,
 				FD4BF7F11EDC1E9B00BC15E9 /* LWChannelGridFlowLayout.m in Sources */,
 				FD4BF7F21EDC1E9B00BC15E9 /* LWPlayerStopButton.m in Sources */,
 				FD34551521D6771800014909 /* LWPreferencesWindowController.m in Sources */,
@@ -971,7 +910,6 @@
 				FD4BF7F51EDC1E9B00BC15E9 /* NSImage+Podlive.m in Sources */,
 				FD4BF7F61EDC1E9B00BC15E9 /* LWAuthView.m in Sources */,
 				FDD1D6821F0672B000DED89C /* LWPreferencesSync.m in Sources */,
-				FD34553C21D67B1C00014909 /* EXTSafeCategory.m in Sources */,
 				FD4BF7F71EDC1E9B00BC15E9 /* LWAuthViewController.m in Sources */,
 				FD4BF7F81EDC1E9B00BC15E9 /* LWPreferencesGeneral.m in Sources */,
 				FD4BF7F91EDC1E9B00BC15E9 /* LWPlayerVolumeSlider.m in Sources */,
@@ -984,7 +922,6 @@
 				FD4BF7FF1EDC1E9B00BC15E9 /* LWChannelGridItem.m in Sources */,
 				FDD41EBC21D64256007F4C8D /* NSAppearance+Podlive.m in Sources */,
 				FD4BF8011EDC1E9B00BC15E9 /* LWPlayerViewController.m in Sources */,
-				FD34553E21D67B1C00014909 /* EXTNil.m in Sources */,
 				FD1BAC6E1EF04EE700FC7F1B /* LWPlayerImageView.m in Sources */,
 				FD4BF8021EDC1E9B00BC15E9 /* NSColor+Podlive.m in Sources */,
 				FD4BF8031EDC1E9B00BC15E9 /* LWBaseButton.m in Sources */,
@@ -992,9 +929,7 @@
 				FDAE07261EDF0F9D009E5A2D /* LWConstants.m in Sources */,
 				FDAE071B1EDF0EA3009E5A2D /* LWChannel.m in Sources */,
 				FD88D1411EE80CCF00875AD5 /* LWApplicationDelegate.m in Sources */,
-				FD34553821D67B1C00014909 /* EXTScope.m in Sources */,
 				FD34550F21D6770900014909 /* LWNavigationController.m in Sources */,
-				FD34553A21D67B1C00014909 /* EXTADT.m in Sources */,
 				FDAE07111EDF0DDE009E5A2D /* NSUserDefaults+Podlive.m in Sources */,
 				FD7E632B1EDF57D20011BE89 /* NSFont+Podlive.m in Sources */,
 				FDD1D6861F06732400DED89C /* LWPreferencesBase.m in Sources */,
@@ -1002,11 +937,8 @@
 				FD4BF8071EDC1E9B00BC15E9 /* LWPlayerView.m in Sources */,
 				FDD41EB621D64194007F4C8D /* NSView+Podlive.m in Sources */,
 				FD4BF8081EDC1E9B00BC15E9 /* main.m in Sources */,
-				FD34553D21D67B1C00014909 /* NSMethodSignature+EXT.m in Sources */,
 				FD88DB3D1F02A4B300B0215A /* LWChannelGridItemView.m in Sources */,
-				FD34553621D67B1C00014909 /* EXTSelectorChecking.m in Sources */,
 				FDD1D6791F0647A200DED89C /* NSSlider+Podlive.m in Sources */,
-				FD34553B21D67B1C00014909 /* NSInvocation+EXT.m in Sources */,
 				1559A8095F4E0858C2F37935 /* LWSegmentedControl.m in Sources */,
 				64534663B50E1E47D8F2A457 /* LWToolbarPillView.m in Sources */,
 				C76654675D55C27208533ADE /* LWToolbarSymbolView.m in Sources */,

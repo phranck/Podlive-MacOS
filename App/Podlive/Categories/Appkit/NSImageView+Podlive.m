@@ -6,6 +6,8 @@
 #import <QuartzCore/QuartzCore.h>
 
 #import "NSImageView+Podlive.h"
+#import <objc/runtime.h>
+
 #import "LWImageCache.h"
 
 static const NSTimeInterval kImageFadeDuration = 0.15;

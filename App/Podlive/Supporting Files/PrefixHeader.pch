@@ -8,7 +8,7 @@
 
 #import <Parse/Parse.h>
 
-#import "extobjc.h"
+#import "EXTScope.h"
 
 #import "Macros.h"
 
