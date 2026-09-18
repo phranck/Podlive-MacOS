@@ -12,6 +12,18 @@
 - (void)addVibrancyBlendingMode:(NSVisualEffectBlendingMode)mode;
 
 /**
+ Takes the colour out of everything this view draws whilst its window stands behind another.
+
+ Call it from -viewDidMoveToWindow. It listens to the window the view is in at that moment, so a view
+ that is recycled into another window takes the arrangement with it, and it sets the state once on the
+ way in. Nothing is copied: the same drawing goes through a filter on its way to the screen.
+ */
+- (void)desaturateWhilstWindowIsInactive;
+
+/// Reads the window's state and applies it. Called by the notifications the method above arranges.
+- (void)updateWindowActivityDesaturation;
+
+/**
  A view that frosts whatever is behind it inside the window.
 
  The player and the title bar both float over the grid and both frost it, so the material and the

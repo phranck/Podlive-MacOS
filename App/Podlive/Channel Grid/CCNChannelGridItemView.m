@@ -324,6 +324,16 @@ static NSTimeInterval CCNBadgeSpringDuration(NSTimeInterval settlingDuration, NS
     self.imageView.layer.cornerRadius = cornerRadius;
 }
 
+// MARK: - Whilst another window is in front
+
+// The whole item loses its colour, artwork and the mark on its corner alike, rather than the picture
+// alone: a coloured badge over a grey cover is the one thing that would still be shouting.
+- (void)viewDidMoveToWindow {
+    [super viewDidMoveToWindow];
+
+    [self desaturateWhilstWindowIsInactive];
+}
+
 // MARK: - Auto Layout
 
 - (void)updateConstraints {

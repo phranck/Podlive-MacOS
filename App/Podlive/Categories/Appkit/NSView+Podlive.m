@@ -4,6 +4,8 @@
 //
 
 #import <objc/runtime.h>
+#import <CoreImage/CoreImage.h>
+
 #import "NSView+Podlive.h"
 #import "NSColor+Podlive.h"
 
@@ -86,6 +88,35 @@
     frostedView.state = NSVisualEffectStateActive;
 
     return frostedView;
+}
+
+- (void)desaturateWhilstWindowIsInactive {
+    let center = NSNotificationCenter.defaultCenter;
+    let names = @[ NSWindowDidBecomeKeyNotification, NSWindowDidResignKeyNotification,
+                   NSWindowDidBecomeMainNotification, NSWindowDidResignMainNotification ];
+
+    for (NSNotificationName name in names) {
+        [center removeObserver:self name:name object:nil];
+    }
+
+    if (!self.window) {
+        return;
+    }
+
+    for (NSNotificationName name in names) {
+        [center addObserver:self selector:@selector(updateWindowActivityDesaturation) name:name object:self.window];
+    }
+
+    [self updateWindowActivityDesaturation];
+}
+
+- (void)updateWindowActivityDesaturation {
+    // A window that has never been on screen counts as the active one, so nothing is drawn colourless
+    // before the window has even appeared.
+    let active = (self.window == nil || self.window.isKeyWindow || self.window.isMainWindow);
+
+    self.wantsLayer = YES;
+    self.contentFilters = (active ? @[] : @[ [CIFilter filterWithName:@"CIPhotoEffectMono"] ]);
 }
 
 - (void)addVibrancyBlendingMode:(NSVisualEffectBlendingMode)mode {

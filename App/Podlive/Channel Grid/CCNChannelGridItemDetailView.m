@@ -5,6 +5,7 @@
 
 @import Carbon;
 
+#import "NSView+Podlive.h"
 #import "CCNChannelGridItemDetailView.h"
 #import "CCNChannelGridItem.h"
 #import "CCNChannel.h"
@@ -346,6 +347,16 @@ static const CGFloat kCCNChannelGridItemArrowWidth = 42.0;
 
 // One weight for the whole outline, the arrow included.
 static const CGFloat kPanelBorderWidth = 0.5;
+
+// MARK: - Whilst another window is in front
+
+// The panel loses its colour with the rest of the grid, artwork and all, so it does not sit there as
+// the one coloured thing on a grey page.
+- (void)viewDidMoveToWindow {
+    [super viewDidMoveToWindow];
+
+    [self desaturateWhilstWindowIsInactive];
+}
 
 // MARK: - NSView Drawing
 
