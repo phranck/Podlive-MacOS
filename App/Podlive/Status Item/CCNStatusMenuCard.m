@@ -78,6 +78,7 @@ CGFloat CCNStatusMenuSecondaryFontSize(void) {
 
 @interface CCNStatusMenuCard ()
 @property (nonatomic, strong) NSStackView *contentStack;
+@property (nonatomic, strong) NSView *wash;
 @property (nonatomic, strong) NSLayoutConstraint *topInsetConstraint;
 @property (nonatomic, strong) NSLayoutConstraint *bottomInsetConstraint;
 @property (nonatomic, strong) NSLayoutConstraint *leadingInsetConstraint;
@@ -103,6 +104,7 @@ CGFloat CCNStatusMenuSecondaryFontSize(void) {
     // desktop showing through.
     card.maskImage = [self roundedMaskOfRadius:kCCNStatusMenuCardCornerRadius];
 
+    [card setupWash];
     [card setupContentStack];
 
     return card;
@@ -125,6 +127,31 @@ CGFloat CCNStatusMenuSecondaryFontSize(void) {
     mask.resizingMode = NSImageResizingModeStretch;
 
     return mask;
+}
+
+// Under what the card holds and over the material it carries, so a colour laid on here reads as the
+// card being in that colour rather than as a sheet in front of it.
+- (void)setupWash {
+    let wash = NSView.new;
+    wash.translatesAutoresizingMaskIntoConstraints = NO;
+    wash.wantsLayer = YES;
+    wash.layer.cornerRadius = kCCNStatusMenuCardCornerRadius;
+    wash.layer.masksToBounds = YES;
+    self.wash = wash;
+    [self addSubview:wash];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [wash.topAnchor constraintEqualToAnchor:self.topAnchor],
+        [wash.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
+        [wash.leadingAnchor constraintEqualToAnchor:self.leadingAnchor],
+        [wash.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
+    ]];
+}
+
+- (void)setWashColor:(NSColor *)washColor {
+    _washColor = washColor;
+
+    self.wash.layer.backgroundColor = (washColor ?: NSColor.clearColor).CGColor;
 }
 
 - (void)setupContentStack {

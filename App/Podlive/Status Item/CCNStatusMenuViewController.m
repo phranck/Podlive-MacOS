@@ -7,6 +7,7 @@
 #import "CCNStatusMenuCard.h"
 #import "CCNStatusMenuPlayerRow.h"
 #import "CCNStatusMenuRow.h"
+#import "CCNPlayerTint.h"
 
 #import "CCNApplicationDelegate.h"
 #import "CCNChannel.h"
@@ -18,6 +19,11 @@
 // How many podcasts the panel lists before it sends the rest to the window. A panel taller than the
 // screen is not a panel, and at this many the window is the better place to look anyway.
 static const NSUInteger kMaximumChannelRows = 8;
+
+// How firmly the colour of what is playing is laid over the card's material. Lighter than the player
+// bar in the window takes it, because a card in the menu bar is small and a colour at that strength
+// turns it into a block.
+static const CGFloat kPlayerCardWashOpacity = 0.45;
 
 // The symbols along the foot, one per card.
 static NSString *const kWindowSymbolName = @"macwindow";
@@ -96,6 +102,10 @@ static NSString *const kQuitSymbolName = @"power";
                                  CCNPlayerDidStopPlayingNotification ]) {
         [notificationCenter addObserver:self selector:@selector(handlePlayerChanged) name:theName object:nil];
     }
+
+    // A colour taken from a different cover, or a setting changed, is a panel drawn in a different
+    // colour throughout, so it is built again rather than repainted in pieces.
+    [notificationCenter addObserver:self selector:@selector(reload) name:CCNDidChangePlayerTintNotification object:nil];
 }
 
 // MARK: - API
@@ -130,6 +140,10 @@ static NSString *const kQuitSymbolName = @"power";
     let card = CCNStatusMenuCard.card;
     card.contentInsets = NSEdgeInsetsMake(kCCNStatusMenuListCardPadding, kCCNStatusMenuListCardPadding,
                                           kCCNStatusMenuListCardPadding, kCCNStatusMenuListCardPadding);
+
+    // The colour of what is playing, over the card's own material, which is what the player bar in the
+    // window does with the same colour.
+    card.washColor = [CCNPlayerTint.sharedTint.color colorWithAlphaComponent:kPlayerCardWashOpacity];
 
     [card addContentView:[CCNStatusMenuPlayerRow rowForChannel:CCNPlayer.sharedInstance.currentChannel]
                   height:kCCNStatusMenuPlayerRowHeight];

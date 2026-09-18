@@ -8,6 +8,7 @@
 
 #import "CCNChannel.h"
 #import "CCNPlayerPlayPauseButton.h"
+#import "CCNPlayerTint.h"
 #import "CCNPlayerStopButton.h"
 #import "CCNSpectrumView.h"
 
@@ -96,9 +97,16 @@ static const CGFloat kSpectrumInset = 6.0;
     self.coverView = coverView;
     [self addSubview:coverView];
 
+    // The same colour the player bar in the window draws in, so the two show the same podcast in the
+    // same colour. Untinted, the panel keeps its own, because the bar's colours are made for the dark
+    // glass it sits on and not for a card.
+    let tint = CCNPlayerTint.sharedTint;
+    let mark = (tint.color ? tint.foregroundColor : NSColor.secondaryLabelColor);
+    let markHighlight = (tint.color ? tint.hoverForegroundColor : NSColor.labelColor);
+
     let spectrumView = CCNSpectrumView.new;
     spectrumView.translatesAutoresizingMaskIntoConstraints = NO;
-    spectrumView.tintColor = NSColor.controlTextColor;
+    spectrumView.tintColor = (tint.color ? tint.foregroundColor : NSColor.controlTextColor);
     self.spectrumView = spectrumView;
     [self addSubview:spectrumView];
 
@@ -106,8 +114,8 @@ static const CGFloat kSpectrumInset = 6.0;
                                                      actionHandler:^(__kindof CCNBaseButton *button) {
         [CCNPlayer.sharedInstance togglePlayback];
     }];
-    playPauseButton.tintColor = NSColor.secondaryLabelColor;
-    playPauseButton.tintHighlightColor = NSColor.labelColor;
+    playPauseButton.tintColor = mark;
+    playPauseButton.tintHighlightColor = markHighlight;
     self.playPauseButton = playPauseButton;
     [self addSubview:playPauseButton];
 
@@ -115,8 +123,8 @@ static const CGFloat kSpectrumInset = 6.0;
                                            actionHandler:^(__kindof CCNBaseButton *button) {
         [CCNPlayer.sharedInstance stop];
     }];
-    stopButton.tintColor = NSColor.secondaryLabelColor;
-    stopButton.tintHighlightColor = NSColor.labelColor;
+    stopButton.tintColor = mark;
+    stopButton.tintHighlightColor = markHighlight;
     self.stopButton = stopButton;
     [self addSubview:stopButton];
 

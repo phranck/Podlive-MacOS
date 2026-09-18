@@ -60,6 +60,14 @@ FOUNDATION_EXPORT CGFloat CCNStatusMenuSecondaryFontSize(void);
 @property (nonnull, nonatomic, readonly) NSStackView *contentStack;
 
 /**
+ A colour washed over the card's material, or nil for the material alone.
+
+ What the mini player uses to take the colour of whatever is playing, the way the player bar in the
+ window does.
+ */
+@property (nullable, nonatomic, strong) NSColor *washColor;
+
+/**
  What the card keeps between its edge and what it holds.
 
  kCCNStatusMenuCardPadding on every side unless it is set, which the cards along the foot do because
