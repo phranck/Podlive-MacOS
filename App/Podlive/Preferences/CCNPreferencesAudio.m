@@ -61,11 +61,11 @@ static const CGFloat kPreviewSymbolPointSize = 12.0;
 
     [self.settingsGrid addRowWithViews:@[ NSGridCell.emptyContentView, volumeDescriptionLabel ]];
 
-    // Built and kept, but not offered. macOS plays one alert sound for every notification on the machine
-    // and ignores the sound a push names, so choosing one here would change nothing anybody can hear.
-    // Issue #16 holds what was measured, and the row below is what turns it back on the day that changes.
-    // On iOS the same feature works as documented.
-//    [self addNotificationSoundRow];
+    // What is chosen here is played by Podlive itself, in -playChosenSoundUnlessTheSystemDoes:, because
+    // macOS plays one alert sound for every notification on the machine and ignores the sound a push
+    // names. That leaves the choice silent whilst Podlive is not running. Issue #16 holds what was
+    // measured, and on iOS the same feature works as documented.
+    [self addNotificationSoundRow];
 
     [self addSpectrumRow];
 
