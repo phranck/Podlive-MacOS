@@ -122,7 +122,12 @@ static NSTimeInterval CCNBadgeSpringDuration(NSTimeInterval settlingDuration, NS
 
     self.translatesAutoresizingMaskIntoConstraints = NO;
     self.blendingMode = NSVisualEffectBlendingModeBehindWindow;
-    self.state = NSVisualEffectStateActive;
+
+    // Held back with the window rather than always at full strength. The surface the covers lie on does
+    // the same, and measured against the gap between two covers this ring is (74,74,74) beside (74,74,74)
+    // whilst the window is in front and (44,44,44) beside (44,44,44) once it is not. Forced active it
+    // stayed at 74 whilst everything around it went to 44, and the ring stood out on its own.
+    self.state = NSVisualEffectStateFollowsWindowActiveState;
 
     let edgeLength = symbol.size.width + (2 * kCCNSubscribeBadgeRingWidth);
     self.maskImage = [self circularMaskOfEdgeLength:edgeLength];
