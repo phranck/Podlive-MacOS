@@ -43,6 +43,20 @@ FOUNDATION_EXPORT CGFloat CCNStatusMenuSecondaryFontSize(void);
 
 
 /**
+ A label that draws in the colour it is given, whatever it stands on.
+
+ AppKit draws a text field inside a visual effect view vibrantly, which blends it into what is behind
+ rather than putting it on top. Over a dark desktop that reads as intended; over a white window it
+ leaves a pale name on a pale card, whilst the symbol beside it, which is an image view and gets no such
+ treatment, stays perfectly readable. Turning the blending off is what makes the two agree.
+
+ Built with +podliveLabel, like every other label in the app.
+ */
+@interface CCNStatusMenuLabel : NSTextField
+@end
+
+
+/**
  A floating card holding one group of things.
 
  The panel itself is transparent and only the cards carry material, which is what gives them the look

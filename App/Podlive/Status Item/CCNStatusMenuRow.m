@@ -176,7 +176,7 @@ static const CGFloat kSecondaryOnSelectionAlpha = 0.8;
     self.coverView = coverView;
     [self addSubview:coverView];
 
-    let nameLabel = NSTextField.podliveLabel;
+    let nameLabel = CCNStatusMenuLabel.podliveLabel;
     nameLabel.font = [NSFont fontWithName:NSFont.podliveMediumFontName size:CCNStatusMenuFontSize()];
     nameLabel.textColor = NSColor.controlTextColor;
     nameLabel.lineBreakMode = NSLineBreakByTruncatingTail;
@@ -184,7 +184,7 @@ static const CGFloat kSecondaryOnSelectionAlpha = 0.8;
     self.nameLabel = nameLabel;
     [self addSubview:nameLabel];
 
-    let creatorLabel = NSTextField.podliveLabel;
+    let creatorLabel = CCNStatusMenuLabel.podliveLabel;
     creatorLabel.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:CCNStatusMenuSecondaryFontSize()];
     creatorLabel.textColor = NSColor.secondaryLabelColor;
     creatorLabel.lineBreakMode = NSLineBreakByTruncatingTail;
@@ -205,7 +205,7 @@ static const CGFloat kSecondaryOnSelectionAlpha = 0.8;
     self.listenerSymbolView = symbolView;
     [self addSubview:symbolView];
 
-    let listenerLabel = NSTextField.podliveLabel;
+    let listenerLabel = CCNStatusMenuLabel.podliveLabel;
     listenerLabel.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:CCNStatusMenuSecondaryFontSize()];
     listenerLabel.textColor = NSColor.secondaryLabelColor;
     listenerLabel.alignment = NSTextAlignmentRight;
@@ -325,7 +325,7 @@ static const CGFloat kSecondaryOnSelectionAlpha = 0.8;
 }
 
 - (void)setupUIWithTitle:(NSString *)title {
-    let titleLabel = NSTextField.podliveLabel;
+    let titleLabel = CCNStatusMenuLabel.podliveLabel;
     titleLabel.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:CCNStatusMenuFontSize()];
     titleLabel.textColor = NSColor.controlTextColor;
     titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;

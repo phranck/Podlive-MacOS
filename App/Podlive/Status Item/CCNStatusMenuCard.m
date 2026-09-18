@@ -76,6 +76,15 @@ CGFloat CCNStatusMenuSecondaryFontSize(void) {
 
 // MARK: - CCNStatusMenuCard
 
+@implementation CCNStatusMenuLabel
+
+- (BOOL)allowsVibrancy {
+    return NO;
+}
+
+@end
+
+
 @interface CCNStatusMenuCard ()
 @property (nonatomic, strong) NSStackView *contentStack;
 @property (nonatomic, strong) NSView *wash;
@@ -91,11 +100,10 @@ CGFloat CCNStatusMenuSecondaryFontSize(void) {
     let card = [[self alloc] initWithFrame:NSZeroRect];
     card.translatesAutoresizingMaskIntoConstraints = NO;
 
-    // The material the player bar in the window is made of, and for the same reason: it stays dark
-    // whatever lies behind it. A popover's material takes the brightness of what it is over, which over a
-    // white window leaves a pale card with pale text on it. Blended behind the window, because the window
-    // itself is transparent and the card is the only thing carrying material.
-    card.material = NSVisualEffectMaterialHUDWindow;
+    // The material a popover is drawn in, which is what this is: something hanging off the menu bar over
+    // whatever happens to be behind it. Blended behind the window, because the window itself is
+    // transparent and the card is the only thing carrying material.
+    card.material = NSVisualEffectMaterialPopover;
     card.blendingMode = NSVisualEffectBlendingModeBehindWindow;
     card.state = NSVisualEffectStateActive;
 
@@ -248,7 +256,7 @@ CGFloat CCNStatusMenuSecondaryFontSize(void) {
     symbolView.imageAlignment = NSImageAlignCenter;
     self.symbolView = symbolView;
 
-    let titleLabel = NSTextField.podliveLabel;
+    let titleLabel = CCNStatusMenuLabel.podliveLabel;
     titleLabel.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:CCNStatusMenuSecondaryFontSize()];
     titleLabel.textColor = NSColor.secondaryLabelColor;
     titleLabel.alignment = NSTextAlignmentCenter;

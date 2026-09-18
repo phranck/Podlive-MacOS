@@ -264,7 +264,7 @@ static NSString *const kQuitSymbolName = @"power";
 }
 
 - (NSTextField *)secondaryLabelWithString:(NSString *)string {
-    let label = NSTextField.podliveLabel;
+    let label = CCNStatusMenuLabel.podliveLabel;
     label.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:CCNStatusMenuSecondaryFontSize()];
     label.textColor = NSColor.secondaryLabelColor;
     label.stringValue = string;
