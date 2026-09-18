@@ -8,6 +8,7 @@
 
 #import "CCNApplicationDelegate.h"
 #import "CCNChannelGridFlowLayout.h"
+#import "CCNImageCache.h"
 #import "CCNApplicationViewController.h"
 #import "CCNNotificationCoordinator.h"
 #import "CCNNotificationSound.h"
@@ -54,9 +55,21 @@ static void CCNListenForTheShutter(void) {
     dispatch_resume(source);
 }
 
+// Waiting, whilst holding the app in front. Everything in this session is photographed, and a window
+// that spends the wait behind a terminal is a window macOS stops keeping up to date, so what comes back
+// is a stale picture or an empty one. Rather than reaching for the front at the last moment, the app
+// stays there for the whole run.
 static void CCNSpin(NSTimeInterval seconds) {
     let deadline = [NSDate dateWithTimeIntervalSinceNow:seconds];
+    var lastActivation = 0.0;
+
     while (deadline.timeIntervalSinceNow > 0) {
+        let now = NSDate.timeIntervalSinceReferenceDate;
+        if (now - lastActivation > 1.0) {
+            [NSApp activateIgnoringOtherApps:YES];
+            lastActivation = now;
+        }
+
         [NSRunLoop.currentRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
     }
 }
@@ -75,15 +88,30 @@ static void CCNAnnounceShot(NSString *state, NSInteger windowNumber) {
     }
 }
 
-// A covered window hands back whatever was last composited into it, so every window is lifted and given
-// a moment to draw before the shutter.
+// A covered window hands back whatever was last composited into it, and a window that is not the key
+// one is drawn as a window nobody is using: grey title bar, faded controls. So the app is brought to
+// the front and the window made key, and that is checked rather than assumed, because an application
+// launched from a terminal is not active to begin with and one call does not always settle it.
 static void CCNShowThenAnnounce(NSWindow *window, NSString *state) {
-    [NSApp activateIgnoringOtherApps:YES];
-    [window orderFrontRegardless];
-    [window makeKeyWindow];
-    [window displayIfNeeded];
-    CCNSpin(1.2);
+    for (NSUInteger attempt = 0; attempt < 12; attempt++) {
+        [NSApp activateIgnoringOtherApps:YES];
+        [window orderFrontRegardless];
+        [window makeKeyAndOrderFront:nil];
+        [window displayIfNeeded];
+        CCNSpin(0.3);
 
+        if (NSApp.isActive && window.isKeyWindow) {
+            break;
+        }
+    }
+
+    // A panel that does not take the keyboard can never be key, and it is drawn the same either way, so
+    // this says what happened rather than insisting on it.
+    fprintf(stdout, "CCNSHOT-INFO %s active %d key %d\n",
+            state.UTF8String, NSApp.isActive, window.isKeyWindow);
+    fflush(stdout);
+
+    CCNSpin(0.6);
     CCNAnnounceShot(state, window.windowNumber);
 }
 #endif
@@ -97,6 +125,9 @@ static void CCNShowThenAnnounce(NSWindow *window, NSString *state) {
     // Before the first window is built, so nothing is ever drawn in the wrong appearance and corrected
     // afterwards.
     [NSAppearance applyApplicationAppearance];
+
+    // Before anything is built, because what it puts back is read whilst the first views are made.
+    [NSUserDefaults.standardUserDefaults applyWhatThisVersionDecides];
 
     [self setupParse];
     [self setupNotifications];
@@ -141,6 +172,10 @@ static void CCNShowThenAnnounce(NSWindow *window, NSString *state) {
     [NSApp activateIgnoringOtherApps:YES];
     [self populateMainWindow];
 
+    // Above everything else for the length of the session. Nothing may end up in front of what is being
+    // photographed, and nothing may push it into the background whilst it waits.
+    self.window.level = NSFloatingWindowLevel;
+
     // Five podcasts across: five of 156 points, four gaps of 16, and the grid's own inset of 10 either
     // side. The numbers come from CCNChannelGridFlowLayout.
     let size = NSMakeSize((5 * 156.0) + (4 * 16.0) + (2 * 10.0), 860.0);
@@ -166,8 +201,7 @@ static void CCNShowThenAnnounce(NSWindow *window, NSString *state) {
             (unsigned long)CCNChannelManager.sharedManager.liveChannels.count);
     fflush(stdout);
 
-    // The covers arrive one request at a time after the list does.
-    CCNSpin(8.0);
+    [self warmTheImageCache];
 
     CCNShowThenAnnounce(self.window, [prefix stringByAppendingString:@"-grid"]);
 
@@ -181,6 +215,26 @@ static void CCNShowThenAnnounce(NSWindow *window, NSString *state) {
     exit(0);
 }
 
+// Which podcast the opened view shows. Named rather than taken by position, so the picture shows the
+// same one whatever else happens to be live at the time.
+static NSString *const kShotDetailPodcastName = @"Der Weisheit";
+
+// Where that podcast stands in the grid, or nothing where it is not in the list at all.
+- (NSIndexPath *)indexPathOfChannelNamed:(NSString *)name inCollectionView:(NSCollectionView *)collectionView {
+    let sections = [CCNChannelManager.sharedManager channelsForCurrentFilterCriteria];
+
+    for (NSNumber *section in sections) {
+        let channels = sections[section];
+        for (NSUInteger index = 0; index < channels.count; index++) {
+            if ([channels[index].name isEqualToString:name]) {
+                return [NSIndexPath indexPathForItem:index inSection:section.integerValue];
+            }
+        }
+    }
+
+    return nil;
+}
+
 // One podcast opened up, which is the path a click on a cover takes.
 - (void)shotDetailView:(NSString *)prefix {
     id grid = [self.appViewController valueForKey:@"gridViewController"];
@@ -189,10 +243,15 @@ static void CCNShowThenAnnounce(NSWindow *window, NSString *state) {
         return;
     }
 
-    let indexPath = [NSIndexPath indexPathForItem:0 inSection:0];
+    let indexPath = [self indexPathOfChannelNamed:kShotDetailPodcastName inCollectionView:collectionView] ?: [NSIndexPath indexPathForItem:0 inSection:0];
     [collectionView selectItemsAtIndexPaths:[NSSet setWithObject:indexPath] scrollPosition:NSCollectionViewScrollPositionTop];
     [(id<NSCollectionViewDelegate>)grid collectionView:collectionView didSelectItemsAtIndexPaths:[NSSet setWithObject:indexPath]];
-    CCNSpin(3.0);
+    CCNSpin(2.0);
+
+    // The opened view shows a larger cover than the grid does, and that one comes off the network the
+    // first time it is asked for. Waited for rather than guessed at, or the picture is taken of an empty
+    // square.
+    [self waitForDetailCoverAtIndexPath:indexPath inCollectionView:collectionView];
 
     // Temporary, for the report that the offline heading stands in the middle of an opened live
     // podcast: the three frames that decide where each of them lands.
@@ -215,6 +274,66 @@ static void CCNShowThenAnnounce(NSWindow *window, NSString *state) {
     CCNSpin(1.5);
 }
 
+// Every cover the pictures will show, fetched before the first shutter. The run works in a container of
+// its own, so nothing is cached to begin with, and a picture taken whilst the images are still coming
+// shows empty squares.
+//
+// Both sizes are fetched: the grid draws one, and the opened view draws a larger one of its own.
+- (void)warmTheImageCache {
+    let manager = CCNChannelManager.sharedManager;
+    let sections = [manager channelsForCurrentFilterCriteria];
+
+    NSMutableArray<NSURL *> *urls = NSMutableArray.new;
+    for (NSNumber *section in sections) {
+        for (CCNChannel *channel in sections[section]) {
+            if (channel.coverartThumbnail200URL) {
+                [urls addObject:channel.coverartThumbnail200URL];
+            }
+        }
+    }
+
+    __block NSUInteger arrived = 0;
+    let wanted = urls.count;
+    let placeholder = NSImage.new;
+
+    for (NSURL *url in urls) {
+        [NSImage loadFromURL:url
+            placeholderImage:placeholder
+             prefetchHandler:^(NSImage *cached) { }
+             fetchCompletion:^(NSImage *fetched, BOOL wasCached) { arrived++; }];
+    }
+
+    // Long enough for a few hundred covers on a slow connection, and it moves on as soon as they are in.
+    let deadline = [NSDate dateWithTimeIntervalSinceNow:90.0];
+    while (arrived < wanted && deadline.timeIntervalSinceNow > 0) {
+        CCNSpin(0.3);
+    }
+
+    fprintf(stdout, "CCNSHOT-INFO covers %lu of %lu\n", (unsigned long)arrived, (unsigned long)wanted);
+    fflush(stdout);
+}
+
+// Whether the opened view has its cover yet, asked of the view itself.
+- (void)waitForDetailCoverAtIndexPath:(NSIndexPath *)indexPath inCollectionView:(NSCollectionView *)collectionView {
+    let deadline = [NSDate dateWithTimeIntervalSinceNow:20.0];
+
+    while (deadline.timeIntervalSinceNow > 0) {
+        let detail = [collectionView supplementaryViewForElementKind:CCNCollectionElementKindItemDetail atIndexPath:indexPath];
+        let coverart = (NSImageView *)[detail valueForKey:@"coverart"];
+
+        if (coverart.image) {
+            fprintf(stdout, "CCNSHOT-INFO detail cover arrived\n");
+            fflush(stdout);
+            return;
+        }
+
+        CCNSpin(0.3);
+    }
+
+    fprintf(stdout, "CCNSHOT-INFO detail cover never arrived\n");
+    fflush(stdout);
+}
+
 // The bar, with the sound all the way down. The analyser still moves, because it watches the sound
 // before the volume reaches it.
 - (void)shotPlayer:(NSString *)prefix {
@@ -225,8 +344,27 @@ static void CCNShowThenAnnounce(NSWindow *window, NSString *state) {
 
     CCNPlayer.sharedInstance.volume = 0.0;
     [CCNPlayer.sharedInstance setupPlayerWithChannel:live];
-    CCNSpin(14.0);
+
+    // Waited on rather than counted out: the bar fills itself when the podcast actually starts, and how
+    // long that takes is a matter of the stream rather than of the machine.
+    let deadline = [NSDate dateWithTimeIntervalSinceNow:40.0];
+    while (CCNPlayer.sharedInstance.status != CCNPlayerStatusPlaying && deadline.timeIntervalSinceNow > 0) {
+        CCNSpin(0.3);
+    }
+
     CCNPlayer.sharedInstance.volume = 0.0;
+    CCNSpin(6.0);
+
+    let content = [(id)self.playerViewController valueForKey:@"contentView"];
+    let shownChannel = (CCNChannel *)[content valueForKey:@"channel"];
+    let coverart = (NSImageView *)[content valueForKey:@"coverart"];
+    fprintf(stdout, "CCNSHOT-INFO player status %ld wanted %s shown %s cover %d listeners %ld\n",
+            (long)CCNPlayer.sharedInstance.status,
+            live.name.UTF8String,
+            shownChannel.name.UTF8String ?: "none",
+            coverart.image != nil,
+            (long)shownChannel.listenerCount);
+    fflush(stdout);
 
     CCNShowThenAnnounce(self.window, [prefix stringByAppendingString:@"-player"]);
 }
