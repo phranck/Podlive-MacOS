@@ -27,7 +27,11 @@ typedef struct {
     CGFloat symbolSpacing;
     CGFloat titleSpacing;
     CGFloat messageWidth;
-    CGFloat padding;
+    CGFloat horizontalPadding;
+
+    // More than at the sides, because what stands here is a small thing in a big empty place and room
+    // above and below it is what says the place is empty rather than short of one row.
+    CGFloat verticalPadding;
 } CCNContentUnavailableMetrics;
 
 static const CCNContentUnavailableMetrics kRegularMetrics = {
@@ -37,7 +41,8 @@ static const CCNContentUnavailableMetrics kRegularMetrics = {
     .symbolSpacing = 14.0,
     .titleSpacing = 6.0,
     .messageWidth = 320.0,
-    .padding = 24.0
+    .horizontalPadding = 24.0,
+    .verticalPadding = 40.0
 };
 
 static const CCNContentUnavailableMetrics kCompactMetrics = {
@@ -47,7 +52,8 @@ static const CCNContentUnavailableMetrics kCompactMetrics = {
     .symbolSpacing = 8.0,
     .titleSpacing = 3.0,
     .messageWidth = 220.0,
-    .padding = 10.0
+    .horizontalPadding = 10.0,
+    .verticalPadding = 22.0
 };
 
 
@@ -111,17 +117,17 @@ static const CCNContentUnavailableMetrics kCompactMetrics = {
     [self addSubview:titleLabel];
 
     var constraints = [NSMutableArray arrayWithArray:@[
-        [symbolView.topAnchor constraintEqualToAnchor:self.topAnchor constant:metrics.padding],
+        [symbolView.topAnchor constraintEqualToAnchor:self.topAnchor constant:metrics.verticalPadding],
         [symbolView.centerXAnchor constraintEqualToAnchor:self.centerXAnchor],
 
         [titleLabel.topAnchor constraintEqualToAnchor:symbolView.bottomAnchor constant:metrics.symbolSpacing],
         [titleLabel.centerXAnchor constraintEqualToAnchor:self.centerXAnchor],
-        [titleLabel.leadingAnchor constraintGreaterThanOrEqualToAnchor:self.leadingAnchor constant:metrics.padding],
-        [titleLabel.trailingAnchor constraintLessThanOrEqualToAnchor:self.trailingAnchor constant:-metrics.padding],
+        [titleLabel.leadingAnchor constraintGreaterThanOrEqualToAnchor:self.leadingAnchor constant:metrics.horizontalPadding],
+        [titleLabel.trailingAnchor constraintLessThanOrEqualToAnchor:self.trailingAnchor constant:-metrics.horizontalPadding],
     ]];
 
     if (message.length == 0) {
-        [constraints addObject:[self.bottomAnchor constraintEqualToAnchor:titleLabel.bottomAnchor constant:metrics.padding]];
+        [constraints addObject:[self.bottomAnchor constraintEqualToAnchor:titleLabel.bottomAnchor constant:metrics.verticalPadding]];
         [NSLayoutConstraint activateConstraints:constraints];
 
         return;
@@ -143,10 +149,10 @@ static const CCNContentUnavailableMetrics kCompactMetrics = {
         [messageLabel.topAnchor constraintEqualToAnchor:titleLabel.bottomAnchor constant:metrics.titleSpacing],
         [messageLabel.centerXAnchor constraintEqualToAnchor:self.centerXAnchor],
         [messageLabel.widthAnchor constraintLessThanOrEqualToConstant:metrics.messageWidth],
-        [messageLabel.leadingAnchor constraintGreaterThanOrEqualToAnchor:self.leadingAnchor constant:metrics.padding],
-        [messageLabel.trailingAnchor constraintLessThanOrEqualToAnchor:self.trailingAnchor constant:-metrics.padding],
+        [messageLabel.leadingAnchor constraintGreaterThanOrEqualToAnchor:self.leadingAnchor constant:metrics.horizontalPadding],
+        [messageLabel.trailingAnchor constraintLessThanOrEqualToAnchor:self.trailingAnchor constant:-metrics.horizontalPadding],
 
-        [self.bottomAnchor constraintEqualToAnchor:messageLabel.bottomAnchor constant:metrics.padding],
+        [self.bottomAnchor constraintEqualToAnchor:messageLabel.bottomAnchor constant:metrics.verticalPadding],
     ]];
 
     [NSLayoutConstraint activateConstraints:constraints];
