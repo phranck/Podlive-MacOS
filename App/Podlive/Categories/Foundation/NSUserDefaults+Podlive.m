@@ -13,6 +13,10 @@ static NSString *const kInterfaceShapeKey                  = @"InterfaceShape";
 static NSString *const kNotificationSoundKey               = @"NotificationSound";
 static NSString *const kDesaturationKey                    = @"DesaturateWhenWindowIsInactive";
 static NSString *const kApplicationPresenceKey             = @"ApplicationPresence";
+
+// The key macOS itself reads a preferred language from. Written into the app's own defaults it applies
+// to this application alone, which is what the setting offers.
+static NSString *const kAppleLanguagesKey                  = @"AppleLanguages";
 static NSString *const kMainWindowWasOpenKey               = @"MainWindowWasOpen";
 static NSString *const kSpectrumAnalyzerKey                = @"ShowsSpectrumAnalyzer";
 static NSString *const kPlayerTintModeKey                  = @"PlayerTintMode";
@@ -55,6 +59,31 @@ static NSString *CCNPlayerVolumeKeyForChannelId(NSString *channelId) {
     [self synchronize];
 
     [NSNotificationCenter.defaultCenter postNotificationName:CCNDidChangeInterfaceShapeNotification object:nil];
+}
+
+// A list rather than one code, because that is the shape macOS reads. Following the system means having
+// no entry at all rather than an entry naming the system's language, which would freeze whatever it
+// happens to be today.
+- (NSString *)preferredLanguage {
+    NSArray *languages = [self objectForKey:kAppleLanguagesKey];
+    if (![languages isKindOfClass:NSArray.class]) {
+        return nil;
+    }
+
+    NSString *first = languages.firstObject;
+
+    return ([first isKindOfClass:NSString.class] ? first : nil);
+}
+
+- (void)setPreferredLanguage:(NSString *)preferredLanguage {
+    if (preferredLanguage.length == 0) {
+        [self removeObjectForKey:kAppleLanguagesKey];
+    }
+    else {
+        [self setObject:@[ preferredLanguage ] forKey:kAppleLanguagesKey];
+    }
+
+    [self synchronize];
 }
 
 // An installation that has never quit yet opens the window, so the absent entry has to read as YES

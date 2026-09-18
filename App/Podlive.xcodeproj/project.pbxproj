@@ -22,6 +22,7 @@
 		CAA63E1888E6C1FC80E1589B /* CCNSpectrumView.m in Sources */ = {isa = PBXBuildFile; fileRef = C3E801BE11B519A613746B22 /* CCNSpectrumView.m */; };
 		D1933DE7F1FD8307DFC4EFBC /* CCNStatusMenuViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 809A78578603EEDC3138DE9A /* CCNStatusMenuViewController.m */; };
 		DF1DFF02562393CDBBD79FF0 /* CCNStatusMenuPlayerRow.m in Sources */ = {isa = PBXBuildFile; fileRef = DC672B765E9CA34D02C241D5 /* CCNStatusMenuPlayerRow.m */; };
+		ECCB0694A0D2CAAAB3898B76 /* CCNPreferencesAppearance.m in Sources */ = {isa = PBXBuildFile; fileRef = 168B789D7A0A61CA6849F170 /* CCNPreferencesAppearance.m */; };
 		F0B66E57249A945F22B03FD4 /* CCNAudioStream.m in Sources */ = {isa = PBXBuildFile; fileRef = 484548D85F02CD6D842A080F /* CCNAudioStream.m */; };
 		FD1053A922300E6900A00C20 /* quite-impressed.caf in Resources */ = {isa = PBXBuildFile; fileRef = FD76CF62205B347000F55442 /* quite-impressed.caf */; };
 		FD1BAC6E1EF04EE700FC7F1B /* CCNPlayerImageView.m in Sources */ = {isa = PBXBuildFile; fileRef = FD1BAC6D1EF04EE700FC7F1B /* CCNPlayerImageView.m */; };
@@ -119,6 +120,7 @@
 
 /* Begin PBXFileReference section */
 		060165D19750EC1F4BAF5844 /* CCNContentUnavailableView.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = CCNContentUnavailableView.m; sourceTree = "<group>"; };
+		168B789D7A0A61CA6849F170 /* CCNPreferencesAppearance.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = CCNPreferencesAppearance.m; sourceTree = "<group>"; };
 		18629F9444499AF643D70418 /* CCNScrollingLabel.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = "Player Views/CCNScrollingLabel.m"; sourceTree = "<group>"; };
 		27749F07BD7C7061326E6822 /* CCNStatusItemController.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = CCNStatusItemController.m; sourceTree = "<group>"; };
 		35C4C7B460BE709A5F91838A /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.0.sdk/System/Library/Frameworks/Cocoa.framework; sourceTree = DEVELOPER_DIR; };
@@ -129,6 +131,7 @@
 		489740AD5248F6670E28CD90 /* CCNStatusMenuRow.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = CCNStatusMenuRow.h; sourceTree = "<group>"; };
 		5899B2BAB773C17958563859 /* PodliveNotificationService.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PodliveNotificationService.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		5A672D8BB439276259BD63A3 /* CCNStatusMenuPanel.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = CCNStatusMenuPanel.h; sourceTree = "<group>"; };
+		60483580395F805CD07D37F6 /* CCNPreferencesAppearance.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = CCNPreferencesAppearance.h; sourceTree = "<group>"; };
 		66A66CF8A44B149CC629D4B8 /* CCNAudioStream.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = CCNAudioStream.h; sourceTree = "<group>"; };
 		809A78578603EEDC3138DE9A /* CCNStatusMenuViewController.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = CCNStatusMenuViewController.m; sourceTree = "<group>"; };
 		87E83E092F8ADCF82F3FC403 /* CCNStatusMenuCard.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = CCNStatusMenuCard.h; sourceTree = "<group>"; };
@@ -465,6 +468,8 @@
 				FD3385241E6B7569007D0D74 /* CCNPreferencesGeneral.m */,
 				FDD1D67F1F0672B000DED89C /* CCNPreferencesSync.h */,
 				FDD1D6801F0672B000DED89C /* CCNPreferencesSync.m */,
+				60483580395F805CD07D37F6 /* CCNPreferencesAppearance.h */,
+				168B789D7A0A61CA6849F170 /* CCNPreferencesAppearance.m */,
 			);
 			path = Preferences;
 			sourceTree = "<group>";
@@ -1064,6 +1069,7 @@
 				7415565F0EB852C4D4D6096A /* CCNScrollingLabel.m in Sources */,
 				DF1DFF02562393CDBBD79FF0 /* CCNStatusMenuPlayerRow.m in Sources */,
 				8F1E8C95A95B437188B14BDF /* CCNContentUnavailableView.m in Sources */,
+				ECCB0694A0D2CAAAB3898B76 /* CCNPreferencesAppearance.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

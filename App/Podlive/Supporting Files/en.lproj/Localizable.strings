@@ -476,3 +476,15 @@
 
 /* Prefs: Analyzer Description */
 "The bars in the player, in the menu bar and in the panel it opens. Switched off, nothing is measured at all." = "The bars in the player, in the menu bar and in the panel it opens. Switched off, nothing is measured at all.";
+
+/* Language Selector Label */
+"Language" = "Language";
+
+/* Language choice, follows macOS */
+"System" = "System";
+
+/* Prefs: Language Description */
+"Podlive speaks the new language the next time it is started." = "Podlive speaks the new language the next time it is started.";
+
+/* Preferences toolbar symbol */
+"Appearance settings" = "Appearance settings";

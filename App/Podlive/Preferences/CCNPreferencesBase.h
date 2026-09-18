@@ -6,6 +6,7 @@
 typedef NS_ENUM(NSInteger, CCNPreferencesId) {
     CCNPreferencesIdUndefined  = -1,
     CCNPreferencesIdGeneral = 0,
+    CCNPreferencesIdAppearance,
     CCNPreferencesIdAudio,
     CCNPreferencesIdSync,
 };

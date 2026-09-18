@@ -16,6 +16,7 @@
 
 #import "CCNPreferencesWindowController.h"
 #import "CCNPreferencesGeneral.h"
+#import "CCNPreferencesAppearance.h"
 #import "CCNPreferencesAudio.h"
 
 #import "NSAppearance+Podlive.h"
@@ -612,6 +613,7 @@ static NSString *const kSearchSymbolName = @"waveform.badge.magnifyingglass";
 
         [_preferences setPreferencesViewControllers:@[
             CCNPreferencesGeneral.new,
+            CCNPreferencesAppearance.new,
             CCNPreferencesAudio.new
         ]];
     });

@@ -443,3 +443,12 @@
 
 /* Prefs: Analyzer Description */
 "The bars in the player, in the menu bar and in the panel it opens. Switched off, nothing is measured at all." = "Die Balken im Player, in der Menüleiste und im Panel, das sie öffnet. Ausgeschaltet wird gar nichts gemessen.";
+
+/* Language Selector Label */
+"Language" = "Sprache";
+
+/* Prefs: Language Description */
+"Podlive speaks the new language the next time it is started." = "Podlive spricht die neue Sprache beim nächsten Start.";
+
+/* Preferences toolbar symbol */
+"Appearance settings" = "Einstellungen zum Aussehen";

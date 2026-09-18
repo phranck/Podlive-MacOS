@@ -120,6 +120,7 @@ static const CGFloat kSettingsLabelColumnWidth = 180.0;
     switch (self.preferencesId) {
         case CCNPreferencesIdUndefined:     return nil;
         case CCNPreferencesIdGeneral:       return @"PreferencesGeneral";
+        case CCNPreferencesIdAppearance:    return @"PreferencesAppearance";
         case CCNPreferencesIdAudio:         return @"PreferencesAudio";
         case CCNPreferencesIdSync:          return @"PreferencesSync";
     }

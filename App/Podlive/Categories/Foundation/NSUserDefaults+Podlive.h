@@ -24,6 +24,14 @@
 @property (nonatomic, assign) BOOL mainWindowWasOpen;
 
 /**
+ The language Podlive speaks, as a code such as `de`, or nil for whatever macOS is set to.
+
+ Stored where macOS reads it, which is the app's own AppleLanguages, so it takes effect the next time
+ Podlive starts and needs nothing else to apply it.
+ */
+@property (nullable, nonatomic, copy) NSString *preferredLanguage;
+
+/**
  Whether Podlive shows itself in the Dock, in the menu bar, or in both.
 
  A new installation is in both. Setting it posts CCNDidChangeApplicationPresenceNotification, which the
