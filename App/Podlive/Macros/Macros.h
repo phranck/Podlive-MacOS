@@ -14,23 +14,23 @@
 // paste this: CONFIGURATION_$(CONFIGURATION)
 // over      : "Apple LLVM - Preprocessing" section on project "Build Settings"
 #if defined (CONFIGURATION_Debug)
-    #define CCNLog(aParam, ...)         NSLog(@"%s(%d): " aParam, ((strrchr(__FILE__, '/') ? : __FILE__- 1) + 1), __LINE__, ##__VA_ARGS__)
-    #define CCNLogInfo(aParam, ...)     CCNLog(@"[INFO] %@", [NSString stringWithFormat:aParam, ##__VA_ARGS__])
-    #define CCNLogError(aParam, ...)    CCNLog(@"[ERROR] %@", [NSString stringWithFormat:aParam, ##__VA_ARGS__])
-    #define CCNLogRect(aRect)           CCNLog(@"[%s] x: %f, y: %f, width: %f, height: %f", #aRect, aRect.origin.x, aRect.origin.y, aRect.size.width, aRect.size.height)
-    #define CCNLogSize(aSize)           CCNLog(@"[%s] width: %f, height: %f", #aSize, aSize.width, aSize.height)
-    #define CCNLogRange(aRange)         CCNLog(@"[%s] location: %lu; length: %lu", #aRange, aRange.location, aRange.length)
-    #define CCNLogPoint(aPoint)         CCNLog(@"[%s] x: %fu; y: %fu", #aPoint, aPoint.x, aPoint.y)
-    #define CCNBoolToString(boolValue)  CCNLog(@"[%s] %@", #boolValue, (boolValue ? @"YES" : @"NO"))
+    #define LWLog(aParam, ...)         NSLog(@"%s(%d): " aParam, ((strrchr(__FILE__, '/') ? : __FILE__- 1) + 1), __LINE__, ##__VA_ARGS__)
+    #define LWLogInfo(aParam, ...)     LWLog(@"[INFO] %@", [NSString stringWithFormat:aParam, ##__VA_ARGS__])
+    #define LWLogError(aParam, ...)    LWLog(@"[ERROR] %@", [NSString stringWithFormat:aParam, ##__VA_ARGS__])
+    #define LWLogRect(aRect)           LWLog(@"[%s] x: %f, y: %f, width: %f, height: %f", #aRect, aRect.origin.x, aRect.origin.y, aRect.size.width, aRect.size.height)
+    #define LWLogSize(aSize)           LWLog(@"[%s] width: %f, height: %f", #aSize, aSize.width, aSize.height)
+    #define LWLogRange(aRange)         LWLog(@"[%s] location: %lu; length: %lu", #aRange, aRange.location, aRange.length)
+    #define LWLogPoint(aPoint)         LWLog(@"[%s] x: %fu; y: %fu", #aPoint, aPoint.x, aPoint.y)
+    #define LWBoolToString(boolValue)  LWLog(@"[%s] %@", #boolValue, (boolValue ? @"YES" : @"NO"))
 #else
-    #define CCNLog(xx, ...)             ((void)0)
-    #define CCNLogInfo(aParam, ...)     ((void)0)
-    #define CCNLogError(aParam, ...)    ((void)0)
-    #define CCNLogRect(aRect)           ((void)0)
-    #define CCNLogSize(aSize)           ((void)0)
-    #define CCNLogRange(aRange)         ((void)0)
-    #define CCNLogPoint(aPoint)         ((void)0)
-    #define CCNBoolToString(boolValue)  ((void)0)
+    #define LWLog(xx, ...)             ((void)0)
+    #define LWLogInfo(aParam, ...)     ((void)0)
+    #define LWLogError(aParam, ...)    ((void)0)
+    #define LWLogRect(aRect)           ((void)0)
+    #define LWLogSize(aSize)           ((void)0)
+    #define LWLogRange(aRange)         ((void)0)
+    #define LWLogPoint(aPoint)         ((void)0)
+    #define LWBoolToString(boolValue)  ((void)0)
 #endif
 
 
@@ -45,7 +45,7 @@
 
 // MARK: - Singletons
 
-NS_INLINE NSException *CCNSingletonInitException(Class singletonClass, NSString *accessorName) {
+NS_INLINE NSException *LWSingletonInitException(Class singletonClass, NSString *accessorName) {
     NSString *reason = [NSString stringWithFormat:@"'%@' is a Singleton, and you must NOT init manually! Use +%@ instead.",
                         NSStringFromClass(singletonClass), accessorName];
     return [NSException exceptionWithName:NSInternalInconsistencyException reason:reason userInfo:nil];
@@ -56,7 +56,7 @@ NS_INLINE NSException *CCNSingletonInitException(Class singletonClass, NSString 
  into an exception. Place it inside the `@implementation` and supply `-initSingleton`, which is where
  the class does its own setup.
  */
-#define CCN_SINGLETON(accessorName)                                             \
+#define LW_SINGLETON(accessorName)                                             \
 + (instancetype)accessorName {                                                  \
     static dispatch_once_t _onceToken;                                          \
     static id _sharedInstance;                                                  \
@@ -67,11 +67,11 @@ NS_INLINE NSException *CCNSingletonInitException(Class singletonClass, NSString 
 }                                                                               \
                                                                                 \
 - (instancetype)init {                                                          \
-    @throw CCNSingletonInitException(self.class, @#accessorName);               \
+    @throw LWSingletonInitException(self.class, @#accessorName);               \
 }                                                                               \
                                                                                 \
 - (instancetype)initWithCoder:(NSCoder *)coder {                                \
-    @throw CCNSingletonInitException(self.class, @#accessorName);               \
+    @throw LWSingletonInitException(self.class, @#accessorName);               \
 }
 
 

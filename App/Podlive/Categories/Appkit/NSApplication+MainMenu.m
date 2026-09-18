@@ -5,7 +5,7 @@
 
 #import "NSApplication+MainMenu.h"
 #import "NSApplication+Tools.h"
-#import "CCNApplicationDelegate.h"
+#import "LWApplicationDelegate.h"
 #import "NSBundle+Localization.h"
 
 
@@ -45,7 +45,7 @@
 
 - (NSMenuItem *)_applicationSubmenu {
     let applicationName = NSApplication.applicationName;
-    let appDelegate = (CCNApplicationDelegate *)NSApp.delegate;
+    let appDelegate = (LWApplicationDelegate *)NSApp.delegate;
 
     let aboutMenuItem = [self _menuItemWithTitle:[NSString stringWithFormat:NSLocalizedString(@"About %@", @"Main Menu Item Title"), applicationName] action:@selector(orderFrontStandardAboutPanel:) target:NSApp];
     let prefsMenuItem = [self _menuItemWithTitle:NSLocalizedString(@"Preferences…", @"Main Menu Item Title") action:@selector(populatePreferencesWindow:) target:appDelegate];
@@ -91,7 +91,7 @@
 }
 
 - (NSMenuItem *)_podcastsSubmenu {
-    let appDelegate = (CCNApplicationDelegate *)NSApp.delegate;
+    let appDelegate = (LWApplicationDelegate *)NSApp.delegate;
 
     let availablePodcastsMenuItem = [self _menuItemWithTitle:NSLocalizedString(@"Available Podcasts", @"Main Menu Item Title") action:@selector(showAvailablePodcasts) target:appDelegate.appViewController];
     availablePodcastsMenuItem.keyEquivalent = @"1";
@@ -132,7 +132,7 @@
     // One Find item rather than the usual submenu, because the app searches its channel grid and not
     // a text view. -performFindPanelAction: would be the conventional action and is deliberately not
     // used: the field editor of the search field itself answers it first and would put Apple's find
-    // panel on screen instead. CCNApplicationViewController implements -focusSearchField:.
+    // panel on screen instead. LWApplicationViewController implements -focusSearchField:.
     [menu addItemWithTitle:NSLocalizedString(@"Find", @"Main Menu Item Title") action:@selector(focusSearchField:) keyEquivalent:@"f"];
 
     let menuItem = NSMenuItem.new;
@@ -156,7 +156,7 @@
 }
 
 - (NSMenuItem *)_windowSubmenu {
-    let appDelegate = (CCNApplicationDelegate *)NSApp.delegate;
+    let appDelegate = (LWApplicationDelegate *)NSApp.delegate;
 
     // Build submenu
     let localizedMenuString = NSLocalizedString(@"Window", @"Main Menu Item Title");

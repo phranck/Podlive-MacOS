@@ -5,6 +5,8 @@
 
 #import "NSAppearance+Podlive.h"
 
+// The two keys keep their old names on purpose. They are what every installation has its appearance
+// stored under, and renaming them would throw that choice away on the next launch.
 static NSString *const kAppearanceModeKey = @"CCNAppearanceMode";
 
 // Installations from before this setting became a mode hold an appearance name under this key. It is
@@ -13,7 +15,7 @@ static NSString *const kLegacyAppearanceNameKey = @"CCNCurrentAppearance";
 
 @implementation NSAppearance (Podlive)
 
-+ (CCNApplicationAppearance)applicationAppearance {
++ (LWApplicationAppearance)applicationAppearance {
     let defaults = NSUserDefaults.standardUserDefaults;
 
     if (![defaults objectForKey:kAppearanceModeKey]) {
@@ -23,7 +25,7 @@ static NSString *const kLegacyAppearanceNameKey = @"CCNCurrentAppearance";
     return [defaults integerForKey:kAppearanceModeKey];
 }
 
-+ (void)setApplicationAppearance:(CCNApplicationAppearance)applicationAppearance {
++ (void)setApplicationAppearance:(LWApplicationAppearance)applicationAppearance {
     [NSUserDefaults.standardUserDefaults setInteger:applicationAppearance forKey:kAppearanceModeKey];
 
     [self applyApplicationAppearance];
@@ -33,15 +35,15 @@ static NSString *const kLegacyAppearanceNameKey = @"CCNCurrentAppearance";
 // including the ones opened afterwards, so there is nothing to set per window.
 + (void)applyApplicationAppearance {
     switch (self.applicationAppearance) {
-        case CCNApplicationAppearanceLight:
+        case LWApplicationAppearanceLight:
             NSApp.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
             break;
 
-        case CCNApplicationAppearanceDark:
+        case LWApplicationAppearanceDark:
             NSApp.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
             break;
 
-        case CCNApplicationAppearanceAuto:
+        case LWApplicationAppearanceAuto:
             // No appearance of its own is what makes an application follow the system, and keep
             // following it when it switches at sunset.
             NSApp.appearance = nil;
@@ -51,12 +53,12 @@ static NSString *const kLegacyAppearanceNameKey = @"CCNCurrentAppearance";
 
 // MARK: - Private Helper
 
-+ (CCNApplicationAppearance)appearanceCarriedOverFromDefaults {
++ (LWApplicationAppearance)appearanceCarriedOverFromDefaults {
     let defaults = NSUserDefaults.standardUserDefaults;
     let storedName = [defaults stringForKey:kLegacyAppearanceNameKey];
 
     if (!storedName) {
-        return CCNApplicationAppearanceAuto;
+        return LWApplicationAppearanceAuto;
     }
 
     [defaults removeObjectForKey:kLegacyAppearanceNameKey];
@@ -65,7 +67,7 @@ static NSString *const kLegacyAppearanceNameKey = @"CCNCurrentAppearance";
     let choseDark = ([storedName isEqualToString:NSAppearanceNameVibrantDark] ||
                      [storedName isEqualToString:NSAppearanceNameDarkAqua]);
 
-    return (choseDark ? CCNApplicationAppearanceDark : CCNApplicationAppearanceLight);
+    return (choseDark ? LWApplicationAppearanceDark : LWApplicationAppearanceLight);
 }
 
 @end

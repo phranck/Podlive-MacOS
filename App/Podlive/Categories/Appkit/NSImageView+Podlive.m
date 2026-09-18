@@ -6,7 +6,7 @@
 #import <QuartzCore/QuartzCore.h>
 
 #import "NSImageView+Podlive.h"
-#import "CCNImageCache.h"
+#import "LWImageCache.h"
 
 static const NSTimeInterval kImageFadeDuration = 0.15;
 
@@ -16,7 +16,7 @@ static const NSTimeInterval kImageFadeDuration = 0.15;
     let imageView = [[self alloc] initWithFrame:NSZeroRect];
     imageView.translatesAutoresizingMaskIntoConstraints = NO;
     imageView.wantsLayer = YES;
-    imageView.layer.cornerRadius = kCCNCornerRadius;
+    imageView.layer.cornerRadius = kLWCornerRadius;
     imageView.layer.masksToBounds = YES;
     imageView.imageScaling = NSImageScaleProportionallyUpOrDown;
 

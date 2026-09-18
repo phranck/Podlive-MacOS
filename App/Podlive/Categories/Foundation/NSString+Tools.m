@@ -16,7 +16,7 @@ NSString* HEXStringOfCArray(unsigned char *cArray, CC_LONG length) {
     return [hexString copy];
 }
 
-// MARK: - CCNAdditions
+// MARK: - LWAdditions
 
 @implementation NSString (Tools)
 

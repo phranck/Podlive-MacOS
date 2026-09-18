@@ -5,7 +5,7 @@
 
 #import <Parse/Parse.h>
 
-@class CCNChannel;
+@class LWChannel;
 
 @interface PFUser (Podlive)
 
@@ -13,7 +13,7 @@
 
 @property (nonatomic, readonly) BOOL hasSubscribedChannels;
 
-- (BOOL)isSubscribedToChannel:(CCNChannel *_Nonnull)channel;
-- (void)toggleSubscriptionForChannel:(CCNChannel *_Nonnull)channel;
+- (BOOL)isSubscribedToChannel:(LWChannel *_Nonnull)channel;
+- (void)toggleSubscriptionForChannel:(LWChannel *_Nonnull)channel;
 
 @end

@@ -33,8 +33,8 @@ SHOT_IDENTIFIER = "com.cocoanaut.PodliveShots"
 # One run per appearance. The keys are the app's own settings, handed over as launch arguments so the
 # run reads them without writing anything into the settings phranck uses.
 RUNS = [
-    ("light", ["-CCNAppearanceMode", "0", "-DesaturateWhenWindowIsInactive", "YES", "-ChannelFilterCriteria", "0"]),
-    ("dark", ["-CCNAppearanceMode", "1", "-DesaturateWhenWindowIsInactive", "NO", "-ChannelFilterCriteria", "0"]),
+    ("light", ["-LWAppearanceMode", "0", "-DesaturateWhenWindowIsInactive", "YES", "-ChannelFilterCriteria", "0"]),
+    ("dark", ["-LWAppearanceMode", "1", "-DesaturateWhenWindowIsInactive", "NO", "-ChannelFilterCriteria", "0"]),
 ]
 
 
@@ -83,17 +83,17 @@ def capture(binary: Path, prefix: str, arguments: list[str]) -> list[str]:
     RAW.mkdir(parents=True, exist_ok=True)
 
     process = subprocess.Popen(
-        [str(binary), "-CCNCaptureShots", "YES", "-CCNShotPrefix", prefix] + arguments,
+        [str(binary), "-LWCaptureShots", "YES", "-LWShotPrefix", prefix] + arguments,
         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1,
     )
 
     taken = []
     for line in process.stdout:
-        if line.startswith("CCNSHOT-INFO"):
+        if line.startswith("LWSHOT-INFO"):
             print("   ", line.strip())
             continue
 
-        if not line.startswith("CCNSHOT "):
+        if not line.startswith("LWSHOT "):
             continue
 
         _, state, window = line.split()
