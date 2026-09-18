@@ -102,49 +102,55 @@ CCN_SINGLETON(sharedTint)
     return [NSColor colorWithHue:hue saturation:saturation brightness:kBrightTintBrightness alpha:1.0];
 }
 
-// Untinted, the bar keeps the colours it has always drawn in. Tinted, everything on it is one mark in
-// black or in white, whichever the colour behind it leaves readable, unless the settings ask for the
-// marks to carry the colour as well, in which case they take it at a brightness that stands on it.
+// Untinted, the bar keeps the colours it has always drawn in. Tinted, everything on it is drawn in one
+// colour, and which one that is -markColor decides.
 - (NSColor *)foregroundColor {
-    let tint = self.color;
-    if (!tint) {
+    if (!self.color) {
         return NSColor.playerForegroundColor;
     }
 
-    if (NSUserDefaults.standardUserDefaults.tintsPlayerDecorations) {
-        return [self.brightColor colorWithAlphaComponent:kForegroundStrength];
-    }
-
-    return [[self markColorForTint:tint] colorWithAlphaComponent:kForegroundStrength];
+    return [self.markColor colorWithAlphaComponent:kForegroundStrength];
 }
 
 - (NSColor *)hoverForegroundColor {
-    let tint = self.color;
-    if (!tint) {
+    if (!self.color) {
         return NSColor.playerForegroundHoverColor;
     }
 
-    if (NSUserDefaults.standardUserDefaults.tintsPlayerDecorations) {
-        return self.brightColor;
-    }
-
-    return [self markColorForTint:tint];
+    return self.markColor;
 }
 
 - (NSColor *)trackColor {
-    let tint = self.color;
-    if (!tint) {
+    if (!self.color) {
         return NSColor.playerTrackColor;
     }
 
-    if (NSUserDefaults.standardUserDefaults.tintsPlayerDecorations) {
-        return [self.brightColor colorWithAlphaComponent:kTrackStrength];
-    }
-
-    return [[self markColorForTint:tint] colorWithAlphaComponent:kTrackStrength];
+    return [self.markColor colorWithAlphaComponent:kTrackStrength];
 }
 
 // MARK: - Private
+
+/**
+ What every mark on the bar is drawn in, before any strength is taken off it.
+
+ Three cases, in this order. The accent colour belongs to the system, so what stands on it is the
+ system's own text colour, the same one every other control on the machine writes in. A colour taken
+ from a cover belongs to nobody, so the marks are either that colour lifted until it reads, where the
+ settings ask for it, or plain black or white.
+ */
+- (NSColor *)markColor {
+    let defaults = NSUserDefaults.standardUserDefaults;
+
+    if (defaults.playerTintMode == CCNPlayerTintModeSystem) {
+        return NSColor.labelColor;
+    }
+
+    if (defaults.tintsPlayerDecorations) {
+        return self.brightColor;
+    }
+
+    return [self markColorForTint:self.color];
+}
 
 // Black or white, by how bright the colour behind the mark is. The three channels are weighed the way
 // the eye weighs them, so a saturated yellow counts as the light colour it looks like rather than as
