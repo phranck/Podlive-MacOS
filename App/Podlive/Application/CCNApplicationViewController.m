@@ -378,6 +378,7 @@ static NSString *const kSearchSymbolName = @"waveform.badge.magnifyingglass";
 @property (nonatomic, strong) CCNPlayerViewController *playerViewController;
 @property (nonatomic, assign, getter=isPlayerBarVisible) BOOL playerBarVisible;
 @property (nonatomic, strong) NSLayoutConstraint *playerViewBottomConstraint;
+@property (nonatomic, strong) NSLayoutConstraint *playerViewWidthConstraint;
 @property (nonatomic, strong) CCNChannelGridViewController *gridViewController;
 
 @property (nonatomic, readonly) NSArray<NSString *> *defaultToolbarItemIdentifiers;
@@ -465,6 +466,7 @@ static NSString *const kSearchSymbolName = @"waveform.badge.magnifyingglass";
     [super viewDidLayout];
 
     [self.gridViewController setTopInset:NSHeight(self.frostedHeader.frame) bottomInset:self.playerInset];
+    [self updatePlayerWidth];
 }
 
 - (void)dealloc {
@@ -540,21 +542,33 @@ static NSString *const kSearchSymbolName = @"waveform.badge.magnifyingglass";
 //
 // Both bounds come from the grid: the narrower is the window that holds four podcasts across, the wider
 // the one that holds five, each less the gap the player keeps at either side.
-- (void)constrainPlayerWidth {
-    let playerView = self.playerViewController.view;
+//
+// It is one constraint with a constant that is worked out on every layout pass, rather than a bound
+// pair plus a constraint tying the player to the window. That pair reads the same way and is not the
+// same thing: a required upper bound on something that hangs off the window's width is an upper bound
+// on the window, and the window could not be dragged any wider.
+- (CGFloat)playerWidthForWindowWidth:(CGFloat)windowWidth {
     let narrowest = CCNGridWindowWidthForColumns(4) - (2 * kOuterEdgeMargin);
     let widest = CCNGridWindowWidthForColumns(5) - (2 * kOuterEdgeMargin);
 
-    // Asked for rather than demanded, so the two bounds win wherever the window is outside them.
-    let followsTheWindow = [playerView.widthAnchor constraintEqualToAnchor:playerView.superview.widthAnchor
-                                                                constant:-(2 * kOuterEdgeMargin)];
-    followsTheWindow.priority = NSLayoutPriorityDefaultHigh;
+    return MIN(MAX(windowWidth - (2 * kOuterEdgeMargin), narrowest), widest);
+}
 
-    [NSLayoutConstraint activateConstraints:@[
-        [playerView.widthAnchor constraintGreaterThanOrEqualToConstant:narrowest],
-        [playerView.widthAnchor constraintLessThanOrEqualToConstant:widest],
-        followsTheWindow,
-    ]];
+- (void)constrainPlayerWidth {
+    let playerView = self.playerViewController.view;
+
+    self.playerViewWidthConstraint = [playerView.widthAnchor
+                                      constraintEqualToConstant:[self playerWidthForWindowWidth:NSWidth(self.view.bounds)]];
+    self.playerViewWidthConstraint.active = YES;
+}
+
+- (void)updatePlayerWidth {
+    let width = [self playerWidthForWindowWidth:NSWidth(self.view.bounds)];
+    if (ABS(self.playerViewWidthConstraint.constant - width) < 0.5) {
+        return;
+    }
+
+    self.playerViewWidthConstraint.constant = width;
 }
 
 // MARK: - Custom Accessors
