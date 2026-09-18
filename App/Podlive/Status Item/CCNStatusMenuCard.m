@@ -91,10 +91,11 @@ CGFloat CCNStatusMenuSecondaryFontSize(void) {
     let card = [[self alloc] initWithFrame:NSZeroRect];
     card.translatesAutoresizingMaskIntoConstraints = NO;
 
-    // The material a popover is drawn in, which is what this is: something hanging off the menu bar over
-    // whatever happens to be behind it. Blended behind the window, because the window itself is
-    // transparent and the card is the only thing carrying material.
-    card.material = NSVisualEffectMaterialPopover;
+    // The material the player bar in the window is made of, and for the same reason: it stays dark
+    // whatever lies behind it. A popover's material takes the brightness of what it is over, which over a
+    // white window leaves a pale card with pale text on it. Blended behind the window, because the window
+    // itself is transparent and the card is the only thing carrying material.
+    card.material = NSVisualEffectMaterialHUDWindow;
     card.blendingMode = NSVisualEffectBlendingModeBehindWindow;
     card.state = NSVisualEffectStateActive;
 
