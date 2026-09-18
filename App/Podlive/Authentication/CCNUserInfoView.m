@@ -5,7 +5,6 @@
 
 #import "CCNUserInfoView.h"
 
-#import "NSColor+Podlive.h"
 #import "NSImage+Podlive.h"
 #import "NSTextField+Tools.h"
 
@@ -15,10 +14,6 @@ static const CGFloat kAvatarEdgeLength = 64.0;
 
 @interface CCNUserInfoView ()
 @property (nonatomic, strong) NSImageView *avatar;
-@property (nonatomic, strong) NSTextField *usernameLabel;
-@property (nonatomic, strong) NSTextField *usernameTextField;
-@property (nonatomic, strong) NSTextField *emailLabel;
-@property (nonatomic, strong) NSTextField *emailTextField;
 @property (nonatomic, strong) NSButton *logoutButton;
 @property (nonatomic, strong) NSButton *userDeleteButton;
 @end
@@ -30,87 +25,118 @@ static const CGFloat kAvatarEdgeLength = 64.0;
     if (!self) return nil;
 
     [self setupUI];
-    [self setupConstraints];
 
     return self;
 }
 
+// MARK: - Setup
+
 - (void)setupUI {
-    let avatarImage = [NSImage anonymousAvatarWithSize:NSMakeSize(kAvatarEdgeLength, kAvatarEdgeLength)];
-    let avatar = [NSImageView imageViewWithImage:avatarImage];
+    let user = PFUser.currentUser;
+
+    // A stack rather than a page of constraints. It gives every row its natural height, which is what
+    // keeps the panel right when somebody turns the system's text size up.
+    let details = [NSStackView stackViewWithViews:@[
+        [self avatarViewForUser:user],
+        [self fieldWithLabel:NSLocalizedString(@"Username", @"TextField Label") value:user.username],
+        [self fieldWithLabel:NSLocalizedString(@"Email Address", @"TextField Label") value:user.email]
+    ]];
+    details.orientation = NSUserInterfaceLayoutOrientationVertical;
+    details.alignment = NSLayoutAttributeCenterX;
+    details.spacing = kOuterEdgeMargin / 2;
+    details.translatesAutoresizingMaskIntoConstraints = NO;
+    [self addSubview:details];
+
+    // The avatar wants a little more air under it than the two rows of text want between them.
+    [details setCustomSpacing:kOuterEdgeMargin afterView:details.views.firstObject];
+
+    self.userDeleteButton = [self buttonWithTitle:NSLocalizedString(@"Delete Account", @"Button Title")
+                                           action:@selector(handleUserDeleteButtonAction:)];
+    self.logoutButton = [self buttonWithTitle:NSLocalizedString(@"Logout", @"Button Title")
+                                       action:@selector(handleLogoutButtonAction:)];
+
+    let actions = NSStackView.new;
+    actions.orientation = NSUserInterfaceLayoutOrientationHorizontal;
+    actions.translatesAutoresizingMaskIntoConstraints = NO;
+    [actions addView:self.userDeleteButton inGravity:NSStackViewGravityLeading];
+    [actions addView:self.logoutButton inGravity:NSStackViewGravityTrailing];
+    [self addSubview:actions];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [details.topAnchor constraintEqualToAnchor:self.topAnchor constant:kOuterEdgeMargin],
+        [details.centerXAnchor constraintEqualToAnchor:self.centerXAnchor],
+        [details.leadingAnchor constraintGreaterThanOrEqualToAnchor:self.leadingAnchor constant:kOuterEdgeMargin],
+        [details.trailingAnchor constraintLessThanOrEqualToAnchor:self.trailingAnchor constant:-kOuterEdgeMargin],
+
+        [actions.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:kOuterEdgeMargin],
+        [actions.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-kOuterEdgeMargin],
+        [actions.bottomAnchor constraintEqualToAnchor:self.bottomAnchor constant:-kOuterEdgeMargin],
+        [actions.topAnchor constraintGreaterThanOrEqualToAnchor:details.bottomAnchor constant:kOuterEdgeMargin]
+    ]];
+}
+
+// This panel only ever opens for somebody who is signed in, so the picture says who rather than
+// whether. Where there is none, the same symbol the title bar shows stands in its place.
+- (NSImageView *)avatarViewForUser:(PFUser *)user {
+    let placeholder = [NSImage hierarchicalSymbolNamed:@"person.circle"
+                                             inkHeight:kAvatarEdgeLength
+                                                 color:NSColor.secondaryLabelColor
+                                           description:NSLocalizedString(@"Account", @"Toolbar avatar")];
+
+    let avatar = [NSImageView imageViewWithImage:placeholder];
     avatar.translatesAutoresizingMaskIntoConstraints = NO;
-    avatar.wantsLayer = YES;
     avatar.imageFrameStyle = NSImageFrameNone;
     avatar.imageScaling = NSImageScaleProportionallyUpOrDown;
-    avatar.layer.cornerRadius = kAvatarEdgeLength/2;
+    avatar.wantsLayer = YES;
+    avatar.layer.cornerRadius = kAvatarEdgeLength / 2;
     avatar.layer.masksToBounds = YES;
-    avatar.layer.borderWidth = 2.0;
-    avatar.layer.borderColor = (CCNUserManager.sharedManager.userIsAuthenticated
-                                ? NSColor.userLoggedInStatusColor.CGColor
-                                : NSColor.userLoggedOutStatusColor.CGColor);
     self.avatar = avatar;
-    [self addSubview:self.avatar];
 
-    let user = PFUser.currentUser;
+    [NSLayoutConstraint activateConstraints:@[
+        [avatar.widthAnchor constraintEqualToConstant:kAvatarEdgeLength],
+        [avatar.heightAnchor constraintEqualToAnchor:avatar.widthAnchor]
+    ]];
+
     if (user.email) {
         @weakify(self);
-        [CCNUserManager.sharedManager avatarImageForUser:user withPlaceholderImage:avatarImage completion:^(NSImage *fetchedImage) {
+        [CCNUserManager.sharedManager avatarImageForUser:user withPlaceholderImage:placeholder completion:^(NSImage *fetchedImage) {
             @strongify(self);
             self.avatar.image = fetchedImage;
         }];
     }
 
+    return avatar;
+}
 
-    let usernameLabel = [self defaultTextField];
-    usernameLabel.font = [NSFont systemFontOfSize:NSFont.systemFontSize];
-    usernameLabel.textColor = NSColor.lightGrayColor;
-    usernameLabel.stringValue = NSLocalizedString(@"Username", @"TextField Label");
-    [usernameLabel sizeToFit];
-    self. usernameLabel = usernameLabel;
-    [self addSubview: self.usernameLabel];
+// What a field is called sits above what it says, one held back and one at full strength. Both colours
+// come from the system, so they follow the appearance rather than staying the same grey in both.
+- (NSStackView *)fieldWithLabel:(NSString *)label value:(NSString *)value {
+    let labelField = NSTextField.podliveLabel;
+    labelField.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
+    labelField.textColor = NSColor.secondaryLabelColor;
+    labelField.stringValue = label;
+    labelField.alignment = NSTextAlignmentCenter;
 
+    let valueField = NSTextField.podliveLabel;
+    valueField.font = [NSFont systemFontOfSize:NSFont.systemFontSize weight:NSFontWeightSemibold];
+    valueField.textColor = NSColor.labelColor;
+    valueField.stringValue = (value ?: @"");
+    valueField.alignment = NSTextAlignmentCenter;
+    valueField.lineBreakMode = NSLineBreakByTruncatingMiddle;
 
-    let usernameTextField = [self defaultTextField];
-    usernameTextField.font = [NSFont boldSystemFontOfSize:NSFont.systemFontSize];
-    usernameTextField.textColor = NSColor.textColor;
-    usernameTextField.stringValue = user.username;
-    [usernameTextField sizeToFit];
-    self.usernameTextField = usernameTextField;
-    [self addSubview: self.usernameTextField];
+    let field = [NSStackView stackViewWithViews:@[ labelField, valueField ]];
+    field.orientation = NSUserInterfaceLayoutOrientationVertical;
+    field.alignment = NSLayoutAttributeCenterX;
+    field.spacing = 0.0;
 
+    return field;
+}
 
-    let emailLabel = [self defaultTextField];
-    emailLabel.font = [NSFont systemFontOfSize:NSFont.systemFontSize];
-    emailLabel.textColor = [NSColor lightGrayColor];
-    emailLabel.stringValue = NSLocalizedString(@"Email Address", @"TextField Label");
-    [emailLabel sizeToFit];
-    self.emailLabel = emailLabel;
-    [self addSubview: self.emailLabel];
+- (NSButton *)buttonWithTitle:(NSString *)title action:(SEL)action {
+    let button = [NSButton buttonWithTitle:title target:self action:action];
+    button.translatesAutoresizingMaskIntoConstraints = NO;
 
-
-    let emailTextField = [self defaultTextField];
-    emailTextField.font = [NSFont boldSystemFontOfSize:NSFont.systemFontSize];
-    emailTextField.textColor = NSColor.textColor;
-    emailTextField.stringValue = user.email;
-    [emailTextField sizeToFit];
-    self.emailTextField = emailTextField;
-    [self addSubview: self.emailTextField];
-
-
-    let userDeleteButton = [NSButton buttonWithTitle:NSLocalizedString(@"Delete Account", @"Button Title") target:self action:@selector(handleUserDeleteButtonAction:)];
-    userDeleteButton.translatesAutoresizingMaskIntoConstraints = NO;
-    userDeleteButton.wantsLayer = YES;
-    [userDeleteButton sizeToFit];
-    self.userDeleteButton = userDeleteButton;
-    [self addSubview: self.userDeleteButton];
-
-
-    let logoutButton = [NSButton buttonWithTitle:NSLocalizedString(@"Logout", @"Button Title") target:self action:@selector(handleLogoutButtonAction:)];
-    logoutButton.translatesAutoresizingMaskIntoConstraints = NO;
-    logoutButton.wantsLayer = YES;
-    [logoutButton sizeToFit];
-    self.logoutButton = logoutButton;
-    [self addSubview: self.logoutButton];
+    return button;
 }
 
 // MARK: - Actions
@@ -121,49 +147,6 @@ static const CGFloat kAvatarEdgeLength = 64.0;
 
 - (void)handleUserDeleteButtonAction:(NSButton *)sender {
     [self.delegate userInfoViewControllerWantsUserDeleteAction];
-}
-
-// MARK: - Auto Layout
-
-- (void)setupConstraints {
-    [NSLayoutConstraint activateConstraints:@[
-        [self.avatar.topAnchor constraintEqualToAnchor:self.avatar.superview.topAnchor constant:kOuterEdgeMargin],
-        [self.avatar.centerXAnchor constraintEqualToAnchor:self.avatar.superview.centerXAnchor],
-        [self.avatar.widthAnchor constraintEqualToConstant:kAvatarEdgeLength],
-        [self.avatar.heightAnchor constraintEqualToAnchor:self.avatar.widthAnchor],
-
-        [self.usernameLabel.topAnchor constraintEqualToAnchor:self.avatar.bottomAnchor constant:kOuterEdgeMargin],
-        [self.usernameLabel.centerXAnchor constraintEqualToAnchor:self.usernameLabel.superview.centerXAnchor],
-        [self.usernameLabel.heightAnchor constraintEqualToConstant:self.usernameLabel.font.boundingRectForFont.size.height],
-
-        [self.usernameTextField.topAnchor constraintEqualToAnchor:self.usernameLabel.bottomAnchor],
-        [self.usernameTextField.centerXAnchor constraintEqualToAnchor:self.usernameTextField.superview.centerXAnchor],
-        [self.usernameTextField.heightAnchor constraintEqualToConstant:self.usernameTextField.font.boundingRectForFont.size.height],
-
-        [self.emailLabel.topAnchor constraintEqualToAnchor:self.usernameTextField.bottomAnchor constant:kOuterEdgeMargin/2],
-        [self.emailLabel.centerXAnchor constraintEqualToAnchor:self.emailLabel.superview.centerXAnchor],
-        [self.emailLabel.heightAnchor constraintEqualToConstant:self.emailLabel.font.boundingRectForFont.size.height],
-
-        [self.emailTextField.topAnchor constraintEqualToAnchor:self.emailLabel.bottomAnchor],
-        [self.emailTextField.centerXAnchor constraintEqualToAnchor:self.emailTextField.superview.centerXAnchor],
-        [self.emailTextField.heightAnchor constraintEqualToConstant:self.emailTextField.font.boundingRectForFont.size.height],
-
-        [self.userDeleteButton.leadingAnchor constraintEqualToAnchor:self.userDeleteButton.superview.leadingAnchor constant:kOuterEdgeMargin],
-        [self.userDeleteButton.bottomAnchor constraintEqualToAnchor:self.logoutButton.superview.bottomAnchor constant:-kOuterEdgeMargin],
-
-        [self.logoutButton.trailingAnchor constraintEqualToAnchor:self.logoutButton.superview.trailingAnchor constant:-kOuterEdgeMargin],
-        [self.logoutButton.bottomAnchor constraintEqualToAnchor:self.logoutButton.superview.bottomAnchor constant:-kOuterEdgeMargin],
-    ]];
-}
-
-// MARK: - Helper
-
-- (NSTextField *)defaultTextField {
-    let textField = NSTextField.podliveLabel;
-    textField.font      = [NSFont systemFontOfSize:NSFont.systemFontSize];
-    textField.textColor = NSColor.textColor;
-
-    return textField;
 }
 
 @end

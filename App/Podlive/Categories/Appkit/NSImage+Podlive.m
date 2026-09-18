@@ -102,6 +102,37 @@ static const CGFloat kInkHeightTolerance = 0.25;
 // closes most of what is left.
 static const NSUInteger kInkHeightPasses = 3;
 
++ (NSImage *)monochromeSymbolNamed:(NSString *)symbolName inkHeight:(CGFloat)inkHeight color:(NSColor *)color description:(NSString *)description {
+    // A palette of one colour is how a symbol is asked for in a single weight throughout.
+    let symbol = [NSImage imageWithSystemSymbolName:symbolName accessibilityDescription:description];
+    if (!symbol) {
+        CCNLogError(@"no SF Symbol named '%@' on this system", symbolName);
+        return nil;
+    }
+
+    NSImage *(^build)(CGFloat) = ^NSImage *(CGFloat pointSize) {
+        let sizeConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:pointSize weight:NSFontWeightRegular];
+        let configuration = [sizeConfiguration configurationByApplyingConfiguration:
+                             [NSImageSymbolConfiguration configurationWithPaletteColors:@[ color ]]];
+
+        return [symbol imageWithSymbolConfiguration:configuration] ?: symbol;
+    };
+
+    var pointSize = inkHeight;
+    var drawn = build(pointSize);
+    for (NSUInteger pass = 0; pass < kInkHeightPasses; pass++) {
+        let measured = NSHeight(drawn.inkBounds);
+        if (measured <= 0.0 || fabs(measured - inkHeight) < kInkHeightTolerance) {
+            break;
+        }
+
+        pointSize = pointSize * inkHeight / measured;
+        drawn = build(pointSize);
+    }
+
+    return drawn;
+}
+
 + (NSImage *)hierarchicalSymbolNamed:(NSString *)symbolName inkHeight:(CGFloat)inkHeight color:(NSColor *)color description:(NSString *)description {
     // Asked for at the height as though it were the point size, then measured and asked for again at
     // the point size that height actually takes.

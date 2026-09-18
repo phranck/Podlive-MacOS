@@ -160,6 +160,11 @@ const NSTimeInterval kCCNDepartureDuration = 0.30;
 #define kDepartureCurveFirstX  0.32
 #define kDepartureCurveSecondX 0.67
 
+// The other way about: both points sit on one, which is what makes a movement set off at full speed
+// and ease to a stop. Stated once for the same reason.
+#define kSettlingCurveFirstX  0.33
+#define kSettlingCurveSecondX 0.68
+
 // How many times the departure curve is halved to find the parameter belonging to a moment in time.
 // Twenty brings the error below a millionth, which is far under a point of travel.
 static const NSUInteger kDepartureCurveRefinements = 20;
@@ -189,6 +194,10 @@ NSArray<NSNumber *> *CCNArrivalRemainderSamples(NSUInteger count) {
 
 CAMediaTimingFunction *CCNDepartureCurve(void) {
     return [CAMediaTimingFunction functionWithControlPoints:kDepartureCurveFirstX :0.0 :kDepartureCurveSecondX :0.0];
+}
+
+CAMediaTimingFunction *CCNSettlingCurve(void) {
+    return [CAMediaTimingFunction functionWithControlPoints:kSettlingCurveFirstX :1.0 :kSettlingCurveSecondX :1.0];
 }
 
 // One axis of a cubic Bézier that starts at zero and ends at one, which is the shape a timing function
@@ -229,10 +238,11 @@ CGFloat CCNDepartureProgress(NSTimeInterval elapsed) {
 CGFloat CCNSettlingProgress(NSTimeInterval elapsed, NSTimeInterval duration) {
     let fraction = (duration > 0.0 ? MIN(MAX(elapsed / duration, 0.0), 1.0) : 1.0);
 
-    // Both control points sit on one, which is what makes it set off at full speed and ease to a stop.
-    return CCNBezierProgress(fraction, 0.33, 1.0, 0.68, 1.0);
+    return CCNBezierProgress(fraction, kSettlingCurveFirstX, 1.0, kSettlingCurveSecondX, 1.0);
 }
 const CGFloat kCCNToolbarSymbolPointSize = 16.0;
+const CGFloat kCCNToolbarItemHeight        = 34.0;
+const CGFloat kCCNToolbarSymbolInkHeight   = 22.0;
 const CGFloat kCCNSubscribeSymbolPointSize = 32.0;
 const CGFloat kCCNSubscribeOutlineWidth    = 2.0;
 const CGFloat kCCNSubscribeBadgePointSize  = 22.0;

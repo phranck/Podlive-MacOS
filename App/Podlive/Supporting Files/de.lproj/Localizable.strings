@@ -107,18 +107,6 @@
 /* Button Title */
 "Login" = "Anmelden";
 
-/* Button Title */
-"← Forgot Password" = "← Passwort vergessen";
-
-/* Button Title */
-"← Login" = "← Anmelden";
-
-/* Button Title */
-"Login →" = "Anmelden →";
-
-/* Button Title */
-"Signup →" = "Registrieren →";
-
 /* Alert Message */
 "No email address found." = "Keine Email-Adresse gefunden.";
 
@@ -341,3 +329,9 @@
 
 /* Player button */
 "Stop" = "Stopp";
+
+/* Toolbar avatar */
+"Not signed in" = "Nicht angemeldet";
+
+/* Button Title */
+"Forgot Password" = "Passwort vergessen";

@@ -259,11 +259,12 @@ typedef void(^CCNChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *
         [self applyChannels:updated otherwise:^{
             @strongify(self);
 
-            // Deliberately not through the animator. A batch update animates every item from where it
-            // stood to where it stood when the update began, and the layout can move underneath it
-            // meanwhile. Measured, the row then eases to a stop and jumps 33 points in a single frame
-            // when the shorter of the two animations ends.
-            [self.collectionView performBatchUpdates:^{
+            // Through the animator, which is what makes a switch between the two views a movement
+            // rather than a redraw. It is safe here and nowhere else: this runs only where the live
+            // section is neither arriving nor leaving, so nothing else is moving at the same time.
+            // Measured against a travelling layout, an animated batch update eases the row to a stop
+            // and then jumps it 33 points in a single frame when the shorter of the two ends.
+            [self.collectionView.animator performBatchUpdates:^{
                 [self.collectionView deleteItemsAtIndexPaths:itemsToDelete];
                 [self.collectionView insertItemsAtIndexPaths:itemsToInsert];
                 [self.collectionView reloadSections:[NSIndexSet indexSetWithIndex:CCNChannelSectionLive]];

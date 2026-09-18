@@ -23,4 +23,7 @@ typedef NS_ENUM(NSInteger, CCNAuthenticationType) {
 @property (nonatomic, readonly) NSButton *forgetPasswordButton;
 @property (nonatomic, readonly) NSProgressIndicator *authProgress;
 
+/// Whether the switch button leads back the way the reader came, which decides which way its mark points.
+@property (nonatomic, assign) BOOL switchesBack;
+
 @end

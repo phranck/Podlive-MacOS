@@ -77,6 +77,15 @@ FOUNDATION_EXPORT CGFloat CCNGridItemCornerRadius(NSWindow *window);
 // The size every SF Symbol in a toolbar is drawn at, in the main window and in Preferences alike.
 FOUNDATION_EXPORT const CGFloat kCCNToolbarSymbolPointSize;
 
+// Everything in the title bar stands this tall: the filter, the search button and the avatar. One
+// height is what makes the bar read as a row of controls rather than as three things beside each other.
+FOUNDATION_EXPORT const CGFloat kCCNToolbarItemHeight;
+
+// How tall the mark inside those controls is drawn, the mark rather than the picture around it. Asked
+// for as a height rather than a point size, because two symbols at one point size come out different
+// sizes on screen.
+FOUNDATION_EXPORT const CGFloat kCCNToolbarSymbolInkHeight;
+
 // The thumb in a grid item's overlay, which sits in a smaller button than a toolbar item.
 FOUNDATION_EXPORT const CGFloat kCCNSubscribeSymbolPointSize;
 
@@ -147,6 +156,9 @@ FOUNDATION_EXPORT NSArray<NSNumber *> *CCNArrivalRemainderSamples(NSUInteger cou
 
 /** The curve a departure falls on, for anything Core Animation animates by itself. */
 FOUNDATION_EXPORT CAMediaTimingFunction *CCNDepartureCurve(void);
+
+/** The curve a movement settles on, for anything Core Animation animates by itself. */
+FOUNDATION_EXPORT CAMediaTimingFunction *CCNSettlingCurve(void);
 
 /**
  The same curve solved here, for anything stepped by hand.
