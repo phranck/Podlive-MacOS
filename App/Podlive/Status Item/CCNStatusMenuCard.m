@@ -1,0 +1,270 @@
+//
+//  Created by Frank Gregor on 18/09/2026.
+//  Copyright © 2026 cocoa:naut. All rights reserved.
+//
+
+#import "CCNStatusMenuCard.h"
+
+#import "NSFont+Podlive.h"
+#import "NSTextField+Tools.h"
+
+// Stated as macros, because the rounding of what sits inside a card is worked out from two of them and
+// a constant cannot be built from another constant in C.
+#define kCardCornerRadius 21.0
+#define kCardPadding      12.0
+
+const CGFloat kCCNStatusMenuSpacing           = 6.0;
+const CGFloat kCCNStatusMenuWidth             = 300.0;
+const CGFloat kCCNStatusMenuCardCornerRadius  = kCardCornerRadius;
+const CGFloat kCCNStatusMenuCardPadding       = kCardPadding;
+const CGFloat kCCNStatusMenuInnerCornerRadius = kCardCornerRadius - kCardPadding;
+
+// How much a card grows under the pointer, and how long it takes to get there. Enough to see, far too
+// little to move anything around it.
+static const CGFloat kHoverScale = 1.04;
+static const NSTimeInterval kHoverDuration = 0.15;
+
+// The veil laid over a card whilst the pointer rests on it, on top of the material it already carries.
+static const CGFloat kHoverVeilAlpha = 0.04;
+
+// What the growing and shrinking is held under, so a card caught half way is taken up from where it is.
+static NSString *const kHoverAnimationKey = @"CCNStatusMenuCardHover";
+
+// How large the symbol on an action card is drawn, and what it keeps between itself and the name.
+static const CGFloat kActionSymbolPointSize = 20.0;
+static const CGFloat kActionSymbolSpacing = 4.0;
+
+// Three of these stand side by side in the width of the panel, so the name has less room than a card
+// ordinarily gives its contents and takes what the card keeps at its sides.
+static const CGFloat kActionHorizontalPadding = 4.0;
+
+CGFloat CCNStatusMenuFontSize(void) {
+    return [NSFont menuFontOfSize:0.0].pointSize;
+}
+
+CGFloat CCNStatusMenuSecondaryFontSize(void) {
+    return CCNStatusMenuFontSize() - 2.0;
+}
+
+
+// MARK: - CCNStatusMenuCard
+
+@interface CCNStatusMenuCard ()
+@property (nonatomic, strong) NSStackView *contentStack;
+@property (nonatomic, strong) NSLayoutConstraint *topInsetConstraint;
+@property (nonatomic, strong) NSLayoutConstraint *bottomInsetConstraint;
+@property (nonatomic, strong) NSLayoutConstraint *leadingInsetConstraint;
+@property (nonatomic, strong) NSLayoutConstraint *trailingInsetConstraint;
+@end
+
+@implementation CCNStatusMenuCard
+
++ (instancetype)card {
+    let card = [[self alloc] initWithFrame:NSZeroRect];
+    card.translatesAutoresizingMaskIntoConstraints = NO;
+    card.wantsLayer = YES;
+    card.layer.cornerRadius = kCCNStatusMenuCardCornerRadius;
+    card.layer.masksToBounds = YES;
+
+    // Behind the window, because the window is transparent and the card is the only thing carrying
+    // material. That is what makes a card read as floating over the desktop rather than as a box drawn
+    // inside a panel.
+    card.material = NSVisualEffectMaterialMenu;
+    card.blendingMode = NSVisualEffectBlendingModeBehindWindow;
+    card.state = NSVisualEffectStateActive;
+
+    [card setupContentStack];
+
+    return card;
+}
+
+- (void)setupContentStack {
+    let contentStack = NSStackView.new;
+    contentStack.translatesAutoresizingMaskIntoConstraints = NO;
+    contentStack.orientation = NSUserInterfaceLayoutOrientationVertical;
+    contentStack.alignment = NSLayoutAttributeLeading;
+    contentStack.spacing = kCCNStatusMenuSpacing;
+    self.contentStack = contentStack;
+    [self addSubview:contentStack];
+
+    self.topInsetConstraint      = [contentStack.topAnchor constraintEqualToAnchor:self.topAnchor constant:kCCNStatusMenuCardPadding];
+    self.bottomInsetConstraint   = [self.bottomAnchor constraintEqualToAnchor:contentStack.bottomAnchor constant:kCCNStatusMenuCardPadding];
+    self.leadingInsetConstraint  = [contentStack.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:kCCNStatusMenuCardPadding];
+    self.trailingInsetConstraint = [self.trailingAnchor constraintEqualToAnchor:contentStack.trailingAnchor constant:kCCNStatusMenuCardPadding];
+
+    [NSLayoutConstraint activateConstraints:@[
+        self.topInsetConstraint,
+        self.bottomInsetConstraint,
+        self.leadingInsetConstraint,
+        self.trailingInsetConstraint,
+    ]];
+
+    _contentInsets = NSEdgeInsetsMake(kCCNStatusMenuCardPadding, kCCNStatusMenuCardPadding,
+                                      kCCNStatusMenuCardPadding, kCCNStatusMenuCardPadding);
+}
+
+- (void)addContentView:(NSView *)view height:(CGFloat)height {
+    view.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.contentStack addArrangedSubview:view];
+
+    [view.widthAnchor constraintEqualToAnchor:self.contentStack.widthAnchor].active = YES;
+
+    if (height > 0.0) {
+        [view.heightAnchor constraintEqualToConstant:height].active = YES;
+    }
+}
+
+// MARK: - Custom Accessors
+
+- (void)setContentInsets:(NSEdgeInsets)contentInsets {
+    _contentInsets = contentInsets;
+
+    self.topInsetConstraint.constant      = contentInsets.top;
+    self.bottomInsetConstraint.constant   = contentInsets.bottom;
+    self.leadingInsetConstraint.constant  = contentInsets.left;
+    self.trailingInsetConstraint.constant = contentInsets.right;
+}
+
+@end
+
+
+// MARK: - CCNStatusMenuActionCard
+
+@interface CCNStatusMenuActionCard ()
+@property (nonatomic, strong) NSImageView *symbolView;
+@property (nonatomic, strong) NSTextField *titleLabel;
+@property (nonatomic, strong) NSView *hoverVeil;
+@property (nonatomic, assign, getter=isHighlighted) BOOL highlighted;
+@end
+
+@implementation CCNStatusMenuActionCard
+
++ (instancetype)cardWithSymbolNamed:(NSString *)symbolName title:(NSString *)title {
+    CCNStatusMenuActionCard *card = [super card];
+    [card setupWithSymbolNamed:symbolName title:title];
+
+    return card;
+}
+
+- (void)setupWithSymbolNamed:(NSString *)symbolName title:(NSString *)title {
+    self.contentStack.spacing = kActionSymbolSpacing;
+    self.contentInsets = NSEdgeInsetsMake(kCCNStatusMenuCardPadding, kActionHorizontalPadding,
+                                          kCCNStatusMenuCardPadding, kActionHorizontalPadding);
+
+    let symbol = [NSImage imageWithSystemSymbolName:symbolName accessibilityDescription:title];
+    if (!symbol) {
+        CCNLogError(@"no SF Symbol named '%@' on this system", symbolName);
+    }
+
+    let symbolView = NSImageView.new;
+    symbolView.translatesAutoresizingMaskIntoConstraints = NO;
+    symbolView.image = [symbol imageWithSymbolConfiguration:
+                        [NSImageSymbolConfiguration configurationWithPointSize:kActionSymbolPointSize
+                                                                        weight:NSFontWeightRegular]] ?: symbol;
+    symbolView.image.template = YES;
+    symbolView.contentTintColor = NSColor.secondaryLabelColor;
+    self.symbolView = symbolView;
+
+    let titleLabel = NSTextField.podliveLabel;
+    titleLabel.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:CCNStatusMenuSecondaryFontSize()];
+    titleLabel.textColor = NSColor.secondaryLabelColor;
+    titleLabel.alignment = NSTextAlignmentCenter;
+    titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+    titleLabel.stringValue = title;
+    self.titleLabel = titleLabel;
+
+    [self addContentView:symbolView height:0.0];
+    [self addContentView:titleLabel height:0.0];
+
+    // Over the material rather than in it, because a visual effect view mixes what is behind the window
+    // and not what is drawn on top of it.
+    let hoverVeil = NSView.new;
+    hoverVeil.translatesAutoresizingMaskIntoConstraints = NO;
+    hoverVeil.wantsLayer = YES;
+    hoverVeil.layer.backgroundColor = [NSColor.whiteColor colorWithAlphaComponent:kHoverVeilAlpha].CGColor;
+    hoverVeil.alphaValue = 0.0;
+    self.hoverVeil = hoverVeil;
+    [self addSubview:hoverVeil];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [hoverVeil.topAnchor constraintEqualToAnchor:self.topAnchor],
+        [hoverVeil.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
+        [hoverVeil.leadingAnchor constraintEqualToAnchor:self.leadingAnchor],
+        [hoverVeil.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
+    ]];
+}
+
+// MARK: - NSView
+
+- (void)updateTrackingAreas {
+    [super updateTrackingAreas];
+
+    for (NSTrackingArea *theArea in self.trackingAreas) {
+        [self removeTrackingArea:theArea];
+    }
+
+    [self addTrackingArea:[[NSTrackingArea alloc] initWithRect:NSZeroRect
+                                                      options:(NSTrackingActiveAlways | NSTrackingMouseEnteredAndExited | NSTrackingInVisibleRect)
+                                                        owner:self
+                                                     userInfo:nil]];
+}
+
+// The panel never takes the keyboard and never brings Podlive to the front, so the first click on it is
+// the click that has to act. Left alone, AppKit would spend it on making the window current.
+- (BOOL)acceptsFirstMouse:(NSEvent *)event {
+    return YES;
+}
+
+// Claimed here so the release that follows arrives at this card. A view that lets the press pass sees
+// no release either.
+- (void)mouseDown:(NSEvent *)event {
+}
+
+- (void)mouseEntered:(NSEvent *)event {
+    self.highlighted = YES;
+}
+
+- (void)mouseExited:(NSEvent *)event {
+    self.highlighted = NO;
+}
+
+- (void)mouseUp:(NSEvent *)event {
+    if (self.actionHandler) {
+        self.actionHandler();
+    }
+}
+
+// MARK: - Custom Accessors
+
+- (void)setHighlighted:(BOOL)highlighted {
+    if (_highlighted == highlighted) {
+        return;
+    }
+
+    _highlighted = highlighted;
+
+    let mark = (highlighted ? NSColor.labelColor : NSColor.secondaryLabelColor);
+    self.symbolView.contentTintColor = mark;
+    self.titleLabel.textColor = mark;
+
+    [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
+        context.duration = kHoverDuration;
+        context.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+
+        self.hoverVeil.animator.alphaValue = (highlighted ? 1.0 : 0.0);
+
+    } completionHandler:nil];
+
+    // The size is moved on the layer rather than through the animator, which animates what a view lays
+    // out and not what its layer is transformed by. Neither end of the travel is named, so Core
+    // Animation takes it up from wherever the card has got to, which is what makes a pointer passing
+    // quickly over it look right.
+    let travel = [CABasicAnimation animationWithKeyPath:@"transform"];
+    travel.duration = kHoverDuration;
+    travel.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+
+    self.layer.transform = CCNScaleAboutCentre(self.bounds.size, (highlighted ? kHoverScale : 1.0));
+    [self.layer addAnimation:travel forKey:kHoverAnimationKey];
+}
+
+@end

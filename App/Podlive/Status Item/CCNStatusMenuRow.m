@@ -4,6 +4,7 @@
 //
 
 #import "CCNStatusMenuRow.h"
+#import "CCNStatusMenuCard.h"
 #import "CCNChannel.h"
 
 #import "NSFont+Podlive.h"
@@ -18,7 +19,7 @@
 
 // What a row keeps between its edge and what it shows. The highlight reaches the row's edge, so this is
 // also the distance the highlight stands clear of the text.
-#define kRowPadding 8.0
+#define kRowPadding 6.0
 
 const CGFloat kCCNStatusMenuChannelRowHeight = kChannelRowHeight;
 const CGFloat kCCNStatusMenuActionRowHeight  = 28.0;
@@ -33,10 +34,7 @@ static const CGFloat kCoverEdgeLength = kChannelRowHeight - (2 * kRowPadding);
 // The mark beside the listener figure, drawn at the size the wording beside it is set in.
 static const CGFloat kListenerSymbolPointSize = 10.0;
 
-static const CGFloat kChannelNameFontSize    = 13.0;
-static const CGFloat kChannelCreatorFontSize = 11.0;
-static const CGFloat kListenerCountFontSize  = 11.0;
-static const CGFloat kActionTitleFontSize    = 13.0;
+// The sizes come from the menu the panel hangs off, through CCNStatusMenuFontSize().
 
 
 // MARK: - CCNStatusMenuRow
@@ -77,6 +75,17 @@ static const CGFloat kActionTitleFontSize    = 13.0;
                                                      userInfo:nil]];
 }
 
+// The panel never takes the keyboard and never brings Podlive to the front, so the first click on it is
+// the click that has to act. Left alone, AppKit would spend it on making the window current.
+- (BOOL)acceptsFirstMouse:(NSEvent *)event {
+    return YES;
+}
+
+// Claimed here so the release that follows arrives at this row. A view that lets the press pass sees no
+// release either.
+- (void)mouseDown:(NSEvent *)event {
+}
+
 - (void)mouseEntered:(NSEvent *)event {
     self.highlighted = YES;
 }
@@ -97,9 +106,12 @@ static const CGFloat kActionTitleFontSize    = 13.0;
     }
 
     // The colour the system uses for something chosen in a list that is not the focus of the window,
-    // which is what a row under the pointer is.
+    // which is what a row under the pointer is. Rounded by the card's own corner less the distance the
+    // card holds it away from that corner, so the two curves keep the same gap the whole way round.
     [NSColor.unemphasizedSelectedContentBackgroundColor setFill];
-    [[NSBezierPath bezierPathWithRoundedRect:self.bounds xRadius:kCCNCornerRadius yRadius:kCCNCornerRadius] fill];
+    [[NSBezierPath bezierPathWithRoundedRect:self.bounds
+                                    xRadius:kCCNStatusMenuInnerCornerRadius
+                                    yRadius:kCCNStatusMenuInnerCornerRadius] fill];
 }
 
 // MARK: - Custom Accessors
@@ -152,7 +164,7 @@ static const CGFloat kActionTitleFontSize    = 13.0;
     [self addSubview:coverView];
 
     let nameLabel = NSTextField.podliveLabel;
-    nameLabel.font = [NSFont fontWithName:NSFont.podliveMediumFontName size:kChannelNameFontSize];
+    nameLabel.font = [NSFont fontWithName:NSFont.podliveMediumFontName size:CCNStatusMenuFontSize()];
     nameLabel.textColor = NSColor.controlTextColor;
     nameLabel.lineBreakMode = NSLineBreakByTruncatingTail;
     nameLabel.stringValue = self.channel.name ?: @"";
@@ -160,7 +172,7 @@ static const CGFloat kActionTitleFontSize    = 13.0;
     [self addSubview:nameLabel];
 
     let creatorLabel = NSTextField.podliveLabel;
-    creatorLabel.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:kChannelCreatorFontSize];
+    creatorLabel.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:CCNStatusMenuSecondaryFontSize()];
     creatorLabel.textColor = NSColor.secondaryLabelColor;
     creatorLabel.lineBreakMode = NSLineBreakByTruncatingTail;
     creatorLabel.stringValue = self.channel.creator ?: @"";
@@ -181,7 +193,7 @@ static const CGFloat kActionTitleFontSize    = 13.0;
     [self addSubview:symbolView];
 
     let listenerLabel = NSTextField.podliveLabel;
-    listenerLabel.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:kListenerCountFontSize];
+    listenerLabel.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:CCNStatusMenuSecondaryFontSize()];
     listenerLabel.textColor = NSColor.secondaryLabelColor;
     listenerLabel.alignment = NSTextAlignmentRight;
     self.listenerLabel = listenerLabel;
@@ -269,7 +281,7 @@ static const CGFloat kActionTitleFontSize    = 13.0;
 
 - (void)setupUIWithTitle:(NSString *)title {
     let titleLabel = NSTextField.podliveLabel;
-    titleLabel.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:kActionTitleFontSize];
+    titleLabel.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:CCNStatusMenuFontSize()];
     titleLabel.textColor = NSColor.controlTextColor;
     titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
     titleLabel.stringValue = title;

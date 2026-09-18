@@ -11,6 +11,8 @@
 		1559A8095F4E0858C2F37935 /* CCNSegmentedControl.m in Sources */ = {isa = PBXBuildFile; fileRef = E29407B4A1FC6750803043C8 /* CCNSegmentedControl.m */; };
 		5A6AE5E9938944F5BD299E88 /* Notification Sounds in Resources */ = {isa = PBXBuildFile; fileRef = B4EA33A2F077FA0A3FC522C4 /* Notification Sounds */; };
 		64534663B50E1E47D8F2A457 /* CCNToolbarPillView.m in Sources */ = {isa = PBXBuildFile; fileRef = 9C8D390A840025C411487A0C /* CCNToolbarPillView.m */; };
+		9C9F515D6BDD570C614CE8C2 /* CCNStatusMenuPanel.m in Sources */ = {isa = PBXBuildFile; fileRef = C81DE46A4B1305FEA03BC375 /* CCNStatusMenuPanel.m */; };
+		A413AFDC9145F0AC61A95BFD /* CCNStatusMenuCard.m in Sources */ = {isa = PBXBuildFile; fileRef = 975CD5D95C5F8D7E806EDCD0 /* CCNStatusMenuCard.m */; };
 		AB2623D60E23EBCEAAF0E1A4 /* CCNNotificationSound.m in Sources */ = {isa = PBXBuildFile; fileRef = F4E15A47248D1899925B77EC /* CCNNotificationSound.m */; };
 		ABED55A2FB50C4DD667D3634 /* CCNStatusMenuRow.m in Sources */ = {isa = PBXBuildFile; fileRef = B0D5C33EE6D8F54E9F1B1E61 /* CCNStatusMenuRow.m */; };
 		C76654675D55C27208533ADE /* CCNToolbarSymbolView.m in Sources */ = {isa = PBXBuildFile; fileRef = DABD5F8936C4CDCC5C209807 /* CCNToolbarSymbolView.m */; };
@@ -118,8 +120,11 @@
 		484548D85F02CD6D842A080F /* CCNAudioStream.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = CCNAudioStream.m; sourceTree = "<group>"; };
 		489740AD5248F6670E28CD90 /* CCNStatusMenuRow.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = CCNStatusMenuRow.h; sourceTree = "<group>"; };
 		5899B2BAB773C17958563859 /* PodliveNotificationService.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PodliveNotificationService.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		5A672D8BB439276259BD63A3 /* CCNStatusMenuPanel.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = CCNStatusMenuPanel.h; sourceTree = "<group>"; };
 		66A66CF8A44B149CC629D4B8 /* CCNAudioStream.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = CCNAudioStream.h; sourceTree = "<group>"; };
 		809A78578603EEDC3138DE9A /* CCNStatusMenuViewController.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = CCNStatusMenuViewController.m; sourceTree = "<group>"; };
+		87E83E092F8ADCF82F3FC403 /* CCNStatusMenuCard.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = CCNStatusMenuCard.h; sourceTree = "<group>"; };
+		975CD5D95C5F8D7E806EDCD0 /* CCNStatusMenuCard.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = CCNStatusMenuCard.m; sourceTree = "<group>"; };
 		99DCA5EDFC65F5BF7913BCCA /* CCNNotificationSound.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = CCNNotificationSound.h; sourceTree = "<group>"; };
 		9C8D390A840025C411487A0C /* CCNToolbarPillView.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = CCNToolbarPillView.m; sourceTree = "<group>"; };
 		A3918A915977150A100F5A1A /* CCNStatusMenuViewController.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = CCNStatusMenuViewController.h; sourceTree = "<group>"; };
@@ -128,6 +133,7 @@
 		B4EA33A2F077FA0A3FC522C4 /* Notification Sounds */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder; path = "Notification Sounds"; sourceTree = "<group>"; };
 		C3E801BE11B519A613746B22 /* CCNSpectrumView.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = "Player Views/CCNSpectrumView.m"; sourceTree = "<group>"; };
 		C7F64D3C9E9FAF7543A9A7A1 /* CCNSegmentedControl.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = CCNSegmentedControl.h; sourceTree = "<group>"; };
+		C81DE46A4B1305FEA03BC375 /* CCNStatusMenuPanel.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = CCNStatusMenuPanel.m; sourceTree = "<group>"; };
 		D79566B3DE225BAF9C2BB099 /* CCNToolbarPillView.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = CCNToolbarPillView.h; sourceTree = "<group>"; };
 		DABD5F8936C4CDCC5C209807 /* CCNToolbarSymbolView.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = CCNToolbarSymbolView.m; sourceTree = "<group>"; };
 		E29407B4A1FC6750803043C8 /* CCNSegmentedControl.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = CCNSegmentedControl.m; sourceTree = "<group>"; };
@@ -354,6 +360,10 @@
 				809A78578603EEDC3138DE9A /* CCNStatusMenuViewController.m */,
 				489740AD5248F6670E28CD90 /* CCNStatusMenuRow.h */,
 				B0D5C33EE6D8F54E9F1B1E61 /* CCNStatusMenuRow.m */,
+				87E83E092F8ADCF82F3FC403 /* CCNStatusMenuCard.h */,
+				975CD5D95C5F8D7E806EDCD0 /* CCNStatusMenuCard.m */,
+				5A672D8BB439276259BD63A3 /* CCNStatusMenuPanel.h */,
+				C81DE46A4B1305FEA03BC375 /* CCNStatusMenuPanel.m */,
 			);
 			name = "Status Item";
 			path = "Status Item";
@@ -1019,6 +1029,8 @@
 				04AA6E748C6E9134A9A4E252 /* CCNStatusItemController.m in Sources */,
 				D1933DE7F1FD8307DFC4EFBC /* CCNStatusMenuViewController.m in Sources */,
 				ABED55A2FB50C4DD667D3634 /* CCNStatusMenuRow.m in Sources */,
+				A413AFDC9145F0AC61A95BFD /* CCNStatusMenuCard.m in Sources */,
+				9C9F515D6BDD570C614CE8C2 /* CCNStatusMenuPanel.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

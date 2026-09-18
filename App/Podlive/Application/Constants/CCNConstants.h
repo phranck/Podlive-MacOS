@@ -219,6 +219,18 @@ FOUNDATION_EXPORT CAKeyframeAnimation *CCNPopAnimation(NSSize size, BOOL appeari
 /// What a grid item's growing or shrinking is held under, so it can be taken off again from either end.
 FOUNDATION_EXPORT NSString *const kCCNGridItemPopAnimationKey;
 
+/**
+ A scale about the middle of something this size.
+
+ Scaling a layer-backed view is done in the transform rather than by moving the layer's anchor, which
+ AppKit positions the layer by and would shift the view by half its size.
+
+ @param size  How big the thing is.
+ @param scale What to multiply it by.
+ @return The transform, ready to be put on a layer.
+ */
+FOUNDATION_EXPORT CATransform3D CCNScaleAboutCentre(NSSize size, CGFloat scale);
+
 
 // Notifications
 FOUNDATION_EXPORT NSString *const CCNUserUpdatedNotification;

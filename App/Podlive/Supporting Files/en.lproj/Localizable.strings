@@ -419,3 +419,12 @@
 
 /* Inactive window choice */
 "Greyscale" = "Greyscale";
+
+/* Status menu action */
+"Window" = "Window";
+
+/* Status menu action */
+"Settings" = "Settings";
+
+/* Status menu action */
+"Quit" = "Quit";

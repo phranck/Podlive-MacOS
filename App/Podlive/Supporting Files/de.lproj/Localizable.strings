@@ -386,3 +386,12 @@
 
 /* Inactive window choice */
 "Greyscale" = "Graustufen";
+
+/* Status menu action */
+"Window" = "Fenster";
+
+/* Status menu action */
+"Settings" = "Einstellungen";
+
+/* Status menu action */
+"Quit" = "Beenden";

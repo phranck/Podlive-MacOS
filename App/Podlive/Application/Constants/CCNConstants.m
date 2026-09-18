@@ -265,9 +265,7 @@ static const NSUInteger kPopSpringSampleCount = 120;
 // what the movement looks like it did.
 static const CGFloat kPopSettledTolerance = 0.5;
 
-// Scaling a layer-backed view about its middle is done in the transform rather than by moving the
-// layer's anchor, which AppKit positions the layer by and would shift the view by half its size.
-static CATransform3D CCNScaleAboutCentre(NSSize size, CGFloat scale) {
+CATransform3D CCNScaleAboutCentre(NSSize size, CGFloat scale) {
     CATransform3D transform = CATransform3DMakeTranslation(size.width / 2, size.height / 2, 0.0);
     transform = CATransform3DScale(transform, scale, scale, 1.0);
 

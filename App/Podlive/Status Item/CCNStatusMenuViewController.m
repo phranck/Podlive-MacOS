@@ -4,6 +4,7 @@
 //
 
 #import "CCNStatusMenuViewController.h"
+#import "CCNStatusMenuCard.h"
 #import "CCNStatusMenuRow.h"
 
 #import "CCNApplicationDelegate.h"
@@ -13,25 +14,14 @@
 #import "NSFont+Podlive.h"
 #import "NSTextField+Tools.h"
 
-// How wide the panel stands. Wide enough for a podcast name beside its listener count, and narrow
-// enough to read as something hanging off the menu bar rather than as a second window.
-static const CGFloat kPanelWidth = 300.0;
-
-// The panel keeps kCCNGridEdgePadding between its edge and its rows, which is the distance the grid
-// keeps from the window's edge.
-//
-// The gap between two rows, and the wider one between the list and what is not part of it.
-static const CGFloat kRowGap = 2.0;
-static const CGFloat kSectionGap = 8.0;
-
-static const CGFloat kHeaderHeight = 20.0;
-static const CGFloat kHeaderFontSize = 11.0;
-static const CGFloat kEmptyStateFontSize = 13.0;
-static const CGFloat kEmptyStateHeight = 32.0;
-
 // How many podcasts the panel lists before it sends the rest to the window. A panel taller than the
 // screen is not a panel, and at this many the window is the better place to look anyway.
 static const NSUInteger kMaximumChannelRows = 8;
+
+// The symbols along the foot, one per card.
+static NSString *const kWindowSymbolName = @"macwindow";
+static NSString *const kSettingsSymbolName = @"gearshape";
+static NSString *const kQuitSymbolName = @"power";
 
 
 @interface CCNStatusMenuViewController ()
@@ -56,6 +46,8 @@ static const NSUInteger kMaximumChannelRows = 8;
 
 // MARK: - NSViewController
 
+// The panel itself carries nothing: no background, no material, no rounding. Every one of those belongs
+// to the cards, which is what makes them read as floating over whatever is behind the panel.
 - (void)loadView {
     let view = NSView.new;
     view.translatesAutoresizingMaskIntoConstraints = NO;
@@ -64,17 +56,17 @@ static const NSUInteger kMaximumChannelRows = 8;
     rootStack.translatesAutoresizingMaskIntoConstraints = NO;
     rootStack.orientation = NSUserInterfaceLayoutOrientationVertical;
     rootStack.alignment = NSLayoutAttributeLeading;
-    rootStack.spacing = kRowGap;
+    rootStack.spacing = kCCNStatusMenuSpacing;
     self.rootStack = rootStack;
     [view addSubview:rootStack];
 
     [NSLayoutConstraint activateConstraints:@[
-        [view.widthAnchor constraintEqualToConstant:kPanelWidth],
+        [view.widthAnchor constraintEqualToConstant:kCCNStatusMenuWidth],
 
-        [rootStack.topAnchor constraintEqualToAnchor:view.topAnchor constant:kCCNGridEdgePadding],
-        [rootStack.bottomAnchor constraintEqualToAnchor:view.bottomAnchor constant:-kCCNGridEdgePadding],
-        [rootStack.leadingAnchor constraintEqualToAnchor:view.leadingAnchor constant:kCCNGridEdgePadding],
-        [rootStack.trailingAnchor constraintEqualToAnchor:view.trailingAnchor constant:-kCCNGridEdgePadding],
+        [rootStack.topAnchor constraintEqualToAnchor:view.topAnchor constant:kCCNStatusMenuSpacing],
+        [rootStack.bottomAnchor constraintEqualToAnchor:view.bottomAnchor constant:-kCCNStatusMenuSpacing],
+        [rootStack.leadingAnchor constraintEqualToAnchor:view.leadingAnchor constant:kCCNStatusMenuSpacing],
+        [rootStack.trailingAnchor constraintEqualToAnchor:view.trailingAnchor constant:-kCCNStatusMenuSpacing],
     ]];
 
     self.view = view;
@@ -113,57 +105,43 @@ static const NSUInteger kMaximumChannelRows = 8;
         [theView removeFromSuperview];
     }
 
-    let liveChannels = CCNChannelManager.sharedManager.liveChannels ?: @[];
-    if (liveChannels.count == 0) {
-        [self addEmptyState];
-    }
-    else {
-        [self addHeaderForCount:liveChannels.count];
-        [self addRowsForChannels:liveChannels];
-    }
-
-    [self addSeparator];
-    [self addActions];
+    [self addLiveCard];
+    [self addActionCards];
     [self updatePlayingMarks];
 
-    // The popover reads its size from here, and the panel stands a different height every time the list
-    // it was built from is a different length.
     [self.view layoutSubtreeIfNeeded];
-    self.preferredContentSize = self.view.fittingSize;
 }
 
 // MARK: - Building the panel
 
-- (void)addHeaderForCount:(NSUInteger)liveCount {
+- (void)addLiveCard {
+    let card = CCNStatusMenuCard.card;
+
+    // Named rather than deduced, because an empty list stands in for a list that is not there yet and
+    // the two together come out as an array of anything.
+    NSArray<CCNChannel *> *liveChannels = CCNChannelManager.sharedManager.liveChannels ?: @[];
+
+    if (liveChannels.count == 0) {
+        [card addContentView:[self secondaryLabelWithString:NSLocalizedString(@"Nobody is live right now", @"Status menu, empty list")]
+                      height:0.0];
+        [self addCard:card];
+
+        return;
+    }
+
     // The wording the grid's own section header uses, so the panel and the window say the same thing
     // about the same list.
-    let format = (liveCount == 1
+    let format = (liveChannels.count == 1
                   ? NSLocalizedString(@"%@ live stream", @"Grid Section Header, singular")
                   : NSLocalizedString(@"%@ live streams", @"Grid Section Header, plural"));
+    [card addContentView:[self secondaryLabelWithString:[NSString stringWithFormat:format, @(liveChannels.count)]]
+                  height:0.0];
 
-    let header = NSTextField.podliveLabel;
-    header.font = [NSFont fontWithName:NSFont.podliveMediumFontName size:kHeaderFontSize];
-    header.textColor = NSColor.secondaryLabelColor;
-    header.stringValue = [[NSString stringWithFormat:format, @(liveCount)] uppercaseString];
-
-    [self addView:header height:kHeaderHeight];
-}
-
-- (void)addEmptyState {
-    let label = NSTextField.podliveLabel;
-    label.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:kEmptyStateFontSize];
-    label.textColor = NSColor.secondaryLabelColor;
-    label.stringValue = NSLocalizedString(@"Nobody is live right now", @"Status menu, empty list");
-
-    [self addView:label height:kEmptyStateHeight];
-}
-
-- (void)addRowsForChannels:(NSArray<CCNChannel *> *)channels {
-    let shown = MIN(channels.count, kMaximumChannelRows);
+    let shown = MIN(liveChannels.count, kMaximumChannelRows);
 
     @weakify(self);
     for (NSUInteger index = 0; index < shown; index++) {
-        let theChannel = channels[index];
+        let theChannel = liveChannels[index];
 
         let row = [CCNStatusMenuChannelRow rowForChannel:theChannel];
         row.actionHandler = ^{
@@ -173,71 +151,72 @@ static const NSUInteger kMaximumChannelRows = 8;
         };
 
         [self.channelRows addObject:row];
-        [self addView:row height:kCCNStatusMenuChannelRowHeight];
+        [card addContentView:row height:kCCNStatusMenuChannelRowHeight];
     }
 
-    if (channels.count <= kMaximumChannelRows) {
-        return;
+    if (liveChannels.count > kMaximumChannelRows) {
+        let overflowRow = [CCNStatusMenuActionRow rowWithTitle:NSLocalizedString(@"Show them all in the window", @"Status menu, more live podcasts than the panel lists")];
+        overflowRow.actionHandler = ^{
+            @strongify(self);
+            [self openTheWindow];
+        };
+        [card addContentView:overflowRow height:kCCNStatusMenuActionRowHeight];
     }
 
-    let overflowRow = [CCNStatusMenuActionRow rowWithTitle:NSLocalizedString(@"Show them all in the window", @"Status menu, more live podcasts than the panel lists")];
-    overflowRow.actionHandler = ^{
-        @strongify(self);
-        [self openTheWindow];
-    };
-    [self addView:overflowRow height:kCCNStatusMenuActionRowHeight];
+    [self addCard:card];
 }
 
-- (void)addSeparator {
-    let separator = NSBox.new;
-    separator.translatesAutoresizingMaskIntoConstraints = NO;
-    separator.boxType = NSBoxSeparator;
-
-    [self.rootStack setCustomSpacing:kSectionGap afterView:self.rootStack.arrangedSubviews.lastObject];
-    [self addView:separator height:1.0];
-    [self.rootStack setCustomSpacing:kSectionGap afterView:separator];
-}
-
-- (void)addActions {
-    let applicationName = NSApplication.applicationName;
-
+// What the panel can do, along its foot, each one a card of its own. Side by side and equally wide, so
+// adding a fourth later changes nothing but the number.
+- (void)addActionCards {
     @weakify(self);
 
-    let openRow = [CCNStatusMenuActionRow rowWithTitle:[NSString stringWithFormat:NSLocalizedString(@"Open %@", @"Status menu, opens the main window"), applicationName]];
-    openRow.actionHandler = ^{
+    let windowCard = [CCNStatusMenuActionCard cardWithSymbolNamed:kWindowSymbolName
+                                                            title:NSLocalizedString(@"Window", @"Status menu action")];
+    windowCard.actionHandler = ^{
         @strongify(self);
         [self openTheWindow];
     };
-    [self addView:openRow height:kCCNStatusMenuActionRowHeight];
 
-    let preferencesRow = [CCNStatusMenuActionRow rowWithTitle:NSLocalizedString(@"Preferences…", @"Main Menu Item Title")];
-    preferencesRow.actionHandler = ^{
+    let settingsCard = [CCNStatusMenuActionCard cardWithSymbolNamed:kSettingsSymbolName
+                                                              title:NSLocalizedString(@"Settings", @"Status menu action")];
+    settingsCard.actionHandler = ^{
         @strongify(self);
         [NSApp activateIgnoringOtherApps:YES];
         [(CCNApplicationDelegate *)NSApp.delegate populatePreferencesWindow:self];
         [self closeThePanel];
     };
-    [self addView:preferencesRow height:kCCNStatusMenuActionRowHeight];
 
-    let quitRow = [CCNStatusMenuActionRow rowWithTitle:[NSString stringWithFormat:NSLocalizedString(@"Quit %@", @"Main Menu Item Title"), applicationName]];
-    quitRow.actionHandler = ^{
+    let quitCard = [CCNStatusMenuActionCard cardWithSymbolNamed:kQuitSymbolName
+                                                          title:NSLocalizedString(@"Quit", @"Status menu action")];
+    quitCard.actionHandler = ^{
         @strongify(self);
         [self closeThePanel];
         [NSApp terminate:self];
     };
-    [self addView:quitRow height:kCCNStatusMenuActionRowHeight];
+
+    let actions = [NSStackView stackViewWithViews:@[ windowCard, settingsCard, quitCard ]];
+    actions.translatesAutoresizingMaskIntoConstraints = NO;
+    actions.orientation = NSUserInterfaceLayoutOrientationHorizontal;
+    actions.distribution = NSStackViewDistributionFillEqually;
+    actions.spacing = kCCNStatusMenuSpacing;
+
+    [self.rootStack addArrangedSubview:actions];
+    [actions.widthAnchor constraintEqualToAnchor:self.rootStack.widthAnchor].active = YES;
 }
 
-// Every row spans the panel. A stack view sizes what it holds by what that thing asks for, and a row
-// asks for nothing, so both measurements are given here.
-- (void)addView:(NSView *)view height:(CGFloat)height {
-    view.translatesAutoresizingMaskIntoConstraints = NO;
-    [self.rootStack addArrangedSubview:view];
+- (void)addCard:(CCNStatusMenuCard *)card {
+    [self.rootStack addArrangedSubview:card];
+    [card.widthAnchor constraintEqualToAnchor:self.rootStack.widthAnchor].active = YES;
+}
 
-    [NSLayoutConstraint activateConstraints:@[
-        [view.widthAnchor constraintEqualToAnchor:self.rootStack.widthAnchor],
-        [view.heightAnchor constraintEqualToConstant:height],
-    ]];
+- (NSTextField *)secondaryLabelWithString:(NSString *)string {
+    let label = NSTextField.podliveLabel;
+    label.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:CCNStatusMenuSecondaryFontSize()];
+    label.textColor = NSColor.secondaryLabelColor;
+    label.stringValue = string;
+
+    return label;
 }
 
 // MARK: - Actions

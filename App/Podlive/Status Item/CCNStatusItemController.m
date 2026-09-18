@@ -4,6 +4,7 @@
 //
 
 #import "CCNStatusItemController.h"
+#import "CCNStatusMenuPanel.h"
 #import "CCNStatusMenuViewController.h"
 #import "CCNChannel.h"
 
@@ -19,7 +20,7 @@ static const CGFloat kStatusItemSymbolPointSize = 16.0;
 
 @interface CCNStatusItemController ()
 @property (nonatomic, strong) NSStatusItem *statusItem;
-@property (nonatomic, strong) NSPopover *popover;
+@property (nonatomic, strong) CCNStatusMenuPanel *panel;
 @property (nonatomic, strong) CCNStatusMenuViewController *menuViewController;
 @end
 
@@ -47,7 +48,7 @@ static const CGFloat kStatusItemSymbolPointSize = 16.0;
 // MARK: - API
 
 - (void)removeFromMenuBar {
-    [self.popover performClose:self];
+    [self.panel dismiss];
     [NSStatusBar.systemStatusBar removeStatusItem:self.statusItem];
     self.statusItem = nil;
 }
@@ -72,14 +73,11 @@ static const CGFloat kStatusItemSymbolPointSize = 16.0;
     @weakify(self);
     menuViewController.dismissHandler = ^{
         @strongify(self);
-        [self.popover performClose:self];
+        [self.panel dismiss];
     };
     self.menuViewController = menuViewController;
 
-    let popover = NSPopover.new;
-    popover.contentViewController = menuViewController;
-    popover.behavior = NSPopoverBehaviorTransient;
-    self.popover = popover;
+    self.panel = [CCNStatusMenuPanel panelWithContentViewController:menuViewController];
 }
 
 // A state change is the only thing that alters which podcasts are on air, and the manager reports it
@@ -112,17 +110,15 @@ static const CGFloat kStatusItemSymbolPointSize = 16.0;
 // MARK: - Actions
 
 - (void)toggleThePanel:(id)sender {
-    if (self.popover.isShown) {
-        [self.popover performClose:sender];
+    if (self.panel.isVisible) {
+        [self.panel dismiss];
         return;
     }
 
     // Built from the list as it stands the moment it is opened, so the panel never shows what was live
     // when it was last looked at.
     [self.menuViewController reload];
-
-    let button = self.statusItem.button;
-    [self.popover showRelativeToRect:button.bounds ofView:button preferredEdge:NSRectEdgeMinY];
+    [self.panel showBelowStatusItemButton:self.statusItem.button];
 }
 
 // MARK: - Notifications
@@ -136,8 +132,11 @@ static const CGFloat kStatusItemSymbolPointSize = 16.0;
             [self updateLiveCount];
 
             // Only whilst somebody is looking. A panel that is shut is built afresh when it is opened.
-            if (self.popover.isShown) {
+            // Shown again rather than only rebuilt, because a list of a different length is a panel of a
+            // different height and it hangs from the menu bar by its top edge.
+            if (self.panel.isVisible) {
                 [self.menuViewController reload];
+                [self.panel showBelowStatusItemButton:self.statusItem.button];
             }
         });
     }];
