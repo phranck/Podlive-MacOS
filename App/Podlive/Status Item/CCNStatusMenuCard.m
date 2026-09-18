@@ -79,20 +79,42 @@ CGFloat CCNStatusMenuSecondaryFontSize(void) {
 + (instancetype)card {
     let card = [[self alloc] initWithFrame:NSZeroRect];
     card.translatesAutoresizingMaskIntoConstraints = NO;
-    card.wantsLayer = YES;
-    card.layer.cornerRadius = kCCNStatusMenuCardCornerRadius;
-    card.layer.masksToBounds = YES;
 
-    // Behind the window, because the window is transparent and the card is the only thing carrying
-    // material. That is what makes a card read as floating over the desktop rather than as a box drawn
-    // inside a panel.
-    card.material = NSVisualEffectMaterialMenu;
+    // The material a popover is drawn in, which is what this is: something hanging off the menu bar over
+    // whatever happens to be behind it. Blended behind the window, because the window itself is
+    // transparent and the card is the only thing carrying material.
+    card.material = NSVisualEffectMaterialPopover;
     card.blendingMode = NSVisualEffectBlendingModeBehindWindow;
     card.state = NSVisualEffectStateActive;
+
+    // Shaped by a mask rather than by rounding its layer. A visual effect view draws its backdrop into
+    // layers of its own and takes the shape from this image; rounding the layer by hand puts a corner on
+    // what it composites into and leaves the backdrop flat, which is a grey rectangle rather than the
+    // desktop showing through.
+    card.maskImage = [self roundedMaskOfRadius:kCCNStatusMenuCardCornerRadius];
 
     [card setupContentStack];
 
     return card;
+}
+
+// A rounded rectangle one point wider and taller than its two corners, stretched from the middle. The
+// caps have to name the whole of it, or a card of any other size would smear the corners along its
+// edges.
++ (NSImage *)roundedMaskOfRadius:(CGFloat)radius {
+    let edgeLength = (radius * 2) + 1;
+
+    let mask = [NSImage imageWithSize:NSMakeSize(edgeLength, edgeLength) flipped:NO drawingHandler:^BOOL(NSRect rect) {
+        [NSColor.blackColor setFill];
+        [[NSBezierPath bezierPathWithRoundedRect:rect xRadius:radius yRadius:radius] fill];
+
+        return YES;
+    }];
+
+    mask.capInsets = NSEdgeInsetsMake(radius, radius, radius, radius);
+    mask.resizingMode = NSImageResizingModeStretch;
+
+    return mask;
 }
 
 - (void)setupContentStack {
@@ -205,6 +227,8 @@ CGFloat CCNStatusMenuSecondaryFontSize(void) {
     hoverVeil.translatesAutoresizingMaskIntoConstraints = NO;
     hoverVeil.wantsLayer = YES;
     hoverVeil.layer.backgroundColor = NSColor.selectedContentBackgroundColor.CGColor;
+    hoverVeil.layer.cornerRadius = kCCNStatusMenuCardCornerRadius;
+    hoverVeil.layer.masksToBounds = YES;
     hoverVeil.alphaValue = 0.0;
     self.hoverVeil = hoverVeil;
     [self addSubview:hoverVeil positioned:NSWindowBelow relativeTo:self.contentStack];
