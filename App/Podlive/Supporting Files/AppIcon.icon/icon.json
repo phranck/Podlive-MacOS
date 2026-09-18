@@ -1,8 +1,8 @@
 {
   "fill": {
     "linear-gradient": [
-      "srgb:0.97647,0.96471,0.93725,1.00000",
-      "srgb:0.85490,0.84314,0.81176,1.00000"
+      "srgb:0.21176,0.20000,0.18431,1.00000",
+      "srgb:0.10980,0.10196,0.09412,1.00000"
     ],
     "orientation": {
       "start": {
@@ -23,10 +23,7 @@
         {
           "hidden": false,
           "image-name": "wave.svg",
-          "name": "Wave",
-          "image-name-specializations": {
-            "dark": "wave-dark.svg"
-          }
+          "name": "Wave"
         }
       ],
       "shadow": {
@@ -46,10 +43,7 @@
         {
           "hidden": false,
           "image-name": "paper.png",
-          "name": "Paper",
-          "image-name-specializations": {
-            "dark": "paper-dark.png"
-          }
+          "name": "Paper"
         }
       ],
       "shadow": {
