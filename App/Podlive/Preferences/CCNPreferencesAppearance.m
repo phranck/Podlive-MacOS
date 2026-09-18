@@ -33,6 +33,12 @@ static const CGFloat kPlayerBarVerticalShare = 0.3;
 static const CGFloat kPlayerBarCoverInset = 2.0;
 static const CGFloat kPlayerBarMarkHeight = 2.0;
 
+// The cover lying at the left end of that bar: rounded like the covers in the window pictures above,
+// and drawn at half the brightness of the colour it stands for. Three of these pictures give the bar
+// the very colour the cover handed it, so a cover drawn in that colour is a cover nobody can find.
+static const CGFloat kPlayerBarCoverRadius = 2.0;
+static const CGFloat kPlayerBarCoverBrightnessShare = 0.5;
+
 // How far the two marks reach across the room between the cover and the end of the bar. The upper one
 // stops well short of it, because the bar is a pill and a line drawn to its edge runs into the curve.
 static const CGFloat kPlayerBarTopMarkShare = 0.78;
@@ -285,8 +291,8 @@ static const CGFloat kPlayerBarBottomMarkShare = 0.5;
     let coverRect = NSMakeRect(NSMinX(barRect) + kPlayerBarCoverInset,
                                NSMinY(barRect) + kPlayerBarCoverInset,
                                coverEdge, coverEdge);
-    [[self coverColor] setFill];
-    [[NSBezierPath bezierPathWithOvalInRect:coverRect] fill];
+    [[self coverTone] setFill];
+    [[NSBezierPath bezierPathWithRoundedRect:coverRect xRadius:kPlayerBarCoverRadius yRadius:kPlayerBarCoverRadius] fill];
 
     // Two marks standing for everything the bar draws.
     [[self markColor] setFill];
@@ -316,6 +322,21 @@ static const CGFloat kPlayerBarBottomMarkShare = 0.5;
 
 - (NSColor *)coverColor {
     return (self.value == CCNPlayerTintModeSystem ? NSColor.controlAccentColor : kSampleCoverColor);
+}
+
+// The colour the cover stands for, taken down to where it reads as a picture lying on the bar rather
+// than as part of it. The hue and the colour in it are kept, so it is still plainly the colour the bar
+// took from it.
+- (NSColor *)coverTone {
+    let color = [self.coverColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace] ?: self.coverColor;
+
+    CGFloat hue = 0.0;
+    CGFloat saturation = 0.0;
+    CGFloat brightness = 0.0;
+    CGFloat alpha = 0.0;
+    [color getHue:&hue saturation:&saturation brightness:&brightness alpha:&alpha];
+
+    return [NSColor colorWithHue:hue saturation:saturation brightness:brightness * kPlayerBarCoverBrightnessShare alpha:1.0];
 }
 
 // White in every picture of this picker, because what colour the marks take is what the picker below
