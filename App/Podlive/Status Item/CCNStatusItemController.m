@@ -38,6 +38,11 @@ static const CGFloat kStatusItemRestingHeight = 2.0;
 // leaves is already too much for something as small as a menu bar item.
 static NSString *const kStatusItemTitleGap = @"\u200A";
 
+// How far the number is dropped from where the button would put it. A status item lines its title up
+// with the middle of the box the text sits in, and that box holds room for descenders a figure never
+// uses, which leaves the number riding above the text in the items beside it.
+static const CGFloat kStatusItemTitleBaselineOffset = -1.5;
+
 // How often the item is drawn again. The readings arrive with every buffer the audio engine hands over,
 // which is far more often than the eye follows, and the menu bar is the one place in the app that draws
 // whether anybody is looking at it or not.
@@ -277,7 +282,10 @@ static const NSTimeInterval kStatusItemDrawInterval = 1.0 / 15.0;
     let title = [NSString stringWithFormat:@"%@%lu", kStatusItemTitleGap, (unsigned long)liveCount];
 
     self.statusItem.button.attributedTitle = [[NSAttributedString alloc] initWithString:title
-                                                                             attributes:@{ NSFontAttributeName: font }];
+                                                                             attributes:@{
+        NSFontAttributeName: font,
+        NSBaselineOffsetAttributeName: @(kStatusItemTitleBaselineOffset)
+    }];
 }
 
 @end

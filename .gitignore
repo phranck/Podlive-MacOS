@@ -72,3 +72,9 @@ App/Carthage/Checkouts
 # Local agent tooling, never shared.
 .serena/
 .claude/
+
+# What a language server needs to know how each file is compiled. Written from a build log by
+# xcode-build-server and pointing into DerivedData, so it belongs to one machine and not to the project.
+.compile
+compile_commands.json
+buildServer.json
