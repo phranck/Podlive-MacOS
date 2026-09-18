@@ -28,8 +28,12 @@ static const CGFloat kStatusItemSymbolPointSize = 16.0;
  */
 static const NSUInteger kStatusItemBandCount = 5;
 static const CGFloat kStatusItemBarWidth = 2.5;
-static const CGFloat kStatusItemBarSpacing = 2.0;
 static const CGFloat kStatusItemBarHeight = 16.0;
+
+// As wide as the symbol it stands in for, measured off `waveform.path` at the size the item draws it:
+// 23 points. The item then keeps its width whether a podcast is playing or not, so nothing beside it in
+// the menu bar shifts when one starts.
+static const CGFloat kStatusItemWidth = 23.0;
 
 // What a silent band still shows, so the row stays a row between two beats.
 static const CGFloat kStatusItemRestingHeight = 2.0;
@@ -201,8 +205,11 @@ static const NSTimeInterval kStatusItemDrawInterval = 1.0 / 15.0;
 // A template image, like the symbol it stands in for, so the menu bar draws the bars in whatever colour
 // it is using at the time.
 - (NSImage *)menuBarImageForBands:(NSArray<NSNumber *> *)bands {
-    let width = (kStatusItemBandCount * kStatusItemBarWidth) + ((kStatusItemBandCount - 1) * kStatusItemBarSpacing);
+    let width = kStatusItemWidth;
     let radius = kStatusItemBarWidth / 2;
+
+    // What is left over once the five bars have their width, shared out between them.
+    let spacing = (width - (kStatusItemBandCount * kStatusItemBarWidth)) / (kStatusItemBandCount - 1);
 
     // Each bar grows from the middle of the pill in both directions rather than up from its floor. A
     // menu bar item is centred in a bar 22 points tall, so bars standing on the floor of their image
@@ -216,7 +223,7 @@ static const NSTimeInterval kStatusItemDrawInterval = 1.0 / 15.0;
         for (NSUInteger index = 0; index < kStatusItemBandCount; index++) {
             let level = (index < bands.count ? MIN(MAX(bands[index].doubleValue, 0.0), 1.0) : 0.0);
             let barHeight = MAX(level * kStatusItemBarHeight, kStatusItemRestingHeight);
-            let left = index * (kStatusItemBarWidth + kStatusItemBarSpacing);
+            let left = index * (kStatusItemBarWidth + spacing);
 
             let bar = NSMakeRect(left, middle - (barHeight / 2), kStatusItemBarWidth, barHeight);
             [[NSBezierPath bezierPathWithRoundedRect:bar xRadius:radius yRadius:MIN(radius, barHeight / 2)] fill];
