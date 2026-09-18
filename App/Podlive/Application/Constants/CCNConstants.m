@@ -16,18 +16,13 @@ static NSString *const CCNParseServerUrl     = @"ParseServerUrl";
 
 // A squircle keeps this share of its shorter edge as its corner, which is close to what macOS uses for
 // an application icon and reads the same whatever size it is drawn at.
-static const CGFloat kSquircleRadiusRatio = 0.225;
 
-NSString *const CCNDidChangeInterfaceShapeNotification = @"CCNDidChangeInterfaceShapeNotification";
 NSString *const CCNDidChangeApplicationPresenceNotification = @"CCNDidChangeApplicationPresenceNotification";
 NSString *const CCNDidChangeDesaturationSettingNotification = @"CCNDidChangeDesaturationSettingNotification";
 NSString *const CCNDidChangeSpectrumSettingNotification = @"CCNDidChangeSpectrumSettingNotification";
 NSString *const CCNDidChangeSpectrumStyleNotification = @"CCNDidChangeSpectrumStyleNotification";
 NSString *const CCNDidChangePlayerTintSettingNotification = @"CCNDidChangePlayerTintSettingNotification";
 
-CGFloat CCNCornerRadiusForShape(CCNInterfaceShape shape, CGFloat edgeLength) {
-    return (shape == CCNInterfaceShapeCircled ? edgeLength / 2 : edgeLength * kSquircleRadiusRatio);
-}
 
 @implementation CCNConstants
 

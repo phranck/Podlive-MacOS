@@ -12,27 +12,6 @@
 #define MAX_WINDOW_WIDTH_IN_GRIDITEMS 7
 
 /**
- The shape the round things in the interface are drawn in: the avatar, the podcast covers and the
- buttons in the title bar.
- */
-typedef NS_ENUM(NSInteger, CCNInterfaceShape) {
-    CCNInterfaceShapeCircled = 0,
-    CCNInterfaceShapeSquircled = 1
-};
-
-/**
- The corner radius `shape` asks for on something `edgeLength` points across.
-
- Circled means half the edge, so a square comes out a circle. Squircled keeps a corner that reads as a
- rounded square at any size, which is why it is a share of the edge rather than a fixed number.
-
- @param shape      Which of the two the interface is set to.
- @param edgeLength The shorter edge of what is being drawn.
- @return The radius, in points.
- */
-FOUNDATION_EXPORT CGFloat CCNCornerRadiusForShape(CCNInterfaceShape shape, CGFloat edgeLength);
-
-/**
  Where Podlive shows itself on the Mac.
 
  The Dock and the menu bar are two separate places to be reached from, and an installation that has
@@ -57,7 +36,6 @@ typedef NS_ENUM(NSInteger, CCNPlayerTintMode) {
 };
 
 /// Posted when the interface shape changes, so anything drawing itself in it redraws.
-FOUNDATION_EXPORT NSString *const CCNDidChangeInterfaceShapeNotification;
 
 /// Posted when Podlive is asked to show itself somewhere else, which the application delegate answers.
 FOUNDATION_EXPORT NSString *const CCNDidChangeApplicationPresenceNotification;

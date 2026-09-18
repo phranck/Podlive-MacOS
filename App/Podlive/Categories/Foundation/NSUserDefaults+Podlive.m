@@ -9,7 +9,6 @@ NSString *const CCNPrefPlayerVolume                        = @"PlayerVolume";
 NSString *const CCNPrefVolumePersistanceBehaviour          = @"VolumePersistanceBehaviour";
 
 NSString *const CCNPrefChannelFilterCriteria               = @"ChannelFilterCriteria";
-static NSString *const kInterfaceShapeKey                  = @"InterfaceShape";
 static NSString *const kNotificationSoundKey               = @"NotificationSound";
 static NSString *const kDesaturationKey                    = @"DesaturateWhenWindowIsInactive";
 static NSString *const kApplicationPresenceKey             = @"ApplicationPresence";
@@ -44,21 +43,6 @@ static NSString *CCNPlayerVolumeKeyForChannelId(NSString *channelId) {
 - (void)setChannelFilterCriteria:(CCNChannelFilterCriteria)channelFilterCriteria {
     [self setInteger:channelFilterCriteria forKey:CCNPrefChannelFilterCriteria];
     [self synchronize];
-}
-
-- (CCNInterfaceShape)interfaceShape {
-    return [self integerForKey:kInterfaceShapeKey];
-}
-
-- (void)setInterfaceShape:(CCNInterfaceShape)interfaceShape {
-    if (interfaceShape == self.interfaceShape) {
-        return;
-    }
-
-    [self setInteger:interfaceShape forKey:kInterfaceShapeKey];
-    [self synchronize];
-
-    [NSNotificationCenter.defaultCenter postNotificationName:CCNDidChangeInterfaceShapeNotification object:nil];
 }
 
 // A list rather than one code, because that is the shape macOS reads. Following the system means having

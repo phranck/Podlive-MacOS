@@ -8,13 +8,6 @@
 @property (nonatomic, assign) CCNChannelFilterCriteria channelFilterCriteria;
 
 /**
- Whether the avatar, the podcast covers and the title bar buttons are drawn as circles or as squircles.
-
- A new installation is circled. Setting it posts CCNDidChangeInterfaceShapeNotification.
- */
-@property (nonatomic, assign) CCNInterfaceShape interfaceShape;
-
-/**
  Whether the main window stood open when Podlive last quit.
 
  Written at termination and read at the next launch, which is what puts the window back the way it was
