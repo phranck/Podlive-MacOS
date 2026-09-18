@@ -42,7 +42,12 @@ static const NSTimeInterval kTerminationTimeout = 3.0;
     [self setupNotifications];
 
     [NSApp populateMainMenu];
-    [self populateMainWindow];
+
+    // Put back the way it was left. Somebody who closed the window and quit wants Podlive in the menu
+    // bar, not a window in front of what they were doing.
+    if (NSUserDefaults.standardUserDefaults.mainWindowWasOpen) {
+        [self populateMainWindow];
+    }
 
     // After the window, because this is what decides whether there is a Dock icon, and a window built
     // under the wrong policy comes up without one.
@@ -100,6 +105,10 @@ static const NSTimeInterval kTerminationTimeout = 3.0;
 }
 
 - (void)applicationWillTerminate:(NSNotification *)aNotification {
+    // Read from the window rather than noted as it is closed and opened, because this is the one moment
+    // the answer is wanted and the window itself knows it.
+    NSUserDefaults.standardUserDefaults.mainWindowWasOpen = self.window.isVisible;
+
     [CCNUserManager.sharedManager stopListening];
     [CCNChannelManager.sharedManager stopListening];
 

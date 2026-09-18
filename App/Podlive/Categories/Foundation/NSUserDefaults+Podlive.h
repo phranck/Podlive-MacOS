@@ -15,6 +15,15 @@
 @property (nonatomic, assign) CCNInterfaceShape interfaceShape;
 
 /**
+ Whether the main window stood open when Podlive last quit.
+
+ Written at termination and read at the next launch, which is what puts the window back the way it was
+ left. A fresh installation opens it, because a first launch with nothing on screen reads as an app that
+ failed to start.
+ */
+@property (nonatomic, assign) BOOL mainWindowWasOpen;
+
+/**
  Whether Podlive shows itself in the Dock, in the menu bar, or in both.
 
  A new installation is in both. Setting it posts CCNDidChangeApplicationPresenceNotification, which the

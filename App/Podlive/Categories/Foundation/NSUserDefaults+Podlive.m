@@ -13,6 +13,7 @@ static NSString *const kInterfaceShapeKey                  = @"InterfaceShape";
 static NSString *const kNotificationSoundKey               = @"NotificationSound";
 static NSString *const kDesaturationKey                    = @"DesaturateWhenWindowIsInactive";
 static NSString *const kApplicationPresenceKey             = @"ApplicationPresence";
+static NSString *const kMainWindowWasOpenKey               = @"MainWindowWasOpen";
 static NSString *const kSpectrumAnalyzerKey                = @"ShowsSpectrumAnalyzer";
 
 const float kDefaultPlayerVolume = 0.75;
@@ -51,6 +52,21 @@ static NSString *CCNPlayerVolumeKeyForChannelId(NSString *channelId) {
     [self synchronize];
 
     [NSNotificationCenter.defaultCenter postNotificationName:CCNDidChangeInterfaceShapeNotification object:nil];
+}
+
+// An installation that has never quit yet opens the window, so the absent entry has to read as YES
+// rather than as the NO that -boolForKey: would give.
+- (BOOL)mainWindowWasOpen {
+    if (![self objectForKey:kMainWindowWasOpenKey]) {
+        return YES;
+    }
+
+    return [self boolForKey:kMainWindowWasOpenKey];
+}
+
+- (void)setMainWindowWasOpen:(BOOL)mainWindowWasOpen {
+    [self setBool:mainWindowWasOpen forKey:kMainWindowWasOpenKey];
+    [self synchronize];
 }
 
 // An installation that has said nothing is in both places, which is what Podlive has always done, so
