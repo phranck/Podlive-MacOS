@@ -3,15 +3,19 @@
 //  Copyright © 2017 cocoa:naut. All rights reserved.
 //
 
+NS_ASSUME_NONNULL_BEGIN
+
 typedef void (^CCNChannelGridFlowLayoutAnimationCompletion)(void);
 
 @interface CCNChannelGridFlowLayout : NSCollectionViewFlowLayout
 
 @property (readonly) NSRect selectedItemFrame;                                  // this property is bind to CCNChannelGridItemDetailView.selectedItemFrame and uses CCNSelectedItemFrameKeyPath constant
-@property (nonatomic, readonly) NSIndexPath *selectedIndexPath;
+/// The item whose panel is open, or nil whilst none is.
+@property (nonatomic, readonly, nullable) NSIndexPath *selectedIndexPath;
 
-- (void)expandDetailViewAtIndexPath:(NSIndexPath *)indexPath completion:(CCNChannelGridFlowLayoutAnimationCompletion)completion;
-- (void)collapseDetailViewWithCompletion:(CCNChannelGridFlowLayoutAnimationCompletion)completion;
+- (void)expandDetailViewAtIndexPath:(NSIndexPath *)indexPath
+                         completion:(nullable CCNChannelGridFlowLayoutAnimationCompletion)completion;
+- (void)collapseDetailViewWithCompletion:(nullable CCNChannelGridFlowLayoutAnimationCompletion)completion;
 
 /**
  Carries the live section up out of the window, the grid below moving up in step and closing over it.
@@ -47,3 +51,5 @@ FOUNDATION_EXPORT const CGFloat kSectionHeaderHeight;
 FOUNDATION_EXPORT const CGFloat kDetailViewExpandedHeight;
 FOUNDATION_EXPORT NSCollectionViewSupplementaryElementKind const CCNCollectionElementKindItemDetail;
 FOUNDATION_EXPORT NSString *const CCNSelectedItemFrameKeyPath;
+
+NS_ASSUME_NONNULL_END
