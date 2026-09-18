@@ -133,8 +133,9 @@ static const NSTimeInterval kTerminationTimeout = 3.0;
 - (void)application:(NSApplication *)application didReceiveRemoteNotification:(NSDictionary<NSString *, id> *)userInfo {
     CCNLog(@"didReceiveRemoteNotification: %@", userInfo);
 
-    // Whilst Podlive is in front the notification goes through
-    // -userNotificationCenter:willPresentNotification:, which does the same job there.
+    // Only whilst Podlive is behind something else. In front, the notification goes through
+    // -userNotificationCenter:willPresentNotification:, which puts the chosen sound in place of the
+    // system's rather than filling in for it.
     if (!NSApp.isActive) {
         [self playChosenSoundUnlessTheSystemDoes:userInfo];
     }
@@ -144,18 +145,17 @@ static const NSTimeInterval kTerminationTimeout = 3.0;
 }
 
 /**
- Plays the sound somebody chose, because macOS will not.
+ Fills the silence where macOS leaves one, whilst Podlive is running behind something else.
 
  macOS has a single alert sound for every notification on the machine and ignores the sound a payload
- names, wherever the file is put. So the app makes the sound itself, which is the one part of this the
- system leaves alone, and which it can only do whilst it is running. Issue #16 holds the measurements.
+ names, wherever the file is put, and it presents a notification itself whilst the app it belongs to is
+ not in front. So there is nothing to replace here, only a gap to fill: a payload naming no sound is
+ delivered silently, and so is one whose sound has been switched off for Podlive in System Settings.
 
- What it must not do is make a second sound over the system's own. Two things decide whether there will
- be one. A payload naming no sound at all is delivered silently, which leaves the sound entirely to the
- app. A payload naming one makes macOS play its alert sound, whatever the name says, unless that sound
- has been switched off for Podlive in the system settings.
+ What it must not do is sound over the system's own, which is why it asks first.
 
- Since the choice is not offered in the settings at present, what plays here is the first of the sounds.
+ Whilst Podlive is in front, -userNotificationCenter:willPresentNotification:withCompletionHandler: does
+ the opposite and puts the chosen sound in place of the system's. Issue #16 holds the measurements.
  */
 - (void)playChosenSoundUnlessTheSystemDoes:(NSDictionary<NSString *, id> *)userInfo {
     let aps = (NSDictionary<NSString *, id> *)userInfo[kRemoteNotificationApsKey];
@@ -190,16 +190,26 @@ static const NSTimeInterval kTerminationTimeout = 3.0;
 // macOS keeps a notification to itself whilst the app it belongs to is in front. A podcast going live
 // is worth seeing either way, because the window is often behind something else rather than closed.
 //
-// The sound is asked for, and whether the app adds one of its own is decided by
-// -playChosenSoundUnlessTheSystemDoes:.
+// This is also the one moment Podlive decides what is heard, because whilst it is in front the system
+// asks it how the notification should be presented. The alert is asked for without a sound and the
+// chosen one is played in its place, which is the only way the setting in Settings/Audio can be heard at
+// all: a push names a sound and macOS plays its own alert sound regardless, so anywhere else the two
+// would either disagree or sound one after the other.
+//
+// Somebody who has switched Podlive's sound off in System Settings hears neither. That setting says
+// Podlive's notifications are to be silent, and replacing one sound with another is not a way round it.
 - (void)userNotificationCenter:(UNUserNotificationCenter *)center
        willPresentNotification:(UNNotification *)notification
          withCompletionHandler:(void (^)(UNNotificationPresentationOptions options))completionHandler {
-    [self playChosenSoundUnlessTheSystemDoes:notification.request.content.userInfo];
+    @weakify(self);
+    [UNUserNotificationCenter.currentNotificationCenter getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings) {
+        @strongify(self);
+        if (settings.soundSetting == UNNotificationSettingEnabled) {
+            [self playChosenSound];
+        }
 
-    completionHandler(UNNotificationPresentationOptionBanner |
-                      UNNotificationPresentationOptionList |
-                      UNNotificationPresentationOptionSound);
+        completionHandler(UNNotificationPresentationOptionBanner | UNNotificationPresentationOptionList);
+    }];
 }
 
 - (void)userNotificationCenter:(UNUserNotificationCenter *)center
