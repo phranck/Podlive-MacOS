@@ -42,12 +42,10 @@ First you have to fork this repository into your own account. Then you follow th
 
 ```
 git clone https://github.com/YOURACCOUNT/podlive-macos.git
-cd podlive-macos/App
-carthage update --no-use-binaries --platform macOS
-
-git submodule init
-git submodule update
+open podlive-macos/App/Podlive.xcodeproj
 ```
+
+The Parse SDK arrives as a Swift package, which Xcode resolves on its own the first time the project is opened. Nothing else has to be fetched or built by hand.
 
 ## Contact
 
@@ -61,7 +59,7 @@ This software is published under the [MIT License](http://woodbytes.mit-license.
 ## Documentations
 
 * [Parse macOS Guide](http://parseplatform.github.io/docs/macos/guide/)
-* [Parse macOS SDK, latest](https://github.com/ParsePlatform/Parse-SDK-iOS-OSX/releases/tag/1.14.3)
+* [Parse macOS SDK releases](https://github.com/parse-community/Parse-SDK-iOS-OSX/releases)
 * [Parse API Reference](https://parseplatform.github.io/Parse-SDK-iOS-OSX/api/)
 * [Introducing Parse Push for macOS](http://blog.parse.com/announcements/introducing-parse-push-for-os-x/)
 * [List of Radio-Stream URLs](http://www.chip.de/artikel/Webradio-Live-Stream-Alle-Sender-im-ueberblick_56137550.html)

@@ -5,7 +5,7 @@
 
 #import "NSTextField+Tools.h"
 
-@implementation CCNPlainLabel
+@implementation LWPlainLabel
 
 - (BOOL)allowsVibrancy {
     return NO;

@@ -9,31 +9,31 @@
 
 @implementation NSButton (Tools)
 
-+ (instancetype)buttonWithTitle:(NSString *)title image:(NSImage *)image actionHandler:(CCNButtonActionhandler)actionHandler {
++ (instancetype)buttonWithTitle:(NSString *)title image:(NSImage *)image actionHandler:(LWButtonActionhandler)actionHandler {
     NSButton *theButton = [NSButton buttonWithTitle:title image:image target:(actionHandler ? self : nil) action:(actionHandler ? @selector(handleButtonAction:) : nil)];
     theButton.actionHandler = actionHandler;
     return theButton;
 }
 
-+ (instancetype)buttonWithTitle:(NSString *)title actionHandler:(CCNButtonActionhandler)actionHandler {
++ (instancetype)buttonWithTitle:(NSString *)title actionHandler:(LWButtonActionhandler)actionHandler {
     NSButton *theButton = [NSButton buttonWithTitle:title target:(actionHandler ? self : nil) action:(actionHandler ? @selector(handleButtonAction:) : nil)];
     theButton.actionHandler = actionHandler;
     return theButton;
 }
 
-+ (instancetype)buttonWithImage:(NSImage *)image actionHandler:(CCNButtonActionhandler)actionHandler {
++ (instancetype)buttonWithImage:(NSImage *)image actionHandler:(LWButtonActionhandler)actionHandler {
     NSButton *theButton = [NSButton buttonWithImage:image target:(actionHandler ? self : nil) action:(actionHandler ? @selector(handleButtonAction:) : nil)];
     theButton.actionHandler = actionHandler;
     return theButton;
 }
 
-+ (instancetype)checkboxWithTitle:(NSString *)title actionHandler:(CCNButtonActionhandler)actionHandler {
++ (instancetype)checkboxWithTitle:(NSString *)title actionHandler:(LWButtonActionhandler)actionHandler {
     NSButton *theButton = [NSButton checkboxWithTitle:title target:(actionHandler ? self : nil) action:(actionHandler ? @selector(handleButtonAction:) : nil)];
     theButton.actionHandler = actionHandler;
     return theButton;
 }
 
-+ (instancetype)radioButtonWithTitle:(NSString *)title actionHandler:(CCNButtonActionhandler)actionHandler{
++ (instancetype)radioButtonWithTitle:(NSString *)title actionHandler:(LWButtonActionhandler)actionHandler{
     NSButton *theButton = [NSButton radioButtonWithTitle:title target:(actionHandler ? self : nil) action:(actionHandler ? @selector(handleButtonAction:) : nil)];
     theButton.actionHandler = actionHandler;
     return theButton;
@@ -41,11 +41,11 @@
 
 // MARK: - Custom Accessors
 
-- (CCNButtonActionhandler)actionHandler {
+- (LWButtonActionhandler)actionHandler {
     return objc_getAssociatedObject(self, @selector(actionHandler));
 }
 
-- (void)setActionHandler:(CCNButtonActionhandler)actionHandler {
+- (void)setActionHandler:(LWButtonActionhandler)actionHandler {
     if (actionHandler) {
         self.target = self;
         self.action = @selector(handleButtonAction:);

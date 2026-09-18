@@ -5,7 +5,7 @@
 
 #import "NSApplication+Tools.h"
 
-@implementation NSApplication (CCNAppKit)
+@implementation NSApplication (LWAppKit)
 
 + (NSString *)applicationName {
     return [[NSBundle mainBundle] infoDictionary][@"CFBundleName"];

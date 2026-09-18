@@ -99,7 +99,7 @@
     for (NSNotificationName name in names) {
         [center removeObserver:self name:name object:nil];
     }
-    [center removeObserver:self name:CCNDidChangeDesaturationSettingNotification object:nil];
+    [center removeObserver:self name:LWDidChangeDesaturationSettingNotification object:nil];
 
     if (!self.window) {
         return;
@@ -111,7 +111,7 @@
 
     // The setting can be turned round whilst the window sits there, and every view that follows it has
     // to let its colour back in at that moment rather than at the next time the window is left.
-    [center addObserver:self selector:@selector(updateWindowActivityDesaturation) name:CCNDidChangeDesaturationSettingNotification object:nil];
+    [center addObserver:self selector:@selector(updateWindowActivityDesaturation) name:LWDidChangeDesaturationSettingNotification object:nil];
 
     [self updateWindowActivityDesaturation];
 }

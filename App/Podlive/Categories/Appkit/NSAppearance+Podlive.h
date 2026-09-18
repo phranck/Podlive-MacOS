@@ -8,12 +8,12 @@
 
  The raw values are stored, so an existing choice keeps its meaning if this list ever grows.
  */
-typedef NS_ENUM(NSInteger, CCNApplicationAppearance) {
-    CCNApplicationAppearanceLight = 0,
-    CCNApplicationAppearanceDark  = 1,
+typedef NS_ENUM(NSInteger, LWApplicationAppearance) {
+    LWApplicationAppearanceLight = 0,
+    LWApplicationAppearanceDark  = 1,
 
     /// Whatever macOS is set to, including when it changes by itself at sunset.
-    CCNApplicationAppearanceAuto  = 2
+    LWApplicationAppearanceAuto  = 2
 };
 
 @interface NSAppearance (Podlive)
@@ -27,7 +27,7 @@ typedef NS_ENUM(NSInteger, CCNApplicationAppearance) {
 
  A new installation follows the system.
  */
-@property (class, nonatomic) CCNApplicationAppearance applicationAppearance;
+@property (class, nonatomic) LWApplicationAppearance applicationAppearance;
 
 /**
  Hands the remembered appearance to AppKit.

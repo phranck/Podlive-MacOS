@@ -4,7 +4,7 @@
 //
 
 #import "PFUser+Podlive.h"
-#import "CCNChannel.h"
+#import "LWChannel.h"
 
 @implementation PFUser (Podlive)
 
@@ -16,17 +16,17 @@
     return self.channelIds.count > 0;
 }
 
-- (BOOL)isSubscribedToChannel:(CCNChannel *)channel {
+- (BOOL)isSubscribedToChannel:(LWChannel *)channel {
     return [self.channelIds containsObject:channel.channelId];
 }
 
-- (void)toggleSubscriptionForChannel:(CCNChannel *)channel{
+- (void)toggleSubscriptionForChannel:(LWChannel *)channel{
     if ([self isSubscribedToChannel:channel]) {
-        CCNLogInfo(@"turn off subscription");
+        LWLogInfo(@"turn off subscription");
         [self removeObject:channel.channelId forKey:kChannelsKeyPath];
     }
     else {
-        CCNLogInfo(@"turn on subscription");
+        LWLogInfo(@"turn on subscription");
         [self addUniqueObject:channel.channelId forKey:kChannelsKeyPath];
     }
     // The interface shows the subscription the moment it is toggled, so the save has to keep that

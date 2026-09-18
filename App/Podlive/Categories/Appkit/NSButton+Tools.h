@@ -3,7 +3,7 @@
 //  Copyright © 2017 cocoa:naut. All rights reserved.
 //
 
-typedef void (^CCNButtonActionhandler)(NSButton *actionButton);
+typedef void (^LWButtonActionhandler)(NSButton *actionButton);
 
 @interface NSButton (Tools)
 
@@ -17,7 +17,7 @@ typedef void (^CCNButtonActionhandler)(NSButton *actionButton);
  @param actionHandler A handler that will be executed on button press.
  @return An NSButton instance.
  */
-+ (instancetype)buttonWithTitle:(NSString *)title image:(NSImage *)image actionHandler:(CCNButtonActionhandler)actionHandler;
++ (instancetype)buttonWithTitle:(NSString *)title image:(NSImage *)image actionHandler:(LWButtonActionhandler)actionHandler;
 
 /**
  Creates and returns an NSButton instance with a given title.
@@ -28,7 +28,7 @@ typedef void (^CCNButtonActionhandler)(NSButton *actionButton);
  @param actionHandler A handler that will be executed on button press.
  @return An NSButton instance.
  */
-+ (instancetype)buttonWithTitle:(NSString *)title actionHandler:(CCNButtonActionhandler)actionHandler;
++ (instancetype)buttonWithTitle:(NSString *)title actionHandler:(LWButtonActionhandler)actionHandler;
 
 /**
  Creates and returns an NSButton instance with a given image.
@@ -39,7 +39,7 @@ typedef void (^CCNButtonActionhandler)(NSButton *actionButton);
  @param actionHandler A handler that will be executed on button press.
  @return An NSButton instance.
  */
-+ (instancetype)buttonWithImage:(NSImage *)image actionHandler:(CCNButtonActionhandler)actionHandler;
++ (instancetype)buttonWithImage:(NSImage *)image actionHandler:(LWButtonActionhandler)actionHandler;
 
 /**
  Creates and returns an NSButton instance of type checkbox with a given title.
@@ -50,14 +50,14 @@ typedef void (^CCNButtonActionhandler)(NSButton *actionButton);
  @param actionHandler A handler that will be executed on button press.
  @return An NSButton instance.
  */
-+ (instancetype)checkboxWithTitle:(NSString *)title actionHandler:(CCNButtonActionhandler)actionHandler;
-+ (instancetype)radioButtonWithTitle:(NSString *)title actionHandler:(CCNButtonActionhandler)actionHandler;
++ (instancetype)checkboxWithTitle:(NSString *)title actionHandler:(LWButtonActionhandler)actionHandler;
++ (instancetype)radioButtonWithTitle:(NSString *)title actionHandler:(LWButtonActionhandler)actionHandler;
 
 /**
  Returns the receivers actionHandler otherwise `nil`.
  
  Setting the actionHandler will disable the target (it is set to self).
  */
-@property (nonatomic, assign) CCNButtonActionhandler actionHandler;
+@property (nonatomic, assign) LWButtonActionhandler actionHandler;
 
 @end

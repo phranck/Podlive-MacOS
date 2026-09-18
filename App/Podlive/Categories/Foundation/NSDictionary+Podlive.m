@@ -4,15 +4,15 @@
 //
 
 #import "NSDictionary+Podlive.h"
-#import "CCNChannel.h"
+#import "LWChannel.h"
 
 @implementation NSDictionary (Podlive)
 
 - (NSIndexPath *)indexPathForChannelWithId:(NSString *)channelId {
     __block NSIndexPath *_indexPath = nil;
 
-    [self enumerateKeysAndObjectsUsingBlock:^(NSNumber *sectionNumber, NSOrderedSet<CCNChannel *> *sectionChannels, BOOL *stop) {
-        [sectionChannels enumerateObjectsUsingBlock:^(CCNChannel *theChannel, NSUInteger idx, BOOL *stop) {
+    [self enumerateKeysAndObjectsUsingBlock:^(NSNumber *sectionNumber, NSOrderedSet<LWChannel *> *sectionChannels, BOOL *stop) {
+        [sectionChannels enumerateObjectsUsingBlock:^(LWChannel *theChannel, NSUInteger idx, BOOL *stop) {
             if ([theChannel.channelId isEqualToString:channelId]) {
                 _indexPath = [NSIndexPath indexPathForItem:idx inSection:sectionNumber.integerValue];
                 *stop = YES;

@@ -1,0 +1,304 @@
+//
+//  Created by Frank Gregor on 24/03/2017.
+//  Copyright © 2017 cocoa:naut. All rights reserved.
+//
+
+#import <MediaPlayer/MediaPlayer.h>
+
+#import "LWPlayer.h"
+#import "LWAudioStream.h"
+#import "LWChannel.h"
+
+const CGFloat kLWPlayerViewHeight = 73.0;
+
+// How often the playing time is reported. Twice a second is often enough that a clock counting seconds
+// never looks stuck, and seldom enough to be free.
+static const NSTimeInterval kPlayingTimeInterval = 0.5;
+
+@interface LWPlayer ()
+@property (nonatomic, strong) NSMutableDictionary<NSUUID *, void (^)(NSArray<NSNumber *> *)> *spectrumWatchers;
+@property (nonatomic, strong) LWAudioStream *stream;
+@property (nonatomic, strong) LWChannel *currentChannel;
+@property (nonatomic, strong) NSTimer *playingTimeTimer;
+@property (nonatomic, strong) NSDate *startedPlayingAt;
+@property (nonatomic, assign) LWPlayerStatus status;
+@end
+
+@implementation LWPlayer
+
+LW_SINGLETON(sharedInstance)
+
+- (instancetype)initSingleton {
+    self = [super init];
+    if (!self) return nil;
+
+    _status = LWPlayerStatusUndefined;
+    _volume = 1.0;
+    _spectrumWatchers = NSMutableDictionary.new;
+
+    return self;
+}
+
+// MARK: - Setup
+
+// The stream URL comes from the backend and can be absent, so the channel is turned away before
+// anything is built from it.
+- (BOOL)canPlayChannel:(LWChannel *)channel {
+    if (channel.streamURL) {
+        return YES;
+    }
+
+    LWLogError(@"channel '%@' carries no stream URL", channel.name);
+    [NSNotificationCenter.defaultCenter postNotificationName:LWPlayerErrorPlayingNotification
+                                                      object:nil
+                                                    userInfo:@{ kUserInfoPlayingChannelKey: channel }];
+    return NO;
+}
+
+- (void)setupPlayerWithChannel:(nonnull LWChannel *)channel {
+    if (![self canPlayChannel:channel]) {
+        return;
+    }
+
+    let notificationCenter = NSNotificationCenter.defaultCenter;
+
+    switch (self.status) {
+        case LWPlayerStatusUndefined:
+        case LWPlayerStatusEnded: {
+            [self startChannel:channel];
+            break;
+        }
+
+        case LWPlayerStatusPaused: {
+            if (![self.currentChannel isEqual:channel]) {
+                [self startChannel:channel];
+                break;
+            }
+
+            [self resume];
+            break;
+        }
+
+        default: {
+            if ([self.currentChannel isEqual:channel]) {
+                [self pause];
+                break;
+            }
+
+            // Another channel whilst one is playing: the one that was on says so before the new one
+            // starts, because the grid follows both.
+            [notificationCenter postNotificationName:LWPlayerDidChangedChannelNotification
+                                              object:nil
+                                            userInfo:@{ kUserInfoReplacedChannelKey: self.currentChannel,
+                                                        kUserInfoPlayingChannelKey: channel }];
+            [self startChannel:channel];
+            break;
+        }
+    }
+}
+
+// MARK: - Audio Control
+
+- (void)play {
+    if (!self.currentChannel) {
+        LWLogError(@"Before playing, please set a channel using 'setupPlayerWithChannel:'");
+        return;
+    }
+
+    [self startChannel:self.currentChannel];
+}
+
+- (void)resume {
+    if (!self.currentChannel) {
+        LWLogError(@"Before playing, please set a channel using 'setupPlayerWithChannel:'");
+        return;
+    }
+
+    // Opened afresh, because a live stream carried on without us. What comes back is the broadcast as
+    // it stands now, not the moment it was left at.
+    [self startChannel:self.currentChannel];
+
+    [NSNotificationCenter.defaultCenter postNotificationName:LWPlayerDidResumePlayingNotification
+                                                      object:nil
+                                                    userInfo:@{ kUserInfoPlayingChannelKey: self.currentChannel }];
+}
+
+// There is no holding a live stream, so this closes the connection and keeps the channel. What it is
+// not is a mute: a connection that stays open goes on using the line and goes on counting as a listener
+// for a broadcast nobody is listening to. -resume opens it again, wherever the broadcast has got to.
+- (void)pause {
+    if (!self.currentChannel) {
+        LWLogInfo(@"Nothing to pause. The player isn't playing.");
+        return;
+    }
+
+    [self.stream stop];
+    self.stream = nil;
+    [self stopPlayingTimeTimer];
+    self.status = LWPlayerStatusPaused;
+
+    [NSNotificationCenter.defaultCenter postNotificationName:LWPlayerDidPausePlayingNotification
+                                                      object:nil
+                                                    userInfo:@{ kUserInfoPlayingChannelKey: self.currentChannel }];
+}
+
+- (void)stop {
+    if (!self.currentChannel) {
+        LWLogInfo(@"Nothing to stop. The player isn't playing.");
+        return;
+    }
+
+    let channel = self.currentChannel;
+
+    [self.stream stop];
+    self.stream = nil;
+    [self stopPlayingTimeTimer];
+    self.status = LWPlayerStatusUndefined;
+    self.currentChannel = nil;
+
+    [NSNotificationCenter.defaultCenter postNotificationName:LWPlayerDidStopPlayingNotification
+                                                      object:nil
+                                                    userInfo:@{ kUserInfoPlayingChannelKey: channel }];
+}
+
+- (void)togglePlayback {
+    switch (self.status) {
+        case LWPlayerStatusPaused:
+        case LWPlayerStatusEnded:
+            [self resume];
+            break;
+
+        case LWPlayerStatusPlaying:
+        case LWPlayerStatusWaiting:
+            [self pause];
+            break;
+
+        case LWPlayerStatusUndefined:
+            break;
+    }
+}
+
+// MARK: - Custom Accessors
+
+- (void)setVolume:(float)volume {
+    _volume = volume;
+    self.stream.volume = _volume;
+}
+
+// MARK: - Watching the spectrum
+
+- (id)addSpectrumWatcher:(void (^)(NSArray<NSNumber *> *))handler {
+    let token = NSUUID.UUID;
+    self.spectrumWatchers[token] = [handler copy];
+    [self updateStreamSpectrumHandler];
+
+    return token;
+}
+
+- (void)removeSpectrumWatcher:(id)token {
+    [self.spectrumWatchers removeObjectForKey:token];
+    [self updateStreamSpectrumHandler];
+}
+
+// The stream measures whilst it has a handler and not otherwise, so what decides whether anything is
+// measured at all is whether anybody has asked to watch.
+- (void)updateStreamSpectrumHandler {
+    if (self.spectrumWatchers.count == 0) {
+        self.stream.spectrumHandler = nil;
+        return;
+    }
+
+    @weakify(self);
+    self.stream.spectrumHandler = ^(NSArray<NSNumber *> *bands) {
+        @strongify(self);
+        for (void (^theWatcher)(NSArray<NSNumber *> *) in self.spectrumWatchers.allValues) {
+            theWatcher(bands);
+        }
+    };
+}
+
+// MARK: - Private
+
+- (void)startChannel:(LWChannel *)channel {
+    [self.stream stop];
+
+    self.currentChannel = channel;
+    self.status = LWPlayerStatusWaiting;
+
+    let stream = [[LWAudioStream alloc] initWithURL:channel.streamURL];
+    stream.volume = self.volume;
+
+    @weakify(self);
+    stream.statusHandler = ^(LWAudioStreamStatus status, NSError *error) {
+        @strongify(self);
+        [self streamDidReportStatus:status error:error];
+    };
+
+    self.stream = stream;
+
+    // After it is the player's own, because what is handed to it watches through this object.
+    [self updateStreamSpectrumHandler];
+
+    [stream play];
+
+    [self startPlayingTimeTimer];
+
+    [NSNotificationCenter.defaultCenter postNotificationName:LWPlayerDidStartPlayingNotification
+                                                      object:nil
+                                                    userInfo:@{ kUserInfoPlayingChannelKey: channel }];
+}
+
+// The stream reports what it is doing; the player turns that into what the rest of the app watches.
+- (void)streamDidReportStatus:(LWAudioStreamStatus)status error:(NSError *)error {
+    switch (status) {
+        case LWAudioStreamStatusBuffering:
+            self.status = LWPlayerStatusWaiting;
+            break;
+
+        case LWAudioStreamStatusPlaying:
+            self.status = LWPlayerStatusPlaying;
+            break;
+
+        case LWAudioStreamStatusIdle:
+            // Whoever closed the stream has already said what that means for the player: holding it
+            // leaves the channel in place, stopping it takes everything down. Neither is undone here.
+            break;
+
+        case LWAudioStreamStatusFailed: {
+            self.status = LWPlayerStatusEnded;
+            [self stopPlayingTimeTimer];
+
+            if ([self.delegate respondsToSelector:@selector(playerDidFailWithError:)]) {
+                [self.delegate playerDidFailWithError:error];
+            }
+
+            if (self.currentChannel) {
+                [NSNotificationCenter.defaultCenter postNotificationName:LWPlayerErrorPlayingNotification
+                                                                  object:nil
+                                                                userInfo:@{ kUserInfoPlayingChannelKey: self.currentChannel }];
+            }
+            break;
+        }
+    }
+}
+
+// What is counted is how long this channel has been on, not how far into a recording anybody is: a
+// live stream has no position to report.
+- (void)startPlayingTimeTimer {
+    [self stopPlayingTimeTimer];
+
+    self.startedPlayingAt = NSDate.date;
+
+    @weakify(self);
+    self.playingTimeTimer = [NSTimer scheduledTimerWithTimeInterval:kPlayingTimeInterval repeats:YES block:^(NSTimer *timer) {
+        @strongify(self);
+        [self.delegate playerCurrentPlayingTime:[NSDate.date timeIntervalSinceDate:self.startedPlayingAt]];
+    }];
+}
+
+- (void)stopPlayingTimeTimer {
+    [self.playingTimeTimer invalidate];
+    self.playingTimeTimer = nil;
+}
+
+@end

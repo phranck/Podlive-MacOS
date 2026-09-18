@@ -5,7 +5,7 @@
 
 @interface NSUserDefaults (Podlive)
 
-@property (nonatomic, assign) CCNChannelFilterCriteria channelFilterCriteria;
+@property (nonatomic, assign) LWChannelFilterCriteria channelFilterCriteria;
 
 /**
  Whether the main window stood open when Podlive last quit.
@@ -27,16 +27,16 @@
 /**
  Whether Podlive shows itself in the Dock, in the menu bar, or in both.
 
- A new installation is in both. Setting it posts CCNDidChangeApplicationPresenceNotification, which the
+ A new installation is in both. Setting it posts LWDidChangeApplicationPresenceNotification, which the
  application delegate answers by moving the Dock icon and the menu bar item to match.
  */
-@property (nonatomic, assign) CCNApplicationPresence applicationPresence;
+@property (nonatomic, assign) LWApplicationPresence applicationPresence;
 
 /**
  Whether the podcast covers, their badges and the detail view lose their colour whilst the window is not
  the active one.
 
- A new installation does. Setting it posts CCNDidChangeDesaturationSettingNotification.
+ A new installation does. Setting it posts LWDidChangeDesaturationSettingNotification.
  */
 @property (nonatomic, assign) BOOL desaturatesWhenWindowIsInactive;
 
@@ -44,9 +44,9 @@
  Where the player takes its colour from.
 
  A new installation follows the cover of whatever is playing. Setting it posts
- CCNDidChangePlayerTintSettingNotification.
+ LWDidChangePlayerTintSettingNotification.
  */
-@property (nonatomic, assign) CCNPlayerTintMode playerTintMode;
+@property (nonatomic, assign) LWPlayerTintMode playerTintMode;
 
 /**
  Whether what the player draws on itself takes the colour too.
@@ -54,7 +54,7 @@
  The labels, the symbols, the buttons and the analyser are otherwise drawn in black or white, whichever
  reads on the colour behind them. Switched on, they take that colour instead, lifted to a brightness
  that stands on it. A new installation leaves them as they were. Setting it posts
- CCNDidChangePlayerTintSettingNotification, because it changes the same thing.
+ LWDidChangePlayerTintSettingNotification, because it changes the same thing.
  */
 @property (nonatomic, assign) BOOL tintsPlayerDecorations;
 
@@ -62,7 +62,7 @@
  Whether the player shows the spectrum of what is playing.
 
  A new installation does. Switching it off stops the analysis as well as the drawing, because nothing is
- measured whilst nobody is watching. Setting it posts CCNDidChangeSpectrumSettingNotification.
+ measured whilst nobody is watching. Setting it posts LWDidChangeSpectrumSettingNotification.
  */
 @property (nonatomic, assign) BOOL showsSpectrumAnalyzer;
 
@@ -70,9 +70,9 @@
  How the analyser draws its bands.
 
  A new installation draws them standing on the floor of the row. Clicking the analyser in the player
- changes it, and setting it posts CCNDidChangeSpectrumStyleNotification.
+ changes it, and setting it posts LWDidChangeSpectrumStyleNotification.
  */
-@property (nonatomic, assign) CCNSpectrumStyle spectrumStyle;
+@property (nonatomic, assign) LWSpectrumStyle spectrumStyle;
 
 /**
  Puts back what a new version of Podlive decides afresh, once per version.
@@ -82,10 +82,10 @@
  */
 - (void)applyWhatThisVersionDecides;
 
-@property (nonatomic, assign) CCNPlayerVolumeLevelPersistenceBehaviour volumeLevelPersistenceBehaviour;
+@property (nonatomic, assign) LWPlayerVolumeLevelPersistenceBehaviour volumeLevelPersistenceBehaviour;
 
 /**
- The file a push notification plays, without its extension, as `CCNNotificationSound` names it.
+ The file a push notification plays, without its extension, as `LWNotificationSound` names it.
 
  Stored by file name rather than by position, so the list of sounds can be reordered without changing
  what anybody chose. Nil until something has been chosen, which leaves the first sound in force.
