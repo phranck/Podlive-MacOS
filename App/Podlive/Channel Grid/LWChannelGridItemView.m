@@ -29,6 +29,10 @@ static const CGFloat kLabelTopConstraintConstant = 2.0;
 @property (nonatomic, strong) NSImageView *imageView;
 @property (nonatomic, strong) LWGridItemBadgeView *subscriptionBadge;
 @property (nonatomic, strong) LWGridItemBadgeView *stateBadge;
+
+/// Exactly one of these is active: the state stands on the corner until the followed mark takes it.
+@property (nonatomic, strong) NSLayoutConstraint *stateBadgeOnCorner;
+@property (nonatomic, strong) NSLayoutConstraint *stateBadgeBesideMark;
 @property (nonatomic, strong) NSTextField *textField;
 @property (nonatomic, strong) NSTextField *channelStatusLabel;
 @end
@@ -96,11 +100,46 @@ static const CGFloat kLabelTopConstraintConstant = 2.0;
     let stateBadge = LWGridItemBadgeView.stateBadge;
     self.stateBadge = stateBadge;
     [self addSubview:self.stateBadge];
+
+    // Held rather than built in -updateConstraints, because exactly one of them is active at a time and
+    // that is decided later, by whether this podcast is followed.
+    self.stateBadgeOnCorner = [self.stateBadge.rightAnchor constraintEqualToAnchor:self.imageView.rightAnchor
+                                                                          constant:kLWGridItemBadgeOverhang];
+    self.stateBadgeBesideMark = [self.stateBadge.rightAnchor constraintEqualToAnchor:self.subscriptionBadge.leftAnchor
+                                                                            constant:-kLWGridItemBadgeGap];
+    self.stateBadgeOnCorner.active = YES;
+}
+
+/**
+ Moves the state out of the followed mark's way, or back onto the corner when the mark has gone.
+
+ Two constraints rather than one with a changing constant, because the view it hangs from changes too:
+ on the corner it answers to the cover, beside the mark it answers to the mark.
+ */
+- (void)placeStateBadgeBesideMark:(BOOL)besideMark animated:(BOOL)animated {
+    if (self.stateBadgeBesideMark.isActive == besideMark) {
+        return;
+    }
+
+    (besideMark ? self.stateBadgeOnCorner : self.stateBadgeBesideMark).active = NO;
+    (besideMark ? self.stateBadgeBesideMark : self.stateBadgeOnCorner).active = YES;
+
+    if (!animated) {
+        [self layoutSubtreeIfNeeded];
+
+        return;
+    }
+
+    [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
+        context.allowsImplicitAnimation = YES;
+        [self layoutSubtreeIfNeeded];
+    }];
 }
 
 /** Shows or hides the subscription badge, growing it out of its middle where asked to animate. */
 - (void)setSubscriptionBadgeVisible:(BOOL)visible animated:(BOOL)animated {
     [self.subscriptionBadge setVisible:visible animated:animated];
+    [self placeStateBadgeBesideMark:visible animated:animated];
 }
 
 /** Says what state the podcast is in, or nothing at all where the state is not worth saying. */
@@ -157,11 +196,10 @@ static const CGFloat kLabelTopConstraintConstant = 2.0;
         [self.subscriptionBadge.topAnchor constraintEqualToAnchor:self.imageView.topAnchor
                                                          constant:-kLWGridItemBadgeOverhang],
 
-        // The state hangs under it on the same edge, so both stand on the right and neither is in the
-        // other's way.
-        [self.stateBadge.rightAnchor constraintEqualToAnchor:self.subscriptionBadge.rightAnchor],
-        [self.stateBadge.topAnchor constraintEqualToAnchor:self.subscriptionBadge.bottomAnchor
-                                                  constant:kLWGridItemBadgeStackGap],
+        // The state stands on the same line. Which side of it is pinned depends on whether the followed
+        // mark is there at all, which -placeStateBadgeBesideMark:animated: decides. Both are the same
+        // height, so the ends of the capsule and the circle of the mark are the same shape.
+        [self.stateBadge.topAnchor constraintEqualToAnchor:self.subscriptionBadge.topAnchor],
 
         [self.imageContainer.topAnchor constraintEqualToAnchor:self.imageContainer.superview.topAnchor],
         [self.imageContainer.centerXAnchor constraintEqualToAnchor:self.imageContainer.superview.centerXAnchor],
