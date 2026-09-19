@@ -138,16 +138,16 @@ FOUNDATION_EXPORT const CGFloat kLWGridItemBadgeRingWidth;
 // this much over the artwork whatever size the badge is.
 FOUNDATION_EXPORT const CGFloat kLWGridItemBadgeOverhang;
 
-// What stands between the two badges on the cover's right edge, so they read as two marks rather than
+// What stands between the two badges on the cover's top right, so they read as two marks rather than
 // as one shape with a notch in it.
-FOUNDATION_EXPORT const CGFloat kLWGridItemBadgeStackGap;
+FOUNDATION_EXPORT const CGFloat kLWGridItemBadgeGap;
 
 // The word on the state badge, which has to stay legible on artwork whilst leaving the cover readable.
 FOUNDATION_EXPORT const CGFloat kLWStateBadgeFontSize;
 
-// What stands either side of that word, and above and below it, inside the coloured capsule.
+// What stands either side of that word inside the coloured capsule. Nothing says how much stands above
+// and below it: the capsule is as tall as the mark beside it, and the word sits in the middle of that.
 FOUNDATION_EXPORT const CGFloat kLWStateBadgePaddingHorizontal;
-FOUNDATION_EXPORT const CGFloat kLWStateBadgePaddingVertical;
 
 /**
  How far the grid is clipped from the window's edge, which is less than the distance the covers keep.

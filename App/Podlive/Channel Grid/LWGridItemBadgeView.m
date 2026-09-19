@@ -44,13 +44,21 @@ static NSString *const kBadgeScaleAnimationKey = @"LWGridItemBadgeScale";
     return self;
 }
 
+// Both shapes stand this tall, so the ends of a capsule are the circle of the mark beside it rather
+// than something slightly rounder. It is the followed mark's own content: its symbol with the rim drawn
+// around it, which is what `+outlinedSymbolNamed:` hands back.
++ (CGFloat)contentHeight {
+    return kLWSubscribeBadgePointSize + (2 * kLWGridItemBadgeOutlineWidth);
+}
+
 - (instancetype)initWithText:(NSString *)text color:(NSColor *)color {
     let label = [self.class labelWithText:text];
 
-    // The white rim is added to the capsule rather than taken out of it, because a layer draws its
-    // border inside its own bounds and would otherwise eat into the padding around the word.
+    // The white rim is added to the width rather than taken out of it, because a layer draws its border
+    // inside its own bounds and would otherwise eat into the space either side of the word. The height
+    // is not the word's to decide: it is whatever the mark beside it stands.
     let capsuleSize = NSMakeSize(ceil(label.intrinsicContentSize.width) + (2 * kLWStateBadgePaddingHorizontal) + (2 * kLWGridItemBadgeOutlineWidth),
-                                 ceil(label.intrinsicContentSize.height) + (2 * kLWStateBadgePaddingVertical) + (2 * kLWGridItemBadgeOutlineWidth));
+                                 self.class.contentHeight);
 
     self = [self initWithRingAroundSize:capsuleSize rounding:capsuleSize.height / 2];
     if (!self) return nil;
@@ -313,7 +321,8 @@ static NSString *const kBadgeScaleAnimationKey = @"LWGridItemBadgeScale";
 + (NSString *)nameForChannelState:(LWChannelState)state {
     switch (state) {
         case LWChannelStatePreshow:  return NSLocalizedString(@"Preshow", @"Grid item state badge");
-        case LWChannelStateLive:     return NSLocalizedString(@"Live", @"Grid item state badge");
+        // The one that shouts, as the lamp it stands for does.
+        case LWChannelStateLive:     return NSLocalizedString(@"Live", @"Grid item state badge").localizedUppercaseString;
         case LWChannelStateBreak:    return NSLocalizedString(@"Break", @"Grid item state badge");
         case LWChannelStatePostShow: return NSLocalizedString(@"Postshow", @"Grid item state badge");
         case LWChannelStateOnline:   return NSLocalizedString(@"Online", @"Grid item state badge");
