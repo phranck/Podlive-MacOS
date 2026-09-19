@@ -455,3 +455,11 @@
 
 /* Playback error */
 "“%@” names no stream that can be played." = "„%@“ nennt keinen Stream, der sich abspielen lässt.";
+
+/* Grid item state badge */
+"Preshow" = "Preshow";
+"Live" = "Live";
+"Break" = "Break";
+"Postshow" = "Postshow";
+"Online" = "Online";
+"Test" = "Test";

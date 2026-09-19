@@ -1,0 +1,286 @@
+//
+//  Created by Frank Gregor on 19.09.26.
+//  Copyright © 2026 cocoa:naut. All rights reserved.
+//
+
+#import "LWGridItemBadgeView.h"
+#import "NSFont+Podlive.h"
+
+static NSString *const kBadgeScaleAnimationKey = @"LWGridItemBadgeScale";
+
+@interface LWGridItemBadgeView ()
+@property (nonatomic, assign) BOOL wantsToBeVisible;
+
+/// The filled capsule inside the ring, and the word on it. Both nil on a badge holding a symbol.
+@property (nonatomic, strong, nullable) NSView *capsule;
+@property (nonatomic, strong, nullable) NSTextField *label;
+@end
+
+@implementation LWGridItemBadgeView
+
+// MARK: - The two shapes
+
+- (instancetype)initWithSymbol:(NSImage *)symbol {
+    let edgeLength = symbol.size.width + (2 * kLWGridItemBadgeRingWidth);
+
+    self = [self initWithRingAroundSize:NSMakeSize(edgeLength, edgeLength) rounding:edgeLength / 2];
+    if (!self) return nil;
+
+    let symbolView = NSImageView.new;
+    symbolView.translatesAutoresizingMaskIntoConstraints = NO;
+    symbolView.image = symbol;
+    [self addSubview:symbolView];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [symbolView.centerXAnchor constraintEqualToAnchor:self.centerXAnchor],
+        [symbolView.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
+        [symbolView.widthAnchor constraintEqualToConstant:symbol.size.width],
+        [symbolView.heightAnchor constraintEqualToConstant:symbol.size.height]
+    ]];
+
+    return self;
+}
+
+- (instancetype)initWithText:(NSString *)text color:(NSColor *)color {
+    let label = [self.class labelWithText:text];
+    let capsuleSize = NSMakeSize(ceil(label.intrinsicContentSize.width) + (2 * kLWStateBadgePaddingHorizontal),
+                                 ceil(label.intrinsicContentSize.height) + (2 * kLWStateBadgePaddingVertical));
+
+    self = [self initWithRingAroundSize:capsuleSize rounding:capsuleSize.height / 2];
+    if (!self) return nil;
+
+    // A layer of its own rather than a background on the effect view, because the effect view is the
+    // ring: colouring it would fill the hole the ring cuts instead of sitting inside it.
+    let capsule = NSView.new;
+    capsule.translatesAutoresizingMaskIntoConstraints = NO;
+    capsule.wantsLayer = YES;
+    capsule.layer.backgroundColor = color.CGColor;
+    capsule.layer.cornerRadius = capsuleSize.height / 2;
+    [self addSubview:capsule];
+
+    [capsule addSubview:label];
+    self.capsule = capsule;
+    self.label = label;
+
+    [NSLayoutConstraint activateConstraints:@[
+        [capsule.centerXAnchor constraintEqualToAnchor:self.centerXAnchor],
+        [capsule.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
+        [capsule.widthAnchor constraintEqualToConstant:capsuleSize.width],
+        [capsule.heightAnchor constraintEqualToConstant:capsuleSize.height],
+
+        [label.centerXAnchor constraintEqualToAnchor:capsule.centerXAnchor],
+        [label.centerYAnchor constraintEqualToAnchor:capsule.centerYAnchor]
+    ]];
+
+    return self;
+}
+
+// What both shapes share: a backdrop that cuts the cover away, in the given outline.
+- (instancetype)initWithRingAroundSize:(NSSize)contentSize rounding:(CGFloat)rounding {
+    self = [super initWithFrame:NSZeroRect];
+    if (!self) return nil;
+
+    self.translatesAutoresizingMaskIntoConstraints = NO;
+    self.blendingMode = NSVisualEffectBlendingModeBehindWindow;
+
+    // Held back with the window rather than always at full strength. The surface the covers lie on does
+    // the same, and measured against the gap between two covers this ring is (74,74,74) beside (74,74,74)
+    // whilst the window is in front and (44,44,44) beside (44,44,44) once it is not. Forced active it
+    // stayed at 74 whilst everything around it went to 44, and the ring stood out on its own.
+    self.state = NSVisualEffectStateFollowsWindowActiveState;
+
+    let size = NSMakeSize(contentSize.width + (2 * kLWGridItemBadgeRingWidth),
+                          contentSize.height + (2 * kLWGridItemBadgeRingWidth));
+    self.maskImage = [self maskOfSize:size rounding:rounding + kLWGridItemBadgeRingWidth];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [self.widthAnchor constraintEqualToConstant:size.width],
+        [self.heightAnchor constraintEqualToConstant:size.height]
+    ]];
+
+    return self;
+}
+
+// A visual effect view takes its shape from a mask image, and the image is stretched from its middle,
+// so the caps have to name everything the rounding touches or a resize would smear the corners flat.
+- (NSImage *)maskOfSize:(NSSize)size rounding:(CGFloat)rounding {
+    let mask = [NSImage imageWithSize:size flipped:NO drawingHandler:^BOOL(NSRect rect) {
+        [NSColor.blackColor setFill];
+        [[NSBezierPath bezierPathWithRoundedRect:rect xRadius:rounding yRadius:rounding] fill];
+
+        return YES;
+    }];
+
+    mask.capInsets = NSEdgeInsetsMake(size.height / 2, size.width / 2, size.height / 2, size.width / 2);
+    mask.resizingMode = NSImageResizingModeStretch;
+
+    return mask;
+}
+
++ (NSFont *)badgeFont {
+    return [NSFont fontWithName:NSFont.podliveBoldFontName size:kLWStateBadgeFontSize];
+}
+
++ (NSTextField *)labelWithText:(NSString *)text {
+    let label = [NSTextField labelWithString:text];
+    label.translatesAutoresizingMaskIntoConstraints = NO;
+    label.font = self.badgeFont;
+    label.textColor = NSColor.whiteColor;
+    label.alignment = NSTextAlignmentCenter;
+
+    return label;
+}
+
+// MARK: - Changing what it says
+
+- (void)setText:(NSString *)text color:(NSColor *)color {
+    if (!self.label) {
+        return;
+    }
+
+    self.label.stringValue = text;
+    self.capsule.layer.backgroundColor = color.CGColor;
+}
+
+// MARK: - Coming and going
+
+- (void)setVisible:(BOOL)visible animated:(BOOL)animated {
+    // Every item hears that something changed, and for all but one of them nothing has. Without this
+    // they would all plop at once.
+    let alreadyThere = (visible == self.wantsToBeVisible
+                        && visible == !self.isHidden
+                        && [self.layer animationForKey:kBadgeScaleAnimationKey] == nil);
+
+    self.wantsToBeVisible = visible;
+
+    if (alreadyThere) {
+        return;
+    }
+
+    [self.layer removeAnimationForKey:kBadgeScaleAnimationKey];
+
+    if (!animated) {
+        self.layer.transform = CATransform3DIdentity;
+        self.hidden = !visible;
+
+        return;
+    }
+
+    self.hidden = NO;
+
+    let travel = LWPopAnimation(self.bounds.size, visible);
+
+    @weakify(self);
+    [CATransaction begin];
+    [CATransaction setCompletionBlock:^{
+        @strongify(self);
+
+        // What it was asked for last is what it ends up as. An animation interrupted half way by a row
+        // being recycled would otherwise leave a mark on the wrong podcast.
+        [self.layer removeAnimationForKey:kBadgeScaleAnimationKey];
+        self.layer.transform = CATransform3DIdentity;
+        self.hidden = !self.wantsToBeVisible;
+    }];
+    [self.layer addAnimation:travel forKey:kBadgeScaleAnimationKey];
+    [CATransaction commit];
+}
+
+- (NSView *)hitTest:(NSPoint)point {
+    return nil;
+}
+
+@end
+
+
+@implementation LWGridItemBadgeView (ChannelState)
+
+// Every state there is, so the widest of their names can be found without naming one of them here.
++ (NSArray<NSNumber *> *)badgedChannelStates {
+    return @[ @(LWChannelStatePreshow), @(LWChannelStateLive), @(LWChannelStateBreak),
+              @(LWChannelStatePostShow), @(LWChannelStateOnline), @(LWChannelStateTest) ];
+}
+
++ (instancetype)stateBadge {
+    var widest = @"";
+    var widestWidth = 0.0;
+
+    for (NSNumber *state in self.badgedChannelStates) {
+        let name = [self nameForChannelState:state.integerValue];
+        let width = [self labelWithText:name].intrinsicContentSize.width;
+        if (width > widestWidth) {
+            widestWidth = width;
+            widest = name;
+        }
+    }
+
+    let badge = [[self alloc] initWithText:widest color:NSColor.clearColor];
+    badge.hidden = YES;
+
+    return badge;
+}
+
+- (void)showChannelState:(LWChannelState)state animated:(BOOL)animated {
+    let color = [LWGridItemBadgeView colorForChannelState:state];
+    let name = [LWGridItemBadgeView nameForChannelState:state];
+
+    if (!color || !name) {
+        [self setVisible:NO animated:animated];
+        return;
+    }
+
+    [self setText:name color:color];
+    [self setVisible:YES animated:animated];
+}
+
+// The colours a control room signals with, as far as a cover has room for them. Neither switch below
+// carries a default, so a state added to the enum stops the build here rather than turning up on
+// screen unnamed and uncoloured.
+//
+// Purple is deliberately absent: NSColor.subscriptionColor is Podlive's own purple and already means
+// "followed" on the opposite corner of the same cover.
++ (NSColor *)colorForChannelState:(LWChannelState)state {
+    switch (state) {
+        // The standby lamp: the microphone is about to open.
+        case LWChannelStatePreshow:  return NSColor.systemYellowColor;
+
+        // The ON AIR lamp, which is red wherever there is one.
+        case LWChannelStateLive:     return NSColor.systemRedColor;
+
+        // On air and paused, which sits between standby and on air.
+        case LWChannelStateBreak:    return NSColor.systemOrangeColor;
+
+        // The show has ended whilst the stream is still up. Cool rather than hot, so it is plainly not
+        // one of the two states around a live show.
+        case LWChannelStatePostShow: return NSColor.systemTealColor;
+
+        // Reachable, nothing being broadcast. The studio-free lamp.
+        case LWChannelStateOnline:   return NSColor.systemGreenColor;
+
+        // A test transmission, and plainly not a programme.
+        case LWChannelStateTest:     return NSColor.systemBlueColor;
+
+        // The absence of a state rather than one of them.
+        case LWChannelStateOffline:
+        case LWChannelStateUndefined: return nil;
+    }
+}
+
+// The words keep their English spelling in German too. Preshow, Postshow and Live are what the
+// Ultraschall and StudioLink community say in German sentences, and translating two of the six whilst
+// leaving four would read worse than translating none. They go through the catalogues all the same, so
+// giving them German words later moves no code.
++ (NSString *)nameForChannelState:(LWChannelState)state {
+    switch (state) {
+        case LWChannelStatePreshow:  return NSLocalizedString(@"Preshow", @"Grid item state badge");
+        case LWChannelStateLive:     return NSLocalizedString(@"Live", @"Grid item state badge");
+        case LWChannelStateBreak:    return NSLocalizedString(@"Break", @"Grid item state badge");
+        case LWChannelStatePostShow: return NSLocalizedString(@"Postshow", @"Grid item state badge");
+        case LWChannelStateOnline:   return NSLocalizedString(@"Online", @"Grid item state badge");
+        case LWChannelStateTest:     return NSLocalizedString(@"Test", @"Grid item state badge");
+
+        case LWChannelStateOffline:
+        case LWChannelStateUndefined: return nil;
+    }
+}
+
+@end

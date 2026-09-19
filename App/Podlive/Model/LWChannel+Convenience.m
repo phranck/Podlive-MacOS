@@ -5,10 +5,6 @@
 
 #import "LWChannel+Convenience.h"
 
-// Returned wherever a state or backend value falls outside its enum, so callers get a printable
-// string rather than an out-of-bounds index.
-static NSString *const kLWUndefinedString = @"undefined";
-
 @implementation LWChannel (Convenience)
 
 // The position in this array is the raw value of LWChannelState, so an entry that has no enum case
@@ -30,21 +26,6 @@ static NSString *const kLWUndefinedString = @"undefined";
         }
     }
     return _state;
-}
-
-+ (NSString *_Nonnull)stateStringForChannelState:(LWChannelState)state {
-    if (state < 0 || state >= (LWChannelState)self.channelStates.count) {
-        return kLWUndefinedString;
-    }
-    return self.channelStates[state];
-}
-
-+ (NSString *_Nonnull)humanReadableStateStringForChannelState:(LWChannelState)state {
-    let stateString = [self stateStringForChannelState:state];
-    let firstCharacterUpperCase = [[stateString substringToIndex:1] uppercaseString];
-    let result = [NSString stringWithFormat:@"%@%@", firstCharacterUpperCase, [stateString substringFromIndex:1]];
-
-    return result;
 }
 
 // As with channelStates above, the position is the raw value of LWStreamingBackend.
