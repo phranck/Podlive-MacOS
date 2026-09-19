@@ -14,6 +14,10 @@
 // and little enough that pressing play does not feel like waiting.
 static const NSUInteger kPacketsBeforePlaying = 48;
 
+// A playlist is a handful of lines. Anything longer is not one, and reading it to the end would mean
+// pulling an endless stream into memory whilst looking for a line break that never comes.
+static const NSTimeInterval kPlaylistDeadline = 10.0;
+
 // How wide the spectrum is. Sixteen bars is what a strip beside the cover art can show without any of
 // them being a hair's breadth. A macro, because the band edges are an array on the object and a const
 // variable is not a constant to C.
@@ -42,6 +46,10 @@ static const float kSpectrumFloorInDecibels = -45.0;
 @interface LWAudioStream () <NSURLSessionDataDelegate>
 @property (nonatomic, strong) NSURLSession *session;
 @property (nonatomic, strong) NSURLSessionDataTask *task;
+
+// Where the audio is actually fetched from, which is -url unless that named a playlist.
+@property (nonatomic, strong) NSURL *address;
+@property (nonatomic, strong) NSURLSessionDataTask *playlistTask;
 
 @property (nonatomic, strong) AVAudioEngine *engine;
 @property (nonatomic, strong) AVAudioPlayerNode *playerNode;
@@ -98,8 +106,30 @@ static const float kSpectrumFloorInDecibels = -45.0;
     self.scheduledPackets = 0;
     [self setStatus:LWAudioStreamStatusBuffering error:nil];
 
-    [self openParser];
-    [self openConnection];
+    if (!LWNamesAPlaylist(self.url)) {
+        self.address = self.url;
+        [self openParser];
+        [self openConnection];
+        return;
+    }
+
+    @weakify(self);
+    [self followPlaylist:^(NSURL *address, NSError *error) {
+        @strongify(self);
+        if (!self || !self.running) {
+            return;
+        }
+
+        if (!address) {
+            [self teardown];
+            [self setStatus:LWAudioStreamStatusFailed error:error];
+            return;
+        }
+
+        self.address = address;
+        [self openParser];
+        [self openConnection];
+    }];
 }
 
 - (void)stop {
@@ -131,6 +161,87 @@ static const float kSpectrumFloorInDecibels = -45.0;
     });
 }
 
+// MARK: - Following a playlist
+
+NSErrorDomain const LWAudioStreamErrorDomain = @"LWAudioStreamErrorDomain";
+
+// StudioLink publishes every channel as an .m3u naming the real address, and the backend stores that
+// rather than what stands behind it. A playlist carries no audio, so the parser finds nothing in it and
+// the stream stops without having started. AVPlayer, which this class replaced, followed one by itself.
+//
+// .m3u8 is deliberately not here. That is HLS, where the file names segments rather than a stream, so
+// following its first entry would fetch a few seconds of audio and stop.
+static BOOL LWNamesAPlaylist(NSURL *url) {
+    let extension = url.pathExtension.lowercaseString;
+    return [extension isEqualToString:@"m3u"] || [extension isEqualToString:@"pls"];
+}
+
+// The first address a playlist names. An .m3u is bare addresses with `#` for comments; a .pls is an ini
+// file whose `FileN=` entries carry them. One pass reads both, because in either the answer is the
+// first line that parses as an http address.
+static NSURL *LWFirstAddressInPlaylist(NSData *data) {
+    let text = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding]
+               ?: [[NSString alloc] initWithData:data encoding:NSISOLatin1StringEncoding];
+
+    let whitespace = NSCharacterSet.whitespaceCharacterSet;
+    for (NSString *rawLine in [text componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet]) {
+        var line = [rawLine stringByTrimmingCharactersInSet:whitespace];
+        if (line.length == 0 || [line hasPrefix:@"#"] || [line hasPrefix:@";"]) {
+            continue;
+        }
+
+        // `File1=http://…` in a .pls. Anything else carrying an equals sign is one of that format's
+        // settings, such as `NumberOfEntries`, rather than an address.
+        let equals = [line rangeOfString:@"="];
+        if (equals.location != NSNotFound) {
+            if (![line.lowercaseString hasPrefix:@"file"]) {
+                continue;
+            }
+            line = [[line substringFromIndex:NSMaxRange(equals)] stringByTrimmingCharactersInSet:whitespace];
+        }
+
+        let address = [NSURL URLWithString:line];
+        if ([address.scheme.lowercaseString hasPrefix:@"http"]) {
+            return address;
+        }
+    }
+
+    return nil;
+}
+
+- (void)followPlaylist:(void (^)(NSURL *_Nullable address, NSError *_Nullable error))completion {
+    let configuration = NSURLSessionConfiguration.ephemeralSessionConfiguration;
+
+    // What stops an address that only looks like a playlist being read for ever: the extension is a
+    // claim, the bytes are the truth, and an endless stream offers no end to wait for.
+    configuration.timeoutIntervalForResource = kPlaylistDeadline;
+
+    let session = [NSURLSession sessionWithConfiguration:configuration];
+    let playlist = self.url;
+
+    self.playlistTask = [session dataTaskWithURL:playlist completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+        if (error) {
+            completion(nil, error);
+            return;
+        }
+
+        let address = LWFirstAddressInPlaylist(data);
+        if (!address) {
+            let reason = [NSString stringWithFormat:NSLocalizedString(@"“%@” names no stream that can be played.", @"Playback error"),
+                          playlist.lastPathComponent];
+            completion(nil, [NSError errorWithDomain:LWAudioStreamErrorDomain
+                                                code:LWAudioStreamErrorPlaylistNamesNothing
+                                            userInfo:@{ NSLocalizedDescriptionKey: reason }]);
+            return;
+        }
+
+        completion(address, nil);
+    }];
+
+    [self.playlistTask resume];
+    [session finishTasksAndInvalidate];
+}
+
 // MARK: - The connection
 
 - (void)openConnection {
@@ -142,7 +253,7 @@ static const float kSpectrumFloorInDecibels = -45.0;
     configuration.URLCache = nil;
 
     self.session = [NSURLSession sessionWithConfiguration:configuration delegate:self delegateQueue:nil];
-    self.task = [self.session dataTaskWithURL:self.url];
+    self.task = [self.session dataTaskWithURL:self.address];
     [self.task resume];
 }
 
@@ -287,6 +398,9 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
 
 - (void)teardown {
     self.running = NO;
+
+    [self.playlistTask cancel];
+    self.playlistTask = nil;
 
     [self.task cancel];
     self.task = nil;

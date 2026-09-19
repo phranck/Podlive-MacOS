@@ -488,3 +488,6 @@
 
 /* Preferences toolbar symbol */
 "Appearance settings" = "Appearance settings";
+
+/* Playback error */
+"“%@” names no stream that can be played." = "“%@” names no stream that can be played.";

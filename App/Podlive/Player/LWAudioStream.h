@@ -5,6 +5,14 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+/// Errors this class raises itself, as opposed to the ones the connection hands it.
+FOUNDATION_EXPORT NSErrorDomain const LWAudioStreamErrorDomain;
+
+typedef NS_ERROR_ENUM(LWAudioStreamErrorDomain, LWAudioStreamError) {
+    /// The address named a playlist, and nothing in it parsed as a stream that could be played.
+    LWAudioStreamErrorPlaylistNamesNothing = 1
+};
+
 typedef NS_ENUM(NSInteger, LWAudioStreamStatus) {
     /// Nothing is being fetched and nothing is playing.
     LWAudioStreamStatusIdle = 0,
@@ -34,7 +42,11 @@ typedef NS_ENUM(NSInteger, LWAudioStreamStatus) {
  */
 @interface LWAudioStream : NSObject
 
-/// @param url Where the audio comes from. An endless stream is expected; a file would work too.
+/**
+ @param url Where the audio comes from. An endless stream is expected; a file would work too.
+            An address ending in `.m3u` or `.pls` is read as a playlist and the first stream it names
+            is played instead, because that is what the backend stores for every channel.
+ */
 - (instancetype)initWithURL:(NSURL *)url NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 
