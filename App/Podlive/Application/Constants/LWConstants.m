@@ -344,7 +344,7 @@ const CGFloat kLWGridItemBadgeRingWidth  = kGridItemBadgeRingWidth;
 const CGFloat kLWGridItemBadgeOverhang   = kGridItemBadgeOverhang;
 
 const CGFloat kLWGridItemBadgeGap       = 4.0;
-const CGFloat kLWStateBadgeFontSize          = 11.0;
+const CGFloat kLWStateBadgeFontSize          = 13.0;
 const CGFloat kLWStateBadgePaddingHorizontal = 8.0;
 
 

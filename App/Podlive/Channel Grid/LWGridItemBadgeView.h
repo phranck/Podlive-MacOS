@@ -54,11 +54,15 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)setVisible:(BOOL)visible animated:(BOOL)animated;
 
 /**
- Changes what a capsule says and what colour it is.
+ Changes what a capsule says and what colour it is, and its width with them.
 
  Does nothing to a badge built with a symbol, which has no word to change.
+
+ @param crossover Whether the old word and colour fade into the new ones. A badge that is arriving or
+                  leaving is better left to `-setVisible:animated:`, which grows it out of its own
+                  middle, since the two animations would otherwise fight.
  */
-- (void)setText:(NSString *)text color:(NSColor *)color;
+- (void)setText:(NSString *)text color:(NSColor *)color crossover:(BOOL)crossover;
 
 @end
 
@@ -71,13 +75,7 @@ NS_ASSUME_NONNULL_BEGIN
  */
 @interface LWGridItemBadgeView (ChannelState)
 
-/**
- A capsule wide enough for whichever state name is the longest, hidden until it is given one.
-
- One width for all of them, so the badges line up down a column of covers instead of each being as
- wide as its own word. Which word is longest is measured rather than assumed, because the names come
- from the catalogues and a translation may reorder them.
- */
+/// A capsule, hidden until it is given a state. It is as wide as whatever word it is then told.
 + (instancetype)stateBadge;
 
 /// A capsule for any state that is worth saying, showing nothing for `offline` and `undefined`.

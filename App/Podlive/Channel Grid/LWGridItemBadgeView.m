@@ -8,6 +8,11 @@
 #import "NSFont+Podlive.h"
 
 static NSString *const kBadgeScaleAnimationKey = @"LWGridItemBadgeScale";
+static NSString *const kBadgeCrossoverAnimationKey = @"LWGridItemBadgeCrossover";
+
+// Long enough to be seen as one word becoming another, short enough that a podcast changing state does
+// not hold the eye whilst the rest of the grid carries on.
+static const NSTimeInterval kCrossoverDuration = 0.25;
 
 @interface LWGridItemBadgeView ()
 @property (nonatomic, assign) BOOL wantsToBeVisible;
@@ -19,6 +24,9 @@ static NSString *const kBadgeScaleAnimationKey = @"LWGridItemBadgeScale";
 /// Kept as a colour rather than only as the layer's, which holds a CGColor and cannot follow an
 /// appearance change on its own.
 @property (nonatomic, strong, nullable) NSColor *color;
+
+/// The one measurement that moves whilst the badge lives, since a capsule is as wide as its word.
+@property (nonatomic, strong) NSLayoutConstraint *widthConstraint;
 @end
 
 @implementation LWGridItemBadgeView
@@ -51,14 +59,22 @@ static NSString *const kBadgeScaleAnimationKey = @"LWGridItemBadgeScale";
     return kLWSubscribeBadgePointSize + (2 * kLWGridItemBadgeOutlineWidth);
 }
 
+// What the badge measures for a word. The white rim is added rather than taken out, because a layer
+// draws its border inside its own bounds and would otherwise eat into the space either side.
++ (CGFloat)capsuleWidthForText:(NSString *)text {
+    let label = [self labelWithText:text];
+
+    return (ceil(label.intrinsicContentSize.width)
+            + (2 * kLWStateBadgePaddingHorizontal)
+            + (2 * kLWGridItemBadgeOutlineWidth));
+}
+
 - (instancetype)initWithText:(NSString *)text color:(NSColor *)color {
     let label = [self.class labelWithText:text];
 
-    // The white rim is added to the width rather than taken out of it, because a layer draws its border
-    // inside its own bounds and would otherwise eat into the space either side of the word. The height
-    // is not the word's to decide: it is whatever the mark beside it stands.
-    let capsuleSize = NSMakeSize(ceil(label.intrinsicContentSize.width) + (2 * kLWStateBadgePaddingHorizontal) + (2 * kLWGridItemBadgeOutlineWidth),
-                                 self.class.contentHeight);
+    // The width is the word's. The height is not: it is whatever the mark beside it stands, so the ends
+    // of the capsule are that mark's circle.
+    let capsuleSize = NSMakeSize([self.class capsuleWidthForText:text], self.class.contentHeight);
 
     self = [self initWithRingAroundSize:capsuleSize rounding:capsuleSize.height / 2];
     if (!self) return nil;
@@ -85,11 +101,14 @@ static NSString *const kBadgeScaleAnimationKey = @"LWGridItemBadgeScale";
     self.capsule = capsule;
     self.label = label;
 
+    // The capsule follows the badge's own width, which is the one thing that moves when the word
+    // changes. Pinning it to the edges rather than giving it a width of its own means one constraint to
+    // adjust instead of two that could disagree.
     [NSLayoutConstraint activateConstraints:@[
-        [capsule.centerXAnchor constraintEqualToAnchor:self.centerXAnchor],
-        [capsule.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
-        [capsule.widthAnchor constraintEqualToConstant:capsuleSize.width],
-        [capsule.heightAnchor constraintEqualToConstant:capsuleSize.height],
+        [capsule.leftAnchor constraintEqualToAnchor:self.leftAnchor constant:kLWGridItemBadgeRingWidth],
+        [capsule.rightAnchor constraintEqualToAnchor:self.rightAnchor constant:-kLWGridItemBadgeRingWidth],
+        [capsule.topAnchor constraintEqualToAnchor:self.topAnchor constant:kLWGridItemBadgeRingWidth],
+        [capsule.bottomAnchor constraintEqualToAnchor:self.bottomAnchor constant:-kLWGridItemBadgeRingWidth],
 
         [label.centerXAnchor constraintEqualToAnchor:capsule.centerXAnchor],
         [label.centerYAnchor constraintEqualToAnchor:capsule.centerYAnchor]
@@ -117,16 +136,19 @@ static NSString *const kBadgeScaleAnimationKey = @"LWGridItemBadgeScale";
                           contentSize.height + (2 * kLWGridItemBadgeRingWidth));
     self.maskImage = [self maskOfSize:size rounding:rounding + kLWGridItemBadgeRingWidth];
 
-    [NSLayoutConstraint activateConstraints:@[
-        [self.widthAnchor constraintEqualToConstant:size.width],
-        [self.heightAnchor constraintEqualToConstant:size.height]
-    ]];
+    // Held, because a capsule is as wide as the word on it and the word changes.
+    self.widthConstraint = [self.widthAnchor constraintEqualToConstant:size.width];
+    self.widthConstraint.active = YES;
+    [self.heightAnchor constraintEqualToConstant:size.height].active = YES;
 
     return self;
 }
 
 // A visual effect view takes its shape from a mask image, and the image is stretched from its middle,
 // so the caps have to name everything the rounding touches or a resize would smear the corners flat.
+// Naming exactly the rounding and no more is what lets one mask serve a capsule at any width, which a
+// capsule needs because its word changes. On a circle the rounding is half of either side anyway, so
+// nothing is left to stretch and the shape cannot move.
 - (NSImage *)maskOfSize:(NSSize)size rounding:(CGFloat)rounding {
     let mask = [NSImage imageWithSize:size flipped:NO drawingHandler:^BOOL(NSRect rect) {
         [NSColor.blackColor setFill];
@@ -135,7 +157,7 @@ static NSString *const kBadgeScaleAnimationKey = @"LWGridItemBadgeScale";
         return YES;
     }];
 
-    mask.capInsets = NSEdgeInsetsMake(size.height / 2, size.width / 2, size.height / 2, size.width / 2);
+    mask.capInsets = NSEdgeInsetsMake(rounding, rounding, rounding, rounding);
     mask.resizingMode = NSImageResizingModeStretch;
 
     return mask;
@@ -157,14 +179,45 @@ static NSString *const kBadgeScaleAnimationKey = @"LWGridItemBadgeScale";
 
 // MARK: - Changing what it says
 
-- (void)setText:(NSString *)text color:(NSColor *)color {
-    if (!self.label) {
+- (void)setText:(NSString *)text color:(NSColor *)color crossover:(BOOL)crossover {
+    if (!self.label || ([self.label.stringValue isEqualToString:text] && [self.color isEqual:color])) {
         return;
+    }
+
+    // The word and the colour fade into the new ones rather than being swapped in a single frame, which
+    // on a grid of covers reads as a flicker. Both layers carry the transition: the capsule for the
+    // colour, the label for the word.
+    if (crossover) {
+        let fade = CATransition.animation;
+        fade.type = kCATransitionFade;
+        fade.duration = kCrossoverDuration;
+
+        [self.capsule.layer addAnimation:fade forKey:kBadgeCrossoverAnimationKey];
+        [self.label.layer addAnimation:fade forKey:kBadgeCrossoverAnimationKey];
     }
 
     self.label.stringValue = text;
     self.color = color;
     self.capsule.layer.backgroundColor = color.CGColor;
+
+    // The capsule is as wide as its word, so a longer one widens it. It travels with the fade rather
+    // than jumping ahead of it.
+    let width = [self.class capsuleWidthForText:text] + (2 * kLWGridItemBadgeRingWidth);
+    if (width == self.widthConstraint.constant) {
+        return;
+    }
+
+    if (!crossover) {
+        self.widthConstraint.constant = width;
+        return;
+    }
+
+    [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
+        context.duration = kCrossoverDuration;
+        context.allowsImplicitAnimation = YES;
+        self.widthConstraint.animator.constant = width;
+        [self.superview layoutSubtreeIfNeeded];
+    }];
 }
 
 // A dynamic colour handed to a layer is resolved there and then, so the layer goes on showing whichever
@@ -234,26 +287,11 @@ static NSString *const kBadgeScaleAnimationKey = @"LWGridItemBadgeScale";
 
 @implementation LWGridItemBadgeView (ChannelState)
 
-// Every state there is, so the widest of their names can be found without naming one of them here.
-+ (NSArray<NSNumber *> *)badgedChannelStates {
-    return @[ @(LWChannelStatePreshow), @(LWChannelStateLive), @(LWChannelStateBreak),
-              @(LWChannelStatePostShow), @(LWChannelStateOnline), @(LWChannelStateTest) ];
-}
-
 + (instancetype)stateBadge {
-    var widest = @"";
-    var widestWidth = 0.0;
-
-    for (NSNumber *state in self.badgedChannelStates) {
-        let name = [self nameForChannelState:state.integerValue];
-        let width = [self labelWithText:name].intrinsicContentSize.width;
-        if (width > widestWidth) {
-            widestWidth = width;
-            widest = name;
-        }
-    }
-
-    let badge = [[self alloc] initWithText:widest color:NSColor.clearColor];
+    // Built with a word so the capsule has a shape from the start. Which word does not matter: the
+    // badge is hidden until it is given a state, and it takes its width from whatever it is then told.
+    let badge = [[self alloc] initWithText:[self nameForChannelState:LWChannelStateLive]
+                                     color:[self colorForChannelState:LWChannelStateLive]];
     badge.hidden = YES;
 
     return badge;
@@ -268,7 +306,11 @@ static NSString *const kBadgeScaleAnimationKey = @"LWGridItemBadgeScale";
         return;
     }
 
-    [self setText:name color:color];
+    // A badge already on screen fades from one word to the next. One that is arriving grows out of its
+    // own middle with the new word already on it, and doing both at once would fight.
+    let crossover = (animated && self.wantsToBeVisible && !self.isHidden);
+
+    [self setText:name color:color crossover:crossover];
     [self setVisible:YES animated:animated];
 }
 
@@ -276,8 +318,8 @@ static NSString *const kBadgeScaleAnimationKey = @"LWGridItemBadgeScale";
 // carries a default, so a state added to the enum stops the build here rather than turning up on
 // screen unnamed and uncoloured.
 //
-// Purple is deliberately absent: NSColor.subscriptionColor is Podlive's own purple and already means
-// "followed" on the opposite corner of the same cover.
+// Blue is deliberately absent: NSColor.subscriptionColor is Podlive's own blue and already means
+// "followed" on the mark standing beside these.
 + (NSColor *)colorForChannelState:(LWChannelState)state {
     let signal = [self signalColorForChannelState:state];
 
@@ -305,8 +347,9 @@ static NSString *const kBadgeScaleAnimationKey = @"LWGridItemBadgeScale";
         // Reachable, nothing being broadcast. The studio-free lamp.
         case LWChannelStateOnline:   return NSColor.systemGreenColor;
 
-        // A test transmission, and plainly not a programme.
-        case LWChannelStateTest:     return NSColor.systemBlueColor;
+        // A test transmission, and plainly not a programme. The colour bars of a test card, and the one
+        // colour a broadcast never wears by accident.
+        case LWChannelStateTest:     return NSColor.systemPurpleColor;
 
         // The absence of a state rather than one of them.
         case LWChannelStateOffline:

@@ -149,18 +149,14 @@ static NSColor *LWColorWithLightnessScaled(NSColor *color, CGFloat scale) {
 
 // MARK: - Subscriptions
 
-// Podlive's own purple, not the system's. It marks a subscribed podcast, so it is a decision of the
-// app rather than something to follow the platform on. The lighter variant is for the dark appearance,
-// where the darker one disappears into the background.
+// Podlive's own blue, not the system's. It marks a subscribed podcast, so it is a decision of the app
+// rather than something to follow the platform on.
+//
+// One value for both appearances. The purple this replaced was lightened in the dark one because it
+// disappeared into the background there, and the mark it paints sits on cover art behind a white rim
+// rather than on the window, so it has never been the background it had to stand against.
 + (NSColor *)subscriptionColor {
-    return [NSColor colorWithName:@"PodliveSubscription" dynamicProvider:^NSColor *(NSAppearance *appearance) {
-        let aquaPurple = [NSColor colorWithSRGBRed:0.541 green:0.231 blue:0.608 alpha:1.0];
-        let matchedName = [appearance bestMatchFromAppearancesWithNames:@[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]];
-
-        return ([matchedName isEqualToString:NSAppearanceNameDarkAqua]
-                ? [aquaPurple highlightWithLevel:0.2]
-                : aquaPurple);
-    }];
+    return [NSColor colorWithSRGBRed:(0.0 / 255.0) green:(127.0 / 255.0) blue:(207.0 / 255.0) alpha:1.0];
 }
 
 // MARK: - Channel detail
