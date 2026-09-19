@@ -12,11 +12,14 @@ NS_ASSUME_NONNULL_BEGIN
 + (NSImage *)alertSignError;
 + (NSImage *)channelPlaceholder;
 
+/// An untinted template symbol. Native toolbar controls determine its color and interaction states.
++ (nullable NSImage *)toolbarSymbolNamed:(NSString *)symbolName description:(nullable NSString *)description;
+
+/// A template symbol with a 16-point visible height for the search and account action buttons.
++ (nullable NSImage *)toolbarActionSymbolNamed:(NSString *)symbolName description:(nullable NSString *)description;
+
 /**
  A system symbol, drawn hierarchically.
-
- Every symbol Podlive shows in a toolbar comes through here, so the size and the way they are drawn are
- decided once rather than at each of the places that shows one.
 
  @param symbolName  The SF Symbol name.
  @param pointSize   How large to draw it.
@@ -65,22 +68,6 @@ NS_ASSUME_NONNULL_BEGIN
                                   description:(NSString *)description;
 
 /**
- The same symbol drawn in one colour throughout, at a given height of mark.
-
- For a symbol that has to survive being held back: every layer carries the same weight, so dimming the
- lot leaves the mark whole rather than leaving only its brightest parts behind.
-
- @param inkHeight   How tall the drawn mark is to be, in points.
- @param color       The one colour it is drawn in.
- @param description What the symbol shows, read out by VoiceOver.
- @return The symbol, or nil when this system carries no symbol under that name.
- */
-+ (nullable NSImage *)monochromeSymbolNamed:(NSString *)symbolName
-                                  inkHeight:(CGFloat)inkHeight
-                                      color:(NSColor *)color
-                                description:(NSString *)description;
-
-/**
  A system symbol drawn in more than one colour.
 
  The colours are handed to the symbol's layers in order, so a symbol of two layers takes the first two.
@@ -94,6 +81,31 @@ NS_ASSUME_NONNULL_BEGIN
 + (nullable NSImage *)paletteSymbolNamed:(NSString *)symbolName
                                pointSize:(CGFloat)pointSize
                            paletteColors:(NSArray<NSColor *> *)paletteColors
+                             description:(NSString *)description;
+
+/**
+ A plain symbol on a filled circle, with a rim stroked on the circle's edge.
+
+ The rim is a stroke rather than the symbol drawn behind itself several times over, so it is the same
+ width all the way round. What goes in is a plain glyph in one colour; the circle and the rim are
+ drawn here.
+
+ @param symbolName     The SF Symbol name, without a `.circle.fill` of its own.
+ @param diameter       How wide the circle is. The rim is stroked on its edge, so the mark comes out
+                       this wide plus one rim.
+ @param glyphPointSize How large to draw the glyph on it.
+ @param fillColor      What the circle is filled with.
+ @param rimColor    The rim around it.
+ @param rimWidth    How wide that rim is.
+ @param description What the symbol shows, read out by VoiceOver.
+ @return The mark, or nil when this system carries no symbol under that name.
+ */
++ (nullable NSImage *)circledSymbolNamed:(NSString *)symbolName
+                                diameter:(CGFloat)diameter
+                          glyphPointSize:(CGFloat)glyphPointSize
+                               fillColor:(NSColor *)fillColor
+                                rimColor:(NSColor *)rimColor
+                                rimWidth:(CGFloat)rimWidth
                              description:(NSString *)description;
 
 /**

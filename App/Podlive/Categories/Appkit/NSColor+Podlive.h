@@ -69,6 +69,22 @@
 + (NSColor *)playerTrackColor;
 
 /**
+ The rim around a badge on a cover, which separates it from the ring of window backdrop beyond it.
+
+ A dark grey in the light appearance and white in the dark one, because that ring is the window's own
+ material and changes with it: a white rim in the light appearance disappears into the very thing it
+ is there to stand against.
+
+ Podlive's own rather than a system colour, because AppKit offers no opaque foreground colour between
+ black and white. `labelColor` and the ones below it are softer only through alpha, and a rim that
+ lets the cover through is not doing the one thing it is for.
+
+ What sits on a badge rather than around it stays white in both, since it answers to the colour
+ beneath it and that does not change with the appearance.
+ */
++ (NSColor *)badgeOutlineColor;
+
+/**
  The same colour, taken down in HSL until white text on it is readable.
 
  A badge writes in white on whatever colour it is given, and a system colour at full strength is not

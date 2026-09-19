@@ -9,6 +9,7 @@
 #import "LWChannelGridItemControlView.h"
 #import "LWChannel.h"
 #import "LWGridItemBadgeView.h"
+#import "NSColor+Podlive.h"
 
 #import "LWPlayer.h"
 #import "LWPlayerView.h"
@@ -45,11 +46,8 @@ static const CGFloat kLabelTopConstraintConstant = 2.0;
 
     self.wantsLayer = YES;
     self.translatesAutoresizingMaskIntoConstraints = NO;
-    self.layer.cornerRadius = kLWCornerRadius;
-
-    // The two badges hang over the top corners, and a collection view clips an item's view to its own
-    // bounds unless it is told otherwise. Nothing here draws to the edges, so there is nothing else for
-    // the clipping to hold in.
+    // Keep the outer item unrounded: setting its backing layer's corner radius makes AppKit enable
+    // clipsToBounds again, cutting off the badges. Only the artwork and its container are rounded.
     self.clipsToBounds = NO;
 
     [self setupUI];
@@ -58,12 +56,18 @@ static const CGFloat kLabelTopConstraintConstant = 2.0;
 }
 
 - (void)setupUI {
+    // The container casts the shadow rather than the artwork, because the artwork clips itself to its
+    // corner and a layer that clips cannot cast past its own edge.
     let imageContainer = NSView.new;
     imageContainer.translatesAutoresizingMaskIntoConstraints = NO;
     imageContainer.layer.cornerRadius = kLWCornerRadius;
-    imageContainer.shadow = nil;
     imageContainer.layer.masksToBounds = NO;
     imageContainer.backgroundColor = NSColor.clearColor;
+
+    imageContainer.layer.shadowColor = NSColor.blackColor.CGColor;
+    imageContainer.layer.shadowOpacity = kLWCoverShadowOpacity;
+    imageContainer.layer.shadowRadius = kLWCoverShadowRadius;
+    imageContainer.layer.shadowOffset = CGSizeMake(0.0, -kLWCoverShadowDrop);
     self.imageContainer = imageContainer;
     [self addSubview:self.imageContainer];
 
@@ -89,10 +93,13 @@ static const CGFloat kLabelTopConstraintConstant = 2.0;
 
     // Added last and beside the container rather than inside it, so it stays on top of the overlay that
     // appears whilst the pointer rests on the cover.
-    let symbol = [NSImage subscriptionSymbolNamed:@"hand.thumbsup.circle.fill"
-                                        pointSize:kLWSubscribeBadgePointSize
-                                      description:NSLocalizedString(@"Subscribed podcast", @"Grid item badge")];
-    let subscriptionBadge = [[LWGridItemBadgeView alloc] initWithSymbol:symbol];
+    // A plain glyph in one colour: the badge tints it white and draws the rim around it, so nothing is
+    // baked into the image and it follows the appearance like everything else on the badge.
+    let symbol = [NSImage paletteSymbolNamed:@"hand.thumbsup.fill"
+                                   pointSize:kLWBadgeSymbolPointSize
+                               paletteColors:@[ NSColor.whiteColor ]
+                                 description:NSLocalizedString(@"Subscribed podcast", @"Grid item badge")];
+    let subscriptionBadge = [[LWGridItemBadgeView alloc] initWithSymbol:symbol color:NSColor.subscriptionColor];
     subscriptionBadge.hidden = YES;
     self.subscriptionBadge = subscriptionBadge;
     [self addSubview:self.subscriptionBadge];
@@ -155,9 +162,15 @@ static const CGFloat kLabelTopConstraintConstant = 2.0;
 
     let cornerRadius = LWGridItemCornerRadius(self.window);
 
-    self.layer.cornerRadius = cornerRadius;
     self.imageContainer.layer.cornerRadius = cornerRadius;
     self.imageView.layer.cornerRadius = cornerRadius;
+
+    // Named rather than left to be worked out from what the layer draws, because the container draws
+    // nothing: it is a clear view holding the artwork, and a shadow taken from that is no shadow at
+    // all. The path is the cover's own outline, so the shadow follows its corner.
+    let coverOutline = CGPathCreateWithRoundedRect(self.imageContainer.bounds, cornerRadius, cornerRadius, NULL);
+    self.imageContainer.layer.shadowPath = coverOutline;
+    CGPathRelease(coverOutline);
 }
 
 // MARK: - Whilst another window is in front
