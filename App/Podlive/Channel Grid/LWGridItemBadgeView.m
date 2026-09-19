@@ -26,9 +26,7 @@ static NSString *const kBadgeScaleAnimationKey = @"LWGridItemBadgeScale";
 // MARK: - The two shapes
 
 - (instancetype)initWithSymbol:(NSImage *)symbol {
-    let edgeLength = symbol.size.width + (2 * kLWGridItemBadgeRingWidth);
-
-    self = [self initWithRingAroundSize:NSMakeSize(edgeLength, edgeLength) rounding:edgeLength / 2];
+    self = [self initWithRingAroundSize:symbol.size rounding:symbol.size.width / 2];
     if (!self) return nil;
 
     let symbolView = NSImageView.new;
@@ -92,7 +90,8 @@ static NSString *const kBadgeScaleAnimationKey = @"LWGridItemBadgeScale";
     return self;
 }
 
-// What both shapes share: a backdrop that cuts the cover away, in the given outline.
+// What both shapes share: a backdrop that cuts the cover away, one ring wide, around whatever the
+// badge holds. The size and the rounding asked for are the content's, not this view's.
 - (instancetype)initWithRingAroundSize:(NSSize)contentSize rounding:(CGFloat)rounding {
     self = [super initWithFrame:NSZeroRect];
     if (!self) return nil;

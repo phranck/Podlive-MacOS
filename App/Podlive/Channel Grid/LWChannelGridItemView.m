@@ -150,17 +150,18 @@ static const CGFloat kLabelTopConstraintConstant = 2.0;
         [self.channelStatusLabel.leftAnchor constraintEqualToAnchor:self.channelStatusLabel.superview.leftAnchor],
         [self.channelStatusLabel.rightAnchor constraintEqualToAnchor:self.channelStatusLabel.superview.rightAnchor],
 
-        // Each hangs over the two edges it sits on. The grid is clipped that much further out than the
-        // covers reach, so a badge on the last column keeps its whole shape.
-        [self.stateBadge.rightAnchor constraintEqualToAnchor:self.imageView.rightAnchor
-                                                    constant:kLWGridItemBadgeOverhang],
-        [self.stateBadge.topAnchor constraintEqualToAnchor:self.imageView.topAnchor
-                                                  constant:-kLWGridItemBadgeOverhang],
-
-        [self.subscriptionBadge.leftAnchor constraintEqualToAnchor:self.imageView.leftAnchor
-                                                          constant:-kLWGridItemBadgeOverhang],
+        // The followed mark hangs over the two edges it sits on. The grid is clipped that much further
+        // out than the covers reach, so the badge on the last column keeps its whole circle.
+        [self.subscriptionBadge.rightAnchor constraintEqualToAnchor:self.imageView.rightAnchor
+                                                           constant:kLWGridItemBadgeOverhang],
         [self.subscriptionBadge.topAnchor constraintEqualToAnchor:self.imageView.topAnchor
                                                          constant:-kLWGridItemBadgeOverhang],
+
+        // The state hangs under it on the same edge, so both stand on the right and neither is in the
+        // other's way.
+        [self.stateBadge.rightAnchor constraintEqualToAnchor:self.subscriptionBadge.rightAnchor],
+        [self.stateBadge.topAnchor constraintEqualToAnchor:self.subscriptionBadge.bottomAnchor
+                                                  constant:kLWGridItemBadgeStackGap],
 
         [self.imageContainer.topAnchor constraintEqualToAnchor:self.imageContainer.superview.topAnchor],
         [self.imageContainer.centerXAnchor constraintEqualToAnchor:self.imageContainer.superview.centerXAnchor],
