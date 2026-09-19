@@ -30,6 +30,15 @@ NS_ASSUME_NONNULL_BEGIN
 - (instancetype)initWithSymbol:(NSImage *)symbol;
 
 /**
+ Draws the symbol again, for a badge holding one.
+
+ A symbol is drawn into an image once, so its rim cannot follow the appearance the way a layer's
+ border does. Give the badge the block that made it and it asks again whenever the appearance changes.
+ The size must not change between answers, since the badge is built around the first one.
+ */
+@property (nonatomic, copy, nullable) NSImage *(^symbolProvider)(void);
+
+/**
  A capsule holding a word, such as the state a podcast is in.
 
  @param text  What the badge says. Its width follows from it.

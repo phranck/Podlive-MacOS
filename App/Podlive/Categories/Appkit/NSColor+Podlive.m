@@ -99,6 +99,14 @@ static NSColor *LWColorWithLightnessScaled(NSColor *color, CGFloat scale) {
 
 @implementation NSColor (Podlive)
 
+// MARK: - Badges
+
++ (NSColor *)badgeOutlineColor {
+    return NSColor.textColor;
+}
+
+// MARK: - Readable on white
+
 - (NSColor *)readableUnderWhiteText {
     let name = [NSString stringWithFormat:@"PodliveReadable%@", self.description];
 

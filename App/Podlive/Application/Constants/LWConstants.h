@@ -139,12 +139,18 @@ FOUNDATION_EXPORT const CGFloat kLWStateBadgeFontSize;
 // and below it: the capsule is as tall as the mark beside it, and the word sits in the middle of that.
 FOUNDATION_EXPORT const CGFloat kLWStateBadgePaddingHorizontal;
 
+// The shadow under a cover: how far it is blurred, and how far below the cover it falls. Subtle enough
+// to lift the artwork off the window without reading as a drop shadow of its own.
+FOUNDATION_EXPORT const CGFloat kLWCoverShadowRadius;
+FOUNDATION_EXPORT const CGFloat kLWCoverShadowDrop;
+FOUNDATION_EXPORT const CGFloat kLWCoverShadowOpacity;
+
 /**
  How far the grid is clipped from the window's edge, which is less than the distance the covers keep.
 
- The difference is the badge's overhang: the covers stand where kLWGridEdgePadding puts them, and the
- badge on the last column reaches past them into the rest. Were the grid clipped at the covers, that
- badge would be sliced down its right side.
+ Two things reach past a cover: the badge on its corner and the shadow under it. The clip answers to
+ whichever reaches further, because the covers stand where kLWGridEdgePadding puts them and whatever
+ leans out from the last column would otherwise be sliced down its right side.
  */
 FOUNDATION_EXPORT const CGFloat kLWGridClipInset;
 

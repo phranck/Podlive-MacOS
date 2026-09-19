@@ -69,6 +69,18 @@
 + (NSColor *)playerTrackColor;
 
 /**
+ The rim around a badge on a cover, which separates it from the ring of window backdrop beyond it.
+
+ Black in the light appearance and white in the dark one, because that ring is the window's own
+ material and changes with it: a white rim in the light appearance disappears into the very thing it
+ is there to stand against.
+
+ What sits on a badge rather than around it stays white in both, since it answers to the colour
+ beneath it and that does not change with the appearance.
+ */
++ (NSColor *)badgeOutlineColor;
+
+/**
  The same colour, taken down in HSL until white text on it is readable.
 
  A badge writes in white on whatever colour it is given, and a system colour at full strength is not

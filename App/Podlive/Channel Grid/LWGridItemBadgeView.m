@@ -27,6 +27,9 @@ static const NSTimeInterval kCrossoverDuration = 0.25;
 
 /// The one measurement that moves whilst the badge lives, since a capsule is as wide as its word.
 @property (nonatomic, strong) NSLayoutConstraint *widthConstraint;
+
+/// Where a drawn symbol lives, so it can be drawn again when the appearance changes.
+@property (nonatomic, strong, nullable) NSImageView *symbolView;
 @end
 
 @implementation LWGridItemBadgeView
@@ -40,6 +43,7 @@ static const NSTimeInterval kCrossoverDuration = 0.25;
     let symbolView = NSImageView.new;
     symbolView.translatesAutoresizingMaskIntoConstraints = NO;
     symbolView.image = symbol;
+    self.symbolView = symbolView;
     [self addSubview:symbolView];
 
     [NSLayoutConstraint activateConstraints:@[
@@ -91,7 +95,7 @@ static const NSTimeInterval kCrossoverDuration = 0.25;
     capsule.wantsLayer = YES;
     capsule.layer.cornerRadius = capsuleSize.height / 2;
     capsule.layer.borderWidth = kLWGridItemBadgeOutlineWidth;
-    capsule.layer.borderColor = NSColor.whiteColor.CGColor;
+    capsule.layer.borderColor = NSColor.badgeOutlineColor.CGColor;
     [self addSubview:capsule];
 
     self.color = color;
@@ -220,18 +224,21 @@ static const NSTimeInterval kCrossoverDuration = 0.25;
     }];
 }
 
-// A dynamic colour handed to a layer is resolved there and then, so the layer goes on showing whichever
-// appearance was current when it was asked. Asking again is what keeps the capsule in step.
+// A dynamic colour handed to a layer is resolved there and then, and a symbol drawn into an image is
+// resolved the moment it is drawn. Both go on showing whichever appearance was current when they were
+// asked, so both are asked again.
 - (void)viewDidChangeEffectiveAppearance {
     [super viewDidChangeEffectiveAppearance];
 
-    if (!self.capsule) {
-        return;
-    }
-
     [self.effectiveAppearance performAsCurrentDrawingAppearance:^{
-        self.capsule.layer.backgroundColor = self.color.CGColor;
-        self.capsule.layer.borderColor = NSColor.whiteColor.CGColor;
+        if (self.capsule) {
+            self.capsule.layer.backgroundColor = self.color.CGColor;
+            self.capsule.layer.borderColor = NSColor.badgeOutlineColor.CGColor;
+        }
+
+        if (self.symbolView && self.symbolProvider) {
+            self.symbolView.image = self.symbolProvider();
+        }
     }];
 }
 

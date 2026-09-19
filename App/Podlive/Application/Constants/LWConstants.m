@@ -31,8 +31,17 @@ const CGFloat kInnerEdgeDoubleMargin = kInnerEdgeMargin * 2;
 #define kGridItemBadgeRingWidth         4.0
 #define kGridItemBadgeOverhang          (1.5 * kGridItemBadgeRingWidth)
 
+// How far the shadow under a cover reaches past it, which is its blur plus how far it is dropped.
+#define kCoverShadowRadius               4.0
+#define kCoverShadowDrop                 1.0
+#define kCoverShadowReach                (kCoverShadowRadius + kCoverShadowDrop)
+
+// How far anything leans out past a cover, which is whichever of the two reaches further. A ternary
+// rather than MAX, which is a statement expression and cannot initialise a constant at file scope.
+#define kGridItemLeanOut                 (kGridItemBadgeOverhang > kCoverShadowReach ? kGridItemBadgeOverhang : kCoverShadowReach)
+
 const CGFloat kLWGridEdgePadding    = kGridEdgePadding;
-const CGFloat kLWGridClipInset      = kGridEdgePadding - kGridItemBadgeOverhang;
+const CGFloat kLWGridClipInset      = kGridEdgePadding - kGridItemLeanOut;
 const CGFloat kLWCornerRadius       = kWindowCornerRadiusOnTwentySeven - kGridEdgePadding;
 
 // AppKit answers for itself from macOS 27. The two figures below are for the versions that cannot be
@@ -284,6 +293,10 @@ const CGFloat kLWGridItemBadgeOutlineWidth    = 2.0;
 const CGFloat kLWSubscribeBadgePointSize  = 22.0;
 const CGFloat kLWGridItemBadgeRingWidth  = kGridItemBadgeRingWidth;
 const CGFloat kLWGridItemBadgeOverhang   = kGridItemBadgeOverhang;
+
+const CGFloat kLWCoverShadowRadius  = kCoverShadowRadius;
+const CGFloat kLWCoverShadowDrop    = kCoverShadowDrop;
+const CGFloat kLWCoverShadowOpacity = 0.22;
 
 const CGFloat kLWGridItemBadgeGap       = 4.0;
 const CGFloat kLWStateBadgeFontSize          = 13.0;

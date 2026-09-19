@@ -268,7 +268,7 @@ static const NSUInteger kInkHeightPasses = 3;
     return [self outlinedSymbolNamed:symbolName
                            pointSize:pointSize
                           fillColors:@[ NSColor.whiteColor, NSColor.subscriptionColor ]
-                        outlineColor:NSColor.whiteColor
+                        outlineColor:NSColor.badgeOutlineColor
                         outlineWidth:kLWGridItemBadgeOutlineWidth
                          description:description];
 }
