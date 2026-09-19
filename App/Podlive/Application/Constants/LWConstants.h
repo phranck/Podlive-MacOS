@@ -3,10 +3,6 @@
 //  Copyright © 2017 cocoa:naut. All rights reserved.
 //
 
-// Picks which half of Parse.plist the app talks to: 1 is the staging server, 0 is production.
-// Anything that ships is built with 0.
-#define TESTSERVER 0
-
 // How many podcasts may stand in a row at the very most. The window's greatest width follows from this
 // and from the grid's own measurements, so widening the app is a matter of this one number.
 #define MAX_WINDOW_WIDTH_IN_GRIDITEMS 8
@@ -64,12 +60,6 @@ FOUNDATION_EXPORT NSString *const LWDidChangeSpectrumSettingNotification;
 FOUNDATION_EXPORT NSString *const LWDidChangePlayerTintSettingNotification;
 
 @interface LWConstants : NSObject
-
-// Parse Data
-+ (NSString *)parseApplicationId;
-+ (NSString *)parseClientKey;
-+ (NSString *)parseServerUrl;
-
 @end
 
 

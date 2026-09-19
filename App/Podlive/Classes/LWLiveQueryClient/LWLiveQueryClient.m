@@ -4,6 +4,7 @@
 //
 
 #import "LWLiveQueryClient.h"
+#import "LWBackendSwitch.h"
 
 // The server puts its LiveQuery endpoint on the same host and port as the REST API, so the address is
 // the configured server URL with the scheme swapped for its WebSocket counterpart.
@@ -71,7 +72,7 @@ LW_SINGLETON(sharedClient)
 
     let serverURL = self.liveQueryServerURL;
     if (!serverURL) {
-        LWLogError(@"cannot derive a LiveQuery address from '%@'", LWConstants.parseServerUrl);
+        LWLogError(@"cannot derive a LiveQuery address from '%@'", LWBackendSwitch.serverUrl);
         return;
     }
 
@@ -116,7 +117,7 @@ LW_SINGLETON(sharedClient)
 // MARK: - Address
 
 - (NSURL *)liveQueryServerURL {
-    let components = [NSURLComponents componentsWithString:(LWConstants.parseServerUrl ?: @"")];
+    let components = [NSURLComponents componentsWithString:(LWBackendSwitch.serverUrl ?: @"")];
     if (!components.host) {
         return nil;
     }
@@ -139,8 +140,8 @@ LW_SINGLETON(sharedClient)
     // the connection to a user whose session may expire underneath it.
     [self sendMessage:@{
         @"op": @"connect",
-        @"applicationId": (LWConstants.parseApplicationId ?: @""),
-        @"clientKey": (LWConstants.parseClientKey ?: @"")
+        @"applicationId": (LWBackendSwitch.applicationId ?: @""),
+        @"clientKey": (LWBackendSwitch.clientKey ?: @"")
     }];
 }
 

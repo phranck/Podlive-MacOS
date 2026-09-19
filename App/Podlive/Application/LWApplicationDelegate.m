@@ -6,6 +6,7 @@
 @import CoreServices;
 @import UserNotifications;
 
+#import "LWBackendSwitch.h"
 #import "LWApplicationDelegate.h"
 #import "LWChannelGridFlowLayout.h"
 #import "LWImageCache.h"
@@ -211,7 +212,7 @@ static void LWShowThenAnnounce(NSWindow *window, NSString *state) {
     }
 
     fprintf(stdout, "LWSHOT-INFO server %s channels %lu live %lu\n",
-            LWConstants.parseServerUrl.UTF8String,
+            LWBackendSwitch.serverUrl.UTF8String,
             (unsigned long)[LWChannelManager.sharedManager channelsForCurrentFilterCriteria].count,
             (unsigned long)LWChannelManager.sharedManager.liveChannels.count);
     fflush(stdout);
@@ -727,9 +728,9 @@ didReceiveNotificationResponse:(UNNotificationResponse *)response
 
 - (void)setupParse {
     let parseConfiguration = [ParseClientConfiguration configurationWithBlock:^(id<ParseMutableClientConfiguration> configuration) {
-        configuration.applicationId = LWConstants.parseApplicationId;
-        configuration.clientKey     = LWConstants.parseClientKey;
-        configuration.server        = LWConstants.parseServerUrl;
+        configuration.applicationId = LWBackendSwitch.applicationId;
+        configuration.clientKey     = LWBackendSwitch.clientKey;
+        configuration.server        = LWBackendSwitch.serverUrl;
         LWLog(@"using parse server: %@", configuration.server);
     }];
     [Parse initializeWithConfiguration:parseConfiguration];
