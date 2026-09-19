@@ -8,8 +8,6 @@
 @interface LWChannel (Convenience)
 
 + (LWChannelState)channelStateForStateString:(NSString *_Nonnull)stateString;
-+ (NSString *_Nonnull)stateStringForChannelState:(LWChannelState)state;
-+ (NSString *_Nonnull)humanReadableStateStringForChannelState:(LWChannelState)state;
 + (LWStreamingBackend)streamingBackendForBackendString:(NSString *_Nonnull)backendString;
 
 @end

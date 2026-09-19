@@ -81,9 +81,9 @@ CGFloat LWGridWindowWidthForColumns(NSUInteger columns) {
     // circle. Nothing at the bottom, where the clip alone holds the full padding: a row scrolling past
     // is cut at the clip's edge, so that edge is the gap the eye sees and no inset can stand in for it.
     self.sectionInset            = NSEdgeInsetsMake(kLWGridEdgePadding,
-                                                    kLWSubscribeBadgeOverhang,
+                                                    kLWGridItemBadgeOverhang,
                                                     0.0,
-                                                    kLWSubscribeBadgeOverhang);
+                                                    kLWGridItemBadgeOverhang);
     self.minimumInteritemSpacing = kGridItemPadding;
     self.minimumLineSpacing      = kLinePadding;
     self.itemSize                = NSMakeSize(kGridItemWidth, kGridItemHeight);

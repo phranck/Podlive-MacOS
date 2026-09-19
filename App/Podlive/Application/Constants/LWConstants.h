@@ -128,14 +128,22 @@ FOUNDATION_EXPORT const CGFloat kLWSubscribeOutlineWidth;
 // enough to leave the artwork readable.
 FOUNDATION_EXPORT const CGFloat kLWSubscribeBadgePointSize;
 
-// The ring of window backdrop around that badge, which is what cuts the cover away beneath it so the
-// mark sits in a hole rather than on top of the artwork.
-FOUNDATION_EXPORT const CGFloat kLWSubscribeBadgeRingWidth;
+// The ring of window backdrop around a badge on a cover, which is what cuts the cover away beneath it
+// so the badge sits in a hole rather than on top of the artwork. Shared by the followed mark on the
+// right and the state on the left.
+FOUNDATION_EXPORT const CGFloat kLWGridItemBadgeRingWidth;
 
-// How far that badge stands outside the cover on the two edges it sits on. Its middle goes on the
+// How far a badge stands outside the cover on the two edges it sits on. Its middle goes on the
 // corner and it is then brought back in by its radius less one and a half ring widths, which leaves
 // this much over the artwork whatever size the badge is.
-FOUNDATION_EXPORT const CGFloat kLWSubscribeBadgeOverhang;
+FOUNDATION_EXPORT const CGFloat kLWGridItemBadgeOverhang;
+
+// The word on the state badge, which has to stay legible on artwork whilst leaving the cover readable.
+FOUNDATION_EXPORT const CGFloat kLWStateBadgeFontSize;
+
+// What stands either side of that word, and above and below it, inside the coloured capsule.
+FOUNDATION_EXPORT const CGFloat kLWStateBadgePaddingHorizontal;
+FOUNDATION_EXPORT const CGFloat kLWStateBadgePaddingVertical;
 
 /**
  How far the grid is clipped from the window's edge, which is less than the distance the covers keep.

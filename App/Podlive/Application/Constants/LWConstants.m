@@ -86,11 +86,11 @@ const CGFloat kInnerEdgeDoubleMargin = kInnerEdgeMargin * 2;
 
 #define kWindowCornerRadiusOnTwentySeven 16.0
 #define kGridEdgePadding                 10.0
-#define kSubscribeBadgeRingWidth         4.0
-#define kSubscribeBadgeOverhang          (1.5 * kSubscribeBadgeRingWidth)
+#define kGridItemBadgeRingWidth         4.0
+#define kGridItemBadgeOverhang          (1.5 * kGridItemBadgeRingWidth)
 
 const CGFloat kLWGridEdgePadding    = kGridEdgePadding;
-const CGFloat kLWGridClipInset      = kGridEdgePadding - kSubscribeBadgeOverhang;
+const CGFloat kLWGridClipInset      = kGridEdgePadding - kGridItemBadgeOverhang;
 const CGFloat kLWCornerRadius       = kWindowCornerRadiusOnTwentySeven - kGridEdgePadding;
 
 // AppKit answers for itself from macOS 27. The two figures below are for the versions that cannot be
@@ -340,8 +340,12 @@ const CGFloat kLWToolbarSymbolInkHeight   = 22.0;
 const CGFloat kLWSubscribeSymbolPointSize = 32.0;
 const CGFloat kLWSubscribeOutlineWidth    = 2.0;
 const CGFloat kLWSubscribeBadgePointSize  = 22.0;
-const CGFloat kLWSubscribeBadgeRingWidth  = kSubscribeBadgeRingWidth;
-const CGFloat kLWSubscribeBadgeOverhang   = kSubscribeBadgeOverhang;
+const CGFloat kLWGridItemBadgeRingWidth  = kGridItemBadgeRingWidth;
+const CGFloat kLWGridItemBadgeOverhang   = kGridItemBadgeOverhang;
+
+const CGFloat kLWStateBadgeFontSize          = 11.0;
+const CGFloat kLWStateBadgePaddingHorizontal = 8.0;
+const CGFloat kLWStateBadgePaddingVertical   = 3.0;
 
 
 
