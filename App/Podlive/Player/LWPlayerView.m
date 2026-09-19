@@ -25,12 +25,6 @@
 #import "NSView+Podlive.h"
 
 
-// Dark enough to lift the bar clearly off the podcasts behind it, and tight enough to stay a shadow
-// rather than spreading into a haze. The bar sits just above the grid, so it falls close.
-static const CGFloat kShadowOpacity = 0.55;
-static const CGFloat kShadowRadius  = 7.0;
-static const CGFloat kShadowOffset  = 3.0;
-
 // How firmly the colour of what is playing is laid over the frosted glass.
 static const CGFloat kTintWashOpacity = 0.44;
 
@@ -112,39 +106,40 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
     return self;
 }
 
-// A layer cannot both clip its contents and cast a shadow, so the rounding lives on the container and
-// the shadow on the bar around it. The bar's radius follows its own height rather than being set to a
-// number, which keeps it a pill whatever height it is given.
+// The content follows the bar's height so its frosted background stays a capsule when resized.
 - (void)layout {
     [super layout];
 
     let cornerRadius = NSHeight(self.bounds) / 2;
     self.contentContainer.layer.cornerRadius = cornerRadius;
-
-
-    [self applyShadowForCornerRadius:cornerRadius];
+    [self updateBorder];
 }
 
-// The bar floats over the grid, and a shadow is what says so.
-//
-// This belongs in -layout rather than in the initialiser: AppKit rebuilds the backing layer of a
-// layer-backed view as it goes, and anything written to the layer before the view reaches a window is
-// gone by the time it is drawn.
-- (void)applyShadowForCornerRadius:(CGFloat)cornerRadius {
-    self.layer.shadowColor = NSColor.shadowColor.CGColor;
-    self.layer.shadowOpacity = kShadowOpacity;
-    self.layer.shadowRadius = kShadowRadius;
-    self.layer.shadowOffset = CGSizeMake(0, -kShadowOffset);
-
-    // Naming the shape saves the shadow being traced from the layer's contents on every frame. The
-    // path comes back retained and the layer takes its own reference, so this one is handed back.
-    let shadowPath = CGPathCreateWithRoundedRect(self.bounds, cornerRadius, cornerRadius, NULL);
-    self.layer.shadowPath = shadowPath;
-    CGPathRelease(shadowPath);
+// Translucent white brightens the actual glass and cover tint, without replacing their color.
+- (void)updateBorder {
+    let appearance = [self.effectiveAppearance
+        bestMatchFromAppearancesWithNames:@[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]];
+    let dark = [appearance isEqualToString:NSAppearanceNameDarkAqua];
+    self.contentContainer.layer.borderColor = [NSColor colorWithWhite:1.0 alpha:(dark ? 0.14 : 0.35)].CGColor;
+    self.contentContainer.layer.borderWidth = 1.0 / MAX(self.window.backingScaleFactor, 1.0);
 }
 
-// A layer cannot both clip its contents and cast a shadow, so everything the bar shows sits in a
-// container that does the clipping whilst the bar itself carries the shadow.
+- (void)viewDidChangeEffectiveAppearance {
+    [super viewDidChangeEffectiveAppearance];
+    [self updateBorder];
+}
+
+- (void)viewDidChangeBackingProperties {
+    [super viewDidChangeBackingProperties];
+    [self updateBorder];
+}
+
+- (void)viewDidMoveToWindow {
+    [super viewDidMoveToWindow];
+    [self updateBorder];
+}
+
+// Background, tint and controls share one clipping boundary.
 - (void)addContentContainer {
     let contentContainer = NSView.new;
     contentContainer.translatesAutoresizingMaskIntoConstraints = NO;
