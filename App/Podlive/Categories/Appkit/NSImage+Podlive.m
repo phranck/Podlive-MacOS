@@ -28,6 +28,9 @@
     return [self _imageWithName:@"channel-placeholder" size:NSMakeSize(256.0, 256.0) tintColor:NSColor.lightGrayColor];
 }
 
+// How much wider the circle is than the glyph on it, so the mark has room without the glyph swimming.
+static const CGFloat kCircledSymbolDiameterScale = 1.55;
+
 + (NSImage *)hierarchicalSymbolNamed:(NSString *)symbolName pointSize:(CGFloat)pointSize description:(NSString *)description {
     let symbol = [NSImage imageWithSystemSymbolName:symbolName accessibilityDescription:description];
     if (!symbol) {
@@ -227,6 +230,42 @@ static const NSUInteger kInkHeightPasses = 3;
     let configuration = [sizeConfiguration configurationByApplyingConfiguration:[NSImageSymbolConfiguration configurationWithPaletteColors:paletteColors]];
 
     return [symbol imageWithSymbolConfiguration:configuration] ?: symbol;
+}
+
+// The rim is a stroked circle rather than the symbol smeared behind itself, so it is the same width
+// all the way round. Only a shape with a path can be stroked, which is why this takes a plain glyph
+// and draws the circle itself instead of asking a `.circle.fill` symbol for one.
++ (NSImage *)circledSymbolNamed:(NSString *)symbolName pointSize:(CGFloat)pointSize fillColor:(NSColor *)fillColor rimColor:(NSColor *)rimColor rimWidth:(CGFloat)rimWidth description:(NSString *)description {
+    let glyph = [self paletteSymbolNamed:symbolName pointSize:pointSize paletteColors:@[ NSColor.whiteColor ] description:description];
+    if (!glyph) {
+        return nil;
+    }
+
+    // The circle holds the glyph with room around it, and the rim is drawn on its edge, so half of the
+    // stroke falls outside and the canvas has to carry that half as well.
+    let diameter = MAX(glyph.size.width, glyph.size.height) * kCircledSymbolDiameterScale;
+    let canvasEdge = diameter + rimWidth;
+
+    let image = [NSImage imageWithSize:NSMakeSize(canvasEdge, canvasEdge) flipped:NO drawingHandler:^BOOL(NSRect rect) {
+        let circle = NSInsetRect(rect, rimWidth / 2.0, rimWidth / 2.0);
+        let path = [NSBezierPath bezierPathWithOvalInRect:circle];
+
+        [fillColor setFill];
+        [path fill];
+
+        path.lineWidth = rimWidth;
+        [rimColor setStroke];
+        [path stroke];
+
+        [glyph drawInRect:NSMakeRect(NSMidX(rect) - glyph.size.width / 2.0,
+                                     NSMidY(rect) - glyph.size.height / 2.0,
+                                     glyph.size.width, glyph.size.height)];
+
+        return YES;
+    }];
+    image.accessibilityDescription = description;
+
+    return image;
 }
 
 + (NSImage *)outlinedSymbolNamed:(NSString *)symbolName pointSize:(CGFloat)pointSize fillColors:(NSArray<NSColor *> *)fillColors outlineColor:(NSColor *)outlineColor outlineWidth:(CGFloat)outlineWidth description:(NSString *)description {

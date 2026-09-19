@@ -8,6 +8,7 @@
 #import "LWChannel.h"
 
 #import "NSButton+Tools.h"
+#import "NSColor+Podlive.h"
 #import "NSImage+Podlive.h"
 #import "PFUser+Podlive.h"
 #import "NSImage+Tools.h"
@@ -103,11 +104,16 @@ static const CGFloat kOverlayHeight = 55.0;
 // stuck onto it.
 - (NSImage *)subscribeSymbol {
     let isSubscribed = [PFUser.currentUser isSubscribedToChannel:self.channel];
-    let symbolName = (isSubscribed ? @"hand.thumbsdown.circle.fill" : @"hand.thumbsup.circle.fill");
+    let symbolName = (isSubscribed ? @"hand.thumbsdown.fill" : @"hand.thumbsup.fill");
 
-    return [NSImage subscriptionSymbolNamed:symbolName
-                                  pointSize:kLWSubscribeSymbolPointSize
-                                description:self.subscribeActionDescription];
+    // White whatever the appearance, and the width the badge on the corner carries, so the two marks on
+    // one cover are plainly the same thing at two sizes.
+    return [NSImage circledSymbolNamed:symbolName
+                             pointSize:kLWSubscribeSymbolPointSize
+                             fillColor:NSColor.subscriptionColor
+                              rimColor:NSColor.whiteColor
+                              rimWidth:kLWGridItemBadgeOutlineWidth
+                           description:self.subscribeActionDescription];
 }
 
 - (void)updateSubscribeButton {

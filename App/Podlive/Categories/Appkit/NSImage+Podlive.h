@@ -97,6 +97,28 @@ NS_ASSUME_NONNULL_BEGIN
                              description:(NSString *)description;
 
 /**
+ A plain symbol on a filled circle, with a rim stroked on the circle's edge.
+
+ The rim is a stroke rather than the symbol drawn behind itself several times over, so it is the same
+ width all the way round. What goes in is a plain glyph in one colour; the circle and the rim are
+ drawn here.
+
+ @param symbolName  The SF Symbol name, without a `.circle.fill` of its own.
+ @param pointSize   How large to draw the glyph. The circle follows from it.
+ @param fillColor   What the circle is filled with.
+ @param rimColor    The rim around it.
+ @param rimWidth    How wide that rim is.
+ @param description What the symbol shows, read out by VoiceOver.
+ @return The mark, or nil when this system carries no symbol under that name.
+ */
++ (nullable NSImage *)circledSymbolNamed:(NSString *)symbolName
+                               pointSize:(CGFloat)pointSize
+                               fillColor:(NSColor *)fillColor
+                                 rimColor:(NSColor *)rimColor
+                                 rimWidth:(CGFloat)rimWidth
+                             description:(NSString *)description;
+
+/**
  A system symbol with a line drawn round its outline.
 
  The outline is the symbol's own shape, not a box around it, so a star comes out as a star with a rim.
