@@ -10,9 +10,11 @@ NS_ASSUME_NONNULL_BEGIN
 /**
  A mark on the corner of a podcast's cover.
 
- One shape, built once: a coloured area sitting in a ring of the colour behind the covers, so the mark
- reads as the cover having been cut away beneath it rather than as something laid on top. Both are the
- badge's and are made in one place, whatever it is holding.
+ One shape, built once: a coloured area with a rim, sitting in a ring of window backdrop that
+ cuts the cover away beneath it, so the mark reads as sitting in a hole in the artwork rather than on
+ top of it. All three are the badge's and are made in one place, whatever it is holding.
+
+ The rim is white in the dark appearance and a lighter version of the fill in the light appearance.
 
  What it holds is the only thing that differs. A badge carries either a symbol, which makes it round,
  or a word, which makes it a capsule, and never both. Both stand the same height, so the ends of a
@@ -21,7 +23,7 @@ NS_ASSUME_NONNULL_BEGIN
  It is a mark rather than a control, so a click on it reaches the item underneath and selects the
  podcast like a click anywhere else on the cover.
  */
-@interface LWGridItemBadgeView : NSView
+@interface LWGridItemBadgeView : NSVisualEffectView
 
 /**
  A round badge holding a symbol.

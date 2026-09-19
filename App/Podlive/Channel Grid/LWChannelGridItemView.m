@@ -46,11 +46,8 @@ static const CGFloat kLabelTopConstraintConstant = 2.0;
 
     self.wantsLayer = YES;
     self.translatesAutoresizingMaskIntoConstraints = NO;
-    self.layer.cornerRadius = kLWCornerRadius;
-
-    // The two badges hang over the top corners, and a collection view clips an item's view to its own
-    // bounds unless it is told otherwise. Nothing here draws to the edges, so there is nothing else for
-    // the clipping to hold in.
+    // Keep the outer item unrounded: setting its backing layer's corner radius makes AppKit enable
+    // clipsToBounds again, cutting off the badges. Only the artwork and its container are rounded.
     self.clipsToBounds = NO;
 
     [self setupUI];
@@ -165,7 +162,6 @@ static const CGFloat kLabelTopConstraintConstant = 2.0;
 
     let cornerRadius = LWGridItemCornerRadius(self.window);
 
-    self.layer.cornerRadius = cornerRadius;
     self.imageContainer.layer.cornerRadius = cornerRadius;
     self.imageView.layer.cornerRadius = cornerRadius;
 

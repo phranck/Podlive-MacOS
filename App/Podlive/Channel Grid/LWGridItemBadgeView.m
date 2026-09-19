@@ -14,6 +14,9 @@ static NSString *const kBadgeCrossoverAnimationKey = @"LWGridItemBadgeCrossover"
 // not hold the eye whilst the rest of the grid carries on.
 static const NSTimeInterval kCrossoverDuration = 0.25;
 
+// The light appearance keeps the rim related to its fill while separating the two visibly.
+static const CGFloat kLightAppearanceRimWhiteFraction = 0.40;
+
 @interface LWGridItemBadgeView ()
 @property (nonatomic, assign) BOOL wantsToBeVisible;
 
@@ -41,7 +44,7 @@ static const NSTimeInterval kCrossoverDuration = 0.25;
 // MARK: - What every badge is
 
 /**
- The badge itself: a ring in the colour of the surface behind the covers, and a coloured shape in it.
+ The badge itself: a ring of window backdrop, a coloured shape inside it, and an appearance-aware rim.
 
  The only place any of it is made. Nothing here knows whether the badge will hold a symbol or a word;
  a circle and a capsule differ by the width they are given and by nothing else.
@@ -51,20 +54,17 @@ static const NSTimeInterval kCrossoverDuration = 0.25;
     if (!self) return nil;
 
     self.translatesAutoresizingMaskIntoConstraints = NO;
-    self.wantsLayer = YES;
+    self.blendingMode = NSVisualEffectBlendingModeBehindWindow;
+
+    // Held back with the window rather than always at full strength. The surface the covers lie on does
+    // the same, and measured against the gap between two covers this ring is (74,74,74) beside (74,74,74)
+    // whilst the window is in front and (44,44,44) beside (44,44,44) once it is not. Forced active it
+    // stayed at 74 whilst everything around it went to 44, and the ring stood out on its own.
+    self.state = NSVisualEffectStateFollowsWindowActiveState;
 
     let size = NSMakeSize(shapeSize.width + (2 * kLWGridItemBadgeRingWidth),
                           shapeSize.height + (2 * kLWGridItemBadgeRingWidth));
-
-    // The colour of the surface the covers lie on, so the ring reads as the cover being cut away and
-    // the background showing through rather than as something laid on top of the artwork.
-    //
-    // A colour and not a material. The scroll view and the collection view are both clear, so what
-    // stands beside a cover is the window's own background colour; a visual effect view would blur the
-    // desktop behind the window instead, which is a different thing and looks like a frosted blob on
-    // the artwork.
-    self.layer.backgroundColor = NSColor.windowBackgroundColor.CGColor;
-    self.layer.cornerRadius = size.height / 2;
+    self.maskImage = [self maskOfSize:size rounding:size.height / 2];
 
     self.widthConstraint = [self.widthAnchor constraintEqualToConstant:size.width];
     self.widthConstraint.active = YES;
@@ -72,21 +72,16 @@ static const NSTimeInterval kCrossoverDuration = 0.25;
 
     // A view of its own rather than a background on the effect view, because the effect view is the
     // backdrop ring: colouring it would fill the hole that ring cuts instead of sitting inside it.
-    //
-    // No rim of its own. The ring around it is the surface the covers lie on, which already separates
-    // the badge from the artwork, and a second line inside it is the same job done twice: in the dark
-    // appearance the two read as a deliberate double edge, and in the light one they merge into a pale
-    // band with a line floating in it. The follow button in the overlay does carry a rim, because it
-    // has no ring and nothing else to separate it.
     let shape = NSView.new;
     shape.translatesAutoresizingMaskIntoConstraints = NO;
     shape.wantsLayer = YES;
     shape.layer.cornerRadius = shapeSize.height / 2;
-    shape.layer.backgroundColor = color.CGColor;
+    shape.layer.borderWidth = kLWGridItemBadgeOutlineWidth;
     [self addSubview:shape];
 
     self.shape = shape;
     self.color = color;
+    [self updateColors];
 
     // Pinned to the badge's edges rather than given a size of its own, so the one constraint that moves
     // when a word changes is the badge's width and the shape follows it.
@@ -98,6 +93,26 @@ static const NSTimeInterval kCrossoverDuration = 0.25;
     ]];
 
     return self;
+}
+
+// A visual effect view takes its shape from a mask image, and the image is stretched from its middle,
+// so the caps have to name everything the rounding touches or a resize would smear the corners flat.
+// Naming exactly the rounding and no more is what lets one mask serve a capsule at any width. On a
+// circle the rounding is half of either side anyway, so nothing is left to stretch.
+- (NSImage *)maskOfSize:(NSSize)size rounding:(CGFloat)rounding {
+    let mask = [NSImage imageWithSize:size
+                              flipped:NO
+                       drawingHandler:^BOOL(NSRect rect) {
+                           [NSColor.blackColor setFill];
+                           [[NSBezierPath bezierPathWithRoundedRect:rect xRadius:rounding yRadius:rounding] fill];
+
+                           return YES;
+                       }];
+
+    mask.capInsets = NSEdgeInsetsMake(rounding, rounding, rounding, rounding);
+    mask.resizingMode = NSImageResizingModeStretch;
+
+    return mask;
 }
 
 // MARK: - The two of them
@@ -164,7 +179,13 @@ static const NSTimeInterval kCrossoverDuration = 0.25;
         self.label = [self.class labelWithText:(self.text ?: @"")];
 
         [self.shape addSubview:self.label];
-        [self centreOnShape:self.label raisedBy:-[self.class capitalsCentringOffset]];
+        // The baseline anchors the actual capitals independently of the text field's line-box padding.
+        // Using one cap height keeps every state on the same line, including rounded letters.
+        [NSLayoutConstraint activateConstraints:@[
+            [self.label.centerXAnchor constraintEqualToAnchor:self.shape.centerXAnchor],
+            [self.label.firstBaselineAnchor constraintEqualToAnchor:self.shape.centerYAnchor
+                                                           constant:self.label.font.capHeight / 2.0]
+        ]];
     }
 
     self.label.stringValue = (self.text ?: @"");
@@ -175,25 +196,6 @@ static const NSTimeInterval kCrossoverDuration = 0.25;
         [view.centerXAnchor constraintEqualToAnchor:self.shape.centerXAnchor],
         [view.centerYAnchor constraintEqualToAnchor:self.shape.centerYAnchor constant:offset]
     ]];
-}
-
-/**
- How far the word has to come down for the middle of its capitals to sit on the middle of the shape.
-
- A text field's frame reserves room under the baseline for a descender, and capitals have none, so
- centring the frame leaves the word sitting high. Measured with the project's own bold at 13 points
- that is half a point, which is plainly visible on a shape this size.
-
- On the capitals rather than on the ink, because the ink is not the same twice: a round letter
- overshoots the cap height and a straight one does not, so POSTSHOW and LIVE would sit at different
- heights and the badge would shift as the state changed.
- */
-+ (CGFloat)capitalsCentringOffset {
-    let label = [self labelWithText:@"X"];
-    let font = label.font;
-    let capitalsCentreFromTop = font.ascender - (font.capHeight / 2.0);
-
-    return (label.intrinsicContentSize.height / 2.0) - capitalsCentreFromTop;
 }
 
 + (NSTextField *)labelWithText:(NSString *)text {
@@ -227,7 +229,7 @@ static const NSTimeInterval kCrossoverDuration = 0.25;
 
     self.text = text;
     self.color = color;
-    self.shape.layer.backgroundColor = color.CGColor;
+    [self updateColors];
     [self render];
 
     // The capsule is as wide as its word, so a longer one widens it. It travels with the fade rather
@@ -251,15 +253,24 @@ static const NSTimeInterval kCrossoverDuration = 0.25;
     }];
 }
 
-// A dynamic colour handed to a layer is resolved there and then, so the layer goes on showing whichever
-// appearance was current when it was asked. Asking again is what keeps the shape in step. Nothing else
-// needs it: a symbol is tinted by the view that draws it, and a word is white in both appearances.
+// Layers keep resolved colours, so both the fill and its rim must follow state and appearance changes.
 - (void)viewDidChangeEffectiveAppearance {
     [super viewDidChangeEffectiveAppearance];
 
+    [self updateColors];
+}
+
+- (void)updateColors {
     [self.effectiveAppearance performAsCurrentDrawingAppearance:^{
-        self.layer.backgroundColor = NSColor.windowBackgroundColor.CGColor;
-        self.shape.layer.backgroundColor = self.color.CGColor;
+        let fill = [self.color colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+        let appearance = [self.effectiveAppearance
+            bestMatchFromAppearancesWithNames:@[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]];
+        let rim = ([appearance isEqualToString:NSAppearanceNameDarkAqua]
+                       ? NSColor.whiteColor
+                       : [fill blendedColorWithFraction:kLightAppearanceRimWhiteFraction ofColor:NSColor.whiteColor]);
+
+        self.shape.layer.backgroundColor = fill.CGColor;
+        self.shape.layer.borderColor = rim.CGColor;
     }];
 }
 
