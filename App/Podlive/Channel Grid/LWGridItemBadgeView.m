@@ -41,7 +41,7 @@ static const NSTimeInterval kCrossoverDuration = 0.25;
 // MARK: - What every badge is
 
 /**
- The badge itself: a ring of window backdrop, a coloured shape inside it, and a rim around that.
+ The badge itself: a ring in the colour of the surface behind the covers, and a coloured shape in it.
 
  The only place any of it is made. Nothing here knows whether the badge will hold a symbol or a word;
  a circle and a capsule differ by the width they are given and by nothing else.
@@ -51,17 +51,20 @@ static const NSTimeInterval kCrossoverDuration = 0.25;
     if (!self) return nil;
 
     self.translatesAutoresizingMaskIntoConstraints = NO;
-    self.blendingMode = NSVisualEffectBlendingModeBehindWindow;
-
-    // Held back with the window rather than always at full strength. The surface the covers lie on does
-    // the same, and measured against the gap between two covers this ring is (74,74,74) beside (74,74,74)
-    // whilst the window is in front and (44,44,44) beside (44,44,44) once it is not. Forced active it
-    // stayed at 74 whilst everything around it went to 44, and the ring stood out on its own.
-    self.state = NSVisualEffectStateFollowsWindowActiveState;
+    self.wantsLayer = YES;
 
     let size = NSMakeSize(shapeSize.width + (2 * kLWGridItemBadgeRingWidth),
                           shapeSize.height + (2 * kLWGridItemBadgeRingWidth));
-    self.maskImage = [self maskOfSize:size rounding:size.height / 2];
+
+    // The colour of the surface the covers lie on, so the ring reads as the cover being cut away and
+    // the background showing through rather than as something laid on top of the artwork.
+    //
+    // A colour and not a material. The scroll view and the collection view are both clear, so what
+    // stands beside a cover is the window's own background colour; a visual effect view would blur the
+    // desktop behind the window instead, which is a different thing and looks like a frosted blob on
+    // the artwork.
+    self.layer.backgroundColor = NSColor.windowBackgroundColor.CGColor;
+    self.layer.cornerRadius = size.height / 2;
 
     self.widthConstraint = [self.widthAnchor constraintEqualToConstant:size.width];
     self.widthConstraint.active = YES;
@@ -69,12 +72,16 @@ static const NSTimeInterval kCrossoverDuration = 0.25;
 
     // A view of its own rather than a background on the effect view, because the effect view is the
     // backdrop ring: colouring it would fill the hole that ring cuts instead of sitting inside it.
+    //
+    // No rim of its own. The ring around it is the surface the covers lie on, which already separates
+    // the badge from the artwork, and a second line inside it is the same job done twice: in the dark
+    // appearance the two read as a deliberate double edge, and in the light one they merge into a pale
+    // band with a line floating in it. The follow button in the overlay does carry a rim, because it
+    // has no ring and nothing else to separate it.
     let shape = NSView.new;
     shape.translatesAutoresizingMaskIntoConstraints = NO;
     shape.wantsLayer = YES;
     shape.layer.cornerRadius = shapeSize.height / 2;
-    shape.layer.borderWidth = kLWGridItemBadgeOutlineWidth;
-    shape.layer.borderColor = NSColor.badgeOutlineColor.CGColor;
     shape.layer.backgroundColor = color.CGColor;
     [self addSubview:shape];
 
@@ -93,24 +100,6 @@ static const NSTimeInterval kCrossoverDuration = 0.25;
     return self;
 }
 
-// A visual effect view takes its shape from a mask image, and the image is stretched from its middle,
-// so the caps have to name everything the rounding touches or a resize would smear the corners flat.
-// Naming exactly the rounding and no more is what lets one mask serve a capsule at any width. On a
-// circle the rounding is half of either side anyway, so nothing is left to stretch.
-- (NSImage *)maskOfSize:(NSSize)size rounding:(CGFloat)rounding {
-    let mask = [NSImage imageWithSize:size flipped:NO drawingHandler:^BOOL(NSRect rect) {
-        [NSColor.blackColor setFill];
-        [[NSBezierPath bezierPathWithRoundedRect:rect xRadius:rounding yRadius:rounding] fill];
-
-        return YES;
-    }];
-
-    mask.capInsets = NSEdgeInsetsMake(rounding, rounding, rounding, rounding);
-    mask.resizingMode = NSImageResizingModeStretch;
-
-    return mask;
-}
-
 // MARK: - The two of them
 
 /// Every badge stands this tall, so the ends of a capsule are the circle of a symbol badge exactly.
@@ -118,14 +107,11 @@ static const NSTimeInterval kCrossoverDuration = 0.25;
     return kLWBadgeShapeHeight;
 }
 
-/// How wide the shape has to be for a word. The rim is added rather than taken out, because a layer
-/// draws its border inside its own bounds and would otherwise eat into the space either side.
+/// How wide the shape has to be for a word, which is the word plus what stands either side of it.
 + (CGFloat)shapeWidthForText:(NSString *)text {
     let label = [self labelWithText:text];
 
-    return (ceil(label.intrinsicContentSize.width)
-            + (2 * kLWStateBadgePaddingHorizontal)
-            + (2 * kLWGridItemBadgeOutlineWidth));
+    return ceil(label.intrinsicContentSize.width) + (2 * kLWStateBadgePaddingHorizontal);
 }
 
 - (instancetype)initWithSymbol:(NSImage *)symbol color:(NSColor *)color {
@@ -166,7 +152,7 @@ static const NSTimeInterval kCrossoverDuration = 0.25;
             self.symbolView = symbolView;
 
             [self.shape addSubview:symbolView];
-            [self centreOnShape:symbolView];
+            [self centreOnShape:symbolView raisedBy:0.0];
         }
 
         self.symbolView.image = self.symbol;
@@ -178,17 +164,36 @@ static const NSTimeInterval kCrossoverDuration = 0.25;
         self.label = [self.class labelWithText:(self.text ?: @"")];
 
         [self.shape addSubview:self.label];
-        [self centreOnShape:self.label];
+        [self centreOnShape:self.label raisedBy:-[self.class capitalsCentringOffset]];
     }
 
     self.label.stringValue = (self.text ?: @"");
 }
 
-- (void)centreOnShape:(NSView *)view {
+- (void)centreOnShape:(NSView *)view raisedBy:(CGFloat)offset {
     [NSLayoutConstraint activateConstraints:@[
         [view.centerXAnchor constraintEqualToAnchor:self.shape.centerXAnchor],
-        [view.centerYAnchor constraintEqualToAnchor:self.shape.centerYAnchor]
+        [view.centerYAnchor constraintEqualToAnchor:self.shape.centerYAnchor constant:offset]
     ]];
+}
+
+/**
+ How far the word has to come down for the middle of its capitals to sit on the middle of the shape.
+
+ A text field's frame reserves room under the baseline for a descender, and capitals have none, so
+ centring the frame leaves the word sitting high. Measured with the project's own bold at 13 points
+ that is half a point, which is plainly visible on a shape this size.
+
+ On the capitals rather than on the ink, because the ink is not the same twice: a round letter
+ overshoots the cap height and a straight one does not, so POSTSHOW and LIVE would sit at different
+ heights and the badge would shift as the state changed.
+ */
++ (CGFloat)capitalsCentringOffset {
+    let label = [self labelWithText:@"X"];
+    let font = label.font;
+    let capitalsCentreFromTop = font.ascender - (font.capHeight / 2.0);
+
+    return (label.intrinsicContentSize.height / 2.0) - capitalsCentreFromTop;
 }
 
 + (NSTextField *)labelWithText:(NSString *)text {
@@ -253,8 +258,8 @@ static const NSTimeInterval kCrossoverDuration = 0.25;
     [super viewDidChangeEffectiveAppearance];
 
     [self.effectiveAppearance performAsCurrentDrawingAppearance:^{
+        self.layer.backgroundColor = NSColor.windowBackgroundColor.CGColor;
         self.shape.layer.backgroundColor = self.color.CGColor;
-        self.shape.layer.borderColor = NSColor.badgeOutlineColor.CGColor;
     }];
 }
 
@@ -381,17 +386,21 @@ static const NSTimeInterval kCrossoverDuration = 0.25;
     }
 }
 
+// Set in capitals, as a lamp in a control room is lettered. One place rather than six, so a word
+// added later is set the same way without anybody remembering to do it.
+//
 // The words keep their English spelling in German too. Preshow, Postshow and Live are what the
 // Ultraschall and StudioLink community say in German sentences, and translating two of the six whilst
 // leaving four would read worse than translating none. They go through the catalogues all the same, so
 // giving them German words later moves no code.
 + (NSString *)nameForChannelState:(LWChannelState)state {
+    return [self plainNameForChannelState:state].localizedUppercaseString;
+}
+
++ (NSString *)plainNameForChannelState:(LWChannelState)state {
     switch (state) {
         case LWChannelStatePreshow:  return NSLocalizedString(@"Preshow", @"Grid item state badge");
-
-        // The one that shouts, as the lamp it stands for does.
-        case LWChannelStateLive:     return NSLocalizedString(@"Live", @"Grid item state badge").localizedUppercaseString;
-
+        case LWChannelStateLive:     return NSLocalizedString(@"Live", @"Grid item state badge");
         case LWChannelStateBreak:    return NSLocalizedString(@"Break", @"Grid item state badge");
         case LWChannelStatePostShow: return NSLocalizedString(@"Postshow", @"Grid item state badge");
         case LWChannelStateOnline:   return NSLocalizedString(@"Online", @"Grid item state badge");
