@@ -25,6 +25,12 @@ static const CGFloat kReadableContrastRatio = 4.5;
 // stops as soon as it is dark enough rather than overshooting into something else.
 static const CGFloat kLightnessStep = 0.02;
 
+// The rim in the light appearance, as a grey rather than black, which reads as a line around a badge
+// rather than as a hole punched through the artwork. AppKit offers no opaque foreground colour between
+// the two: everything softer than `textColor` gets there with alpha, and a rim that lets the cover
+// through is not doing the one thing it is for.
+static const CGFloat kBadgeOutlineLightness = 0.29;
+
 // MARK: - Readable on white
 
 // sRGB is stored gamma encoded, and brightness is not the same thing as how bright a colour looks, so
@@ -102,7 +108,13 @@ static NSColor *LWColorWithLightnessScaled(NSColor *color, CGFloat scale) {
 // MARK: - Badges
 
 + (NSColor *)badgeOutlineColor {
-    return NSColor.textColor;
+    return [NSColor colorWithName:@"PodliveBadgeOutline" dynamicProvider:^NSColor *(NSAppearance *appearance) {
+        let matchedName = [appearance bestMatchFromAppearancesWithNames:@[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]];
+
+        return ([matchedName isEqualToString:NSAppearanceNameDarkAqua]
+                ? NSColor.whiteColor
+                : [NSColor colorWithSRGBRed:kBadgeOutlineLightness green:kBadgeOutlineLightness blue:kBadgeOutlineLightness alpha:1.0]);
+    }];
 }
 
 // MARK: - Readable on white
