@@ -5,15 +5,6 @@
 
 #import "LWConstants.h"
 
-typedef NS_ENUM(NSInteger, LWBackendType) {
-    LWBackendTypeTest = 0,
-    LWBackendTypeProduction = 1
-};
-
-static NSString *const LWParseApplicationId = @"ParseApplicationId";
-static NSString *const LWParseClientKey     = @"ParseClientKey";
-static NSString *const LWParseServerUrl     = @"ParseServerUrl";
-
 // A squircle keeps this share of its shorter edge as its corner, which is close to what macOS uses for
 // an application icon and reads the same whatever size it is drawn at.
 
@@ -25,55 +16,6 @@ NSString *const LWDidChangePlayerTintSettingNotification = @"LWDidChangePlayerTi
 
 
 @implementation LWConstants
-
-// MARK: - Parse Data
-
-+ (NSString *)parseApplicationId {
-    return [self currentBackendValueForKey:LWParseApplicationId];
-}
-
-+ (NSString *)parseClientKey {
-    return [self currentBackendValueForKey:LWParseClientKey];
-}
-
-+ (NSString *)parseServerUrl {
-    return [self currentBackendValueForKey:LWParseServerUrl];
-}
-
-// Which half of Parse.plist the app talks to is a build-time decision, so the switch lives here once
-// rather than in every accessor above.
-+ (NSString *)currentBackendValueForKey:(NSString *)key {
-#if TESTSERVER
-    return [self valueForBackendType:LWBackendTypeTest withKey:key];
-#else
-    return [self valueForBackendType:LWBackendTypeProduction withKey:key];
-#endif
-}
-
-+ (NSString *)valueForBackendType:(LWBackendType)backendType withKey:(NSString *)key {
-    let parsePlist = [NSBundle.mainBundle pathForResource:@"Parse" ofType:@"plist"];
-    if (!parsePlist) {
-        LWLogError(@"Parse.plist is missing from the bundle");
-        return nil;
-    }
-
-    // Parse.plist ships with the app and is the only source of the server credentials, so a wrong
-    // shape here means the app cannot talk to anything. It is worth saying so rather than raising an
-    // out-of-bounds exception at launch.
-    let parseArray = [NSArray arrayWithContentsOfFile:parsePlist];
-    if (backendType >= (LWBackendType)parseArray.count) {
-        LWLogError(@"Parse.plist has no entry at index %ld", (long)backendType);
-        return nil;
-    }
-
-    id backendEntry = parseArray[backendType];
-    if (![backendEntry isKindOfClass:NSDictionary.class]) {
-        LWLogError(@"Parse.plist entry at index %ld is not a dictionary", (long)backendType);
-        return nil;
-    }
-
-    return ((NSDictionary *)backendEntry)[key];
-}
 
 @end
 

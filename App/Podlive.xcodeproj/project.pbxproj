@@ -10,6 +10,7 @@
 		04AA6E748C6E9134A9A4E252 /* LWStatusItemController.m in Sources */ = {isa = PBXBuildFile; fileRef = 27749F07BD7C7061326E6822 /* LWStatusItemController.m */; };
 		14007EC7596BFFEF6B4405CB /* LWPlayerTint.m in Sources */ = {isa = PBXBuildFile; fileRef = 478389AFB1A859C203018D71 /* LWPlayerTint.m */; };
 		1559A8095F4E0858C2F37935 /* LWSegmentedControl.m in Sources */ = {isa = PBXBuildFile; fileRef = E29407B4A1FC6750803043C8 /* LWSegmentedControl.m */; };
+		47DE757E24739254B1D60A03 /* LWBackendSwitch.m in Sources */ = {isa = PBXBuildFile; fileRef = 533CCE39E685366D560BF093 /* LWBackendSwitch.m */; };
 		4D6E9B6F7A7909F6934F33CD /* LWGridItemBadgeView.m in Sources */ = {isa = PBXBuildFile; fileRef = 33900EBAE3C0B8452C8D4512 /* LWGridItemBadgeView.m */; };
 		5A6AE5E9938944F5BD299E88 /* Notification Sounds in Resources */ = {isa = PBXBuildFile; fileRef = B4EA33A2F077FA0A3FC522C4 /* Notification Sounds */; };
 		64534663B50E1E47D8F2A457 /* LWToolbarPillView.m in Sources */ = {isa = PBXBuildFile; fileRef = 9C8D390A840025C411487A0C /* LWToolbarPillView.m */; };
@@ -114,6 +115,7 @@
 		190F42B69FD67F5A855BE0E7 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = text; name = README.md; path = Podlive/Vendor/libextobjc/README.md; sourceTree = SOURCE_ROOT; };
 		27749F07BD7C7061326E6822 /* LWStatusItemController.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LWStatusItemController.m; sourceTree = "<group>"; };
 		33900EBAE3C0B8452C8D4512 /* LWGridItemBadgeView.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LWGridItemBadgeView.m; sourceTree = "<group>"; };
+		35A9C9DE41FFBB6A5B2FB153 /* LWBackendSwitch.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = LWBackendSwitch.h; sourceTree = "<group>"; };
 		35C4C7B460BE709A5F91838A /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.0.sdk/System/Library/Frameworks/Cocoa.framework; sourceTree = DEVELOPER_DIR; };
 		3B16AEC48C0D5260506F2B9E /* LWStatusItemController.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = LWStatusItemController.h; sourceTree = "<group>"; };
 		3BDA8CB830959E95DA4CB6C6 /* LWPlayerTint.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = LWPlayerTint.h; sourceTree = "<group>"; };
@@ -122,6 +124,7 @@
 		484548D85F02CD6D842A080F /* LWAudioStream.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LWAudioStream.m; sourceTree = "<group>"; };
 		489740AD5248F6670E28CD90 /* LWStatusMenuRow.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = LWStatusMenuRow.h; sourceTree = "<group>"; };
 		4B744150989E414D1893B8B8 /* metamacros.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = metamacros.h; path = Podlive/Vendor/libextobjc/metamacros.h; sourceTree = SOURCE_ROOT; };
+		533CCE39E685366D560BF093 /* LWBackendSwitch.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LWBackendSwitch.m; sourceTree = "<group>"; };
 		5899B2BAB773C17958563859 /* PodliveNotificationService.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PodliveNotificationService.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		5A672D8BB439276259BD63A3 /* LWStatusMenuPanel.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = LWStatusMenuPanel.h; sourceTree = "<group>"; };
 		60483580395F805CD07D37F6 /* LWPreferencesAppearance.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = LWPreferencesAppearance.h; sourceTree = "<group>"; };
@@ -610,6 +613,8 @@
 			children = (
 				FDAE07231EDF0F9D009E5A2D /* LWConstants.h */,
 				FDAE07241EDF0F9D009E5A2D /* LWConstants.m */,
+				35A9C9DE41FFBB6A5B2FB153 /* LWBackendSwitch.h */,
+				533CCE39E685366D560BF093 /* LWBackendSwitch.m */,
 			);
 			path = Constants;
 			sourceTree = "<group>";
@@ -937,6 +942,7 @@
 				ECCB0694A0D2CAAAB3898B76 /* LWPreferencesAppearance.m in Sources */,
 				A9C112740248596F4B11DF4E /* PFApplication+MainThreadDockTile.m in Sources */,
 				4D6E9B6F7A7909F6934F33CD /* LWGridItemBadgeView.m in Sources */,
+				47DE757E24739254B1D60A03 /* LWBackendSwitch.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
