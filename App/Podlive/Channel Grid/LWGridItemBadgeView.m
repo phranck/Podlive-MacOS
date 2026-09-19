@@ -4,6 +4,7 @@
 //
 
 #import "LWGridItemBadgeView.h"
+#import "NSColor+Podlive.h"
 #import "NSFont+Podlive.h"
 
 static NSString *const kBadgeScaleAnimationKey = @"LWGridItemBadgeScale";
@@ -14,6 +15,10 @@ static NSString *const kBadgeScaleAnimationKey = @"LWGridItemBadgeScale";
 /// The filled capsule inside the ring, and the word on it. Both nil on a badge holding a symbol.
 @property (nonatomic, strong, nullable) NSView *capsule;
 @property (nonatomic, strong, nullable) NSTextField *label;
+
+/// Kept as a colour rather than only as the layer's, which holds a CGColor and cannot follow an
+/// appearance change on its own.
+@property (nonatomic, strong, nullable) NSColor *color;
 @end
 
 @implementation LWGridItemBadgeView
@@ -43,20 +48,32 @@ static NSString *const kBadgeScaleAnimationKey = @"LWGridItemBadgeScale";
 
 - (instancetype)initWithText:(NSString *)text color:(NSColor *)color {
     let label = [self.class labelWithText:text];
-    let capsuleSize = NSMakeSize(ceil(label.intrinsicContentSize.width) + (2 * kLWStateBadgePaddingHorizontal),
-                                 ceil(label.intrinsicContentSize.height) + (2 * kLWStateBadgePaddingVertical));
+
+    // The white rim is added to the capsule rather than taken out of it, because a layer draws its
+    // border inside its own bounds and would otherwise eat into the padding around the word.
+    let capsuleSize = NSMakeSize(ceil(label.intrinsicContentSize.width) + (2 * kLWStateBadgePaddingHorizontal) + (2 * kLWGridItemBadgeOutlineWidth),
+                                 ceil(label.intrinsicContentSize.height) + (2 * kLWStateBadgePaddingVertical) + (2 * kLWGridItemBadgeOutlineWidth));
 
     self = [self initWithRingAroundSize:capsuleSize rounding:capsuleSize.height / 2];
     if (!self) return nil;
 
     // A layer of its own rather than a background on the effect view, because the effect view is the
-    // ring: colouring it would fill the hole the ring cuts instead of sitting inside it.
+    // backdrop ring: colouring it would fill the hole that ring cuts instead of sitting inside it.
+    //
+    // The rim around it is what the followed mark carries too, where it is the symbol drawn eight times
+    // in white behind the filled one because a glyph has no shape to stroke. A capsule does, so a
+    // border of the same width is the same thing said shorter. It is what keeps either of them legible
+    // on cover art of any colour.
     let capsule = NSView.new;
     capsule.translatesAutoresizingMaskIntoConstraints = NO;
     capsule.wantsLayer = YES;
-    capsule.layer.backgroundColor = color.CGColor;
     capsule.layer.cornerRadius = capsuleSize.height / 2;
+    capsule.layer.borderWidth = kLWGridItemBadgeOutlineWidth;
+    capsule.layer.borderColor = NSColor.whiteColor.CGColor;
     [self addSubview:capsule];
+
+    self.color = color;
+    capsule.layer.backgroundColor = color.CGColor;
 
     [capsule addSubview:label];
     self.capsule = capsule;
@@ -139,7 +156,23 @@ static NSString *const kBadgeScaleAnimationKey = @"LWGridItemBadgeScale";
     }
 
     self.label.stringValue = text;
+    self.color = color;
     self.capsule.layer.backgroundColor = color.CGColor;
+}
+
+// A dynamic colour handed to a layer is resolved there and then, so the layer goes on showing whichever
+// appearance was current when it was asked. Asking again is what keeps the capsule in step.
+- (void)viewDidChangeEffectiveAppearance {
+    [super viewDidChangeEffectiveAppearance];
+
+    if (!self.capsule) {
+        return;
+    }
+
+    [self.effectiveAppearance performAsCurrentDrawingAppearance:^{
+        self.capsule.layer.backgroundColor = self.color.CGColor;
+        self.capsule.layer.borderColor = NSColor.whiteColor.CGColor;
+    }];
 }
 
 // MARK: - Coming and going
@@ -239,6 +272,15 @@ static NSString *const kBadgeScaleAnimationKey = @"LWGridItemBadgeScale";
 // Purple is deliberately absent: NSColor.subscriptionColor is Podlive's own purple and already means
 // "followed" on the opposite corner of the same cover.
 + (NSColor *)colorForChannelState:(LWChannelState)state {
+    let signal = [self signalColorForChannelState:state];
+
+    // Every one of them is taken down until the word on it can be read. At full strength not one is
+    // dark enough: the system yellow carries a contrast ratio of 1.51 against white, where 4.5 is what
+    // normal text wants.
+    return signal.readableUnderWhiteText;
+}
+
++ (NSColor *)signalColorForChannelState:(LWChannelState)state {
     switch (state) {
         // The standby lamp: the microphone is about to open.
         case LWChannelStatePreshow:  return NSColor.systemYellowColor;
