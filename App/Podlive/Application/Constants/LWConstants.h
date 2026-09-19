@@ -132,6 +132,13 @@ FOUNDATION_EXPORT const CGFloat kLWGridItemBadgeOverhang;
 // as one shape with a notch in it.
 FOUNDATION_EXPORT const CGFloat kLWGridItemBadgeGap;
 
+// How tall every badge on a cover stands, whether it holds a symbol or a word. One figure, so the ends
+// of a capsule are the circle of a symbol badge and neither is a nuance off the other.
+FOUNDATION_EXPORT const CGFloat kLWBadgeShapeHeight;
+
+// The glyph on a symbol badge, small enough to leave the coloured shape visible around it.
+FOUNDATION_EXPORT const CGFloat kLWBadgeSymbolPointSize;
+
 // The word on the state badge, which has to stay legible on artwork whilst leaving the cover readable.
 FOUNDATION_EXPORT const CGFloat kLWStateBadgeFontSize;
 

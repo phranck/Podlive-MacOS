@@ -299,6 +299,8 @@ const CGFloat kLWCoverShadowDrop    = kCoverShadowDrop;
 const CGFloat kLWCoverShadowOpacity = 0.22;
 
 const CGFloat kLWGridItemBadgeGap       = 4.0;
+const CGFloat kLWBadgeShapeHeight       = 30.0;
+const CGFloat kLWBadgeSymbolPointSize   = 16.0;
 const CGFloat kLWStateBadgeFontSize          = 13.0;
 const CGFloat kLWStateBadgePaddingHorizontal = 8.0;
 

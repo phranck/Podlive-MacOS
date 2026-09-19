@@ -9,6 +9,7 @@
 #import "LWChannelGridItemControlView.h"
 #import "LWChannel.h"
 #import "LWGridItemBadgeView.h"
+#import "NSColor+Podlive.h"
 
 #import "LWPlayer.h"
 #import "LWPlayerView.h"
@@ -95,16 +96,13 @@ static const CGFloat kLabelTopConstraintConstant = 2.0;
 
     // Added last and beside the container rather than inside it, so it stays on top of the overlay that
     // appears whilst the pointer rests on the cover.
-    // Handed over as a block as well, because the rim around it takes its colour from the appearance and
-    // a drawn symbol cannot follow one on its own.
-    NSImage *(^subscriptionSymbol)(void) = ^NSImage * {
-        return [NSImage subscriptionSymbolNamed:@"hand.thumbsup.circle.fill"
-                                      pointSize:kLWSubscribeBadgePointSize
-                                    description:NSLocalizedString(@"Subscribed podcast", @"Grid item badge")];
-    };
-
-    let subscriptionBadge = [[LWGridItemBadgeView alloc] initWithSymbol:subscriptionSymbol()];
-    subscriptionBadge.symbolProvider = subscriptionSymbol;
+    // A plain glyph in one colour: the badge tints it white and draws the rim around it, so nothing is
+    // baked into the image and it follows the appearance like everything else on the badge.
+    let symbol = [NSImage paletteSymbolNamed:@"hand.thumbsup.fill"
+                                   pointSize:kLWBadgeSymbolPointSize
+                               paletteColors:@[ NSColor.whiteColor ]
+                                 description:NSLocalizedString(@"Subscribed podcast", @"Grid item badge")];
+    let subscriptionBadge = [[LWGridItemBadgeView alloc] initWithSymbol:symbol color:NSColor.subscriptionColor];
     subscriptionBadge.hidden = YES;
     self.subscriptionBadge = subscriptionBadge;
     [self addSubview:self.subscriptionBadge];
