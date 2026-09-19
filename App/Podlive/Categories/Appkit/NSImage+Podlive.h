@@ -12,11 +12,14 @@ NS_ASSUME_NONNULL_BEGIN
 + (NSImage *)alertSignError;
 + (NSImage *)channelPlaceholder;
 
+/// An untinted template symbol. Native toolbar controls determine its color and interaction states.
++ (nullable NSImage *)toolbarSymbolNamed:(NSString *)symbolName description:(nullable NSString *)description;
+
+/// A template symbol with a 16-point visible height for the search and account action buttons.
++ (nullable NSImage *)toolbarActionSymbolNamed:(NSString *)symbolName description:(nullable NSString *)description;
+
 /**
  A system symbol, drawn hierarchically.
-
- Every symbol Podlive shows in a toolbar comes through here, so the size and the way they are drawn are
- decided once rather than at each of the places that shows one.
 
  @param symbolName  The SF Symbol name.
  @param pointSize   How large to draw it.
@@ -63,22 +66,6 @@ NS_ASSUME_NONNULL_BEGIN
                                     inkHeight:(CGFloat)inkHeight
                                         color:(NSColor *)color
                                   description:(NSString *)description;
-
-/**
- The same symbol drawn in one colour throughout, at a given height of mark.
-
- For a symbol that has to survive being held back: every layer carries the same weight, so dimming the
- lot leaves the mark whole rather than leaving only its brightest parts behind.
-
- @param inkHeight   How tall the drawn mark is to be, in points.
- @param color       The one colour it is drawn in.
- @param description What the symbol shows, read out by VoiceOver.
- @return The symbol, or nil when this system carries no symbol under that name.
- */
-+ (nullable NSImage *)monochromeSymbolNamed:(NSString *)symbolName
-                                  inkHeight:(CGFloat)inkHeight
-                                      color:(NSColor *)color
-                                description:(NSString *)description;
 
 /**
  A system symbol drawn in more than one colour.

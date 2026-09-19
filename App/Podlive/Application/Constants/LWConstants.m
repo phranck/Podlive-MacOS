@@ -286,8 +286,9 @@ CAKeyframeAnimation *LWPopAnimation(NSSize size, BOOL appearing) {
 }
 
 const CGFloat kLWToolbarSymbolPointSize = 16.0;
-const CGFloat kLWToolbarItemHeight        = 34.0;
-const CGFloat kLWToolbarSymbolInkHeight   = 22.0;
+// AppKit's unified toolbar bezel is 36 pt tall. Match its width to avoid a vertical capsule.
+const CGFloat kLWToolbarItemHeight = 36.0;
+const CGFloat kLWToolbarSymbolInkHeight = 14.0;
 const CGFloat kLWGridItemBadgeOutlineWidth    = 2.0;
 const CGFloat kLWGridItemBadgeRingWidth  = kGridItemBadgeRingWidth;
 const CGFloat kLWGridItemBadgeOverhang   = kGridItemBadgeOverhang;
@@ -361,4 +362,3 @@ NSString *const kUserInfoFollowerCountKey                  = @"followerCount";
 NSString *const kLWChannelFilterIdentifier      = @"ChannelFilterIdentifier";
 NSString *const kLWToolbarSearchFieldIdentifier = @"ToolbarSearchFieldIdentifier";
 NSString *const kLWToolbarLoginButtonIdentifier = @"ToolbarLoginButtonIdentifier";
-

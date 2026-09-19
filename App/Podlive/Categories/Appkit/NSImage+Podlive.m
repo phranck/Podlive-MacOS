@@ -7,6 +7,41 @@
 #import "NSImage+Tools.h"
 #import "NSColor+Podlive.h"
 
+// Measure the mark, not the symbol's typographic point size or transparent padding.
+static NSImage *LWImageWithInkHeight(CGFloat inkHeight, NSImage * (^imageAtPointSize)(CGFloat)) {
+    var pointSize = inkHeight;
+    var image = imageAtPointSize(pointSize);
+    for (NSUInteger pass = 0; pass < 3; pass++) {
+        let measured = NSHeight(image.inkBounds);
+        if (measured <= 0.0 || fabs(measured - inkHeight) < 0.25) {
+            break;
+        }
+        pointSize *= inkHeight / measured;
+        image = imageAtPointSize(pointSize);
+    }
+    return image;
+}
+
+static NSImage *LWToolbarSymbol(NSString *symbolName, CGFloat inkHeight, NSString *description) {
+    let symbol = [NSImage imageWithSystemSymbolName:symbolName accessibilityDescription:description];
+    NSImage *image = [LWImageWithInkHeight(inkHeight, ^NSImage *(CGFloat pointSize) {
+        let size = [NSImageSymbolConfiguration configurationWithPointSize:pointSize weight:NSFontWeightRegular];
+        let configuration =
+            [size configurationByApplyingConfiguration:NSImageSymbolConfiguration.configurationPreferringMonochrome];
+        return [symbol imageWithSymbolConfiguration:configuration];
+    }) copy];
+    // Some symbols switch optical designs between point sizes. Scale the final vector image to
+    // remove that remaining jump without changing AppKit's template coloring.
+    let measuredHeight = NSHeight(image.inkBounds);
+    if (measuredHeight > 0.0) {
+        let scale = inkHeight / measuredHeight;
+        image.size = NSMakeSize(image.size.width * scale, image.size.height * scale);
+    }
+    image.template = YES;
+
+    return image;
+}
+
 @implementation NSImage (Podlive)
 
 // The icon the app actually wears, asked of the system rather than kept as a second copy in the bundle.
@@ -26,6 +61,14 @@
 
 + (NSImage *)channelPlaceholder {
     return [self _imageWithName:@"channel-placeholder" size:NSMakeSize(256.0, 256.0) tintColor:NSColor.lightGrayColor];
+}
+
++ (NSImage *)toolbarSymbolNamed:(NSString *)symbolName description:(NSString *)description {
+    return LWToolbarSymbol(symbolName, kLWToolbarSymbolInkHeight, description);
+}
+
++ (NSImage *)toolbarActionSymbolNamed:(NSString *)symbolName description:(NSString *)description {
+    return LWToolbarSymbol(symbolName, 16.0, description);
 }
 
 + (NSImage *)hierarchicalSymbolNamed:(NSString *)symbolName pointSize:(CGFloat)pointSize description:(NSString *)description {
@@ -142,64 +185,10 @@ static const CGFloat kTintMaximumBrightness = 0.58;
                       bottom - top + 1);
 }
 
-// The size and the colour have to be applied together. Handing a symbol a colour configuration on its
-// own replaces everything it was configured with, and it falls back to the default size.
-// Close enough that no screen can show the difference, which is half a pixel at two times.
-static const CGFloat kInkHeightTolerance = 0.25;
-
-// Three is what the worst of them needs. A symbol's mark does not grow quite in step with its point
-// size, because the family redraws itself at certain sizes, so one correction overshoots and the next
-// closes most of what is left.
-static const NSUInteger kInkHeightPasses = 3;
-
-+ (NSImage *)monochromeSymbolNamed:(NSString *)symbolName inkHeight:(CGFloat)inkHeight color:(NSColor *)color description:(NSString *)description {
-    // A palette of one colour is how a symbol is asked for in a single weight throughout.
-    let symbol = [NSImage imageWithSystemSymbolName:symbolName accessibilityDescription:description];
-    if (!symbol) {
-        LWLogError(@"no SF Symbol named '%@' on this system", symbolName);
-        return nil;
-    }
-
-    NSImage *(^build)(CGFloat) = ^NSImage *(CGFloat pointSize) {
-        let sizeConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:pointSize weight:NSFontWeightRegular];
-        let configuration = [sizeConfiguration configurationByApplyingConfiguration:
-                             [NSImageSymbolConfiguration configurationWithPaletteColors:@[ color ]]];
-
-        return [symbol imageWithSymbolConfiguration:configuration] ?: symbol;
-    };
-
-    var pointSize = inkHeight;
-    var drawn = build(pointSize);
-    for (NSUInteger pass = 0; pass < kInkHeightPasses; pass++) {
-        let measured = NSHeight(drawn.inkBounds);
-        if (measured <= 0.0 || fabs(measured - inkHeight) < kInkHeightTolerance) {
-            break;
-        }
-
-        pointSize = pointSize * inkHeight / measured;
-        drawn = build(pointSize);
-    }
-
-    return drawn;
-}
-
 + (NSImage *)hierarchicalSymbolNamed:(NSString *)symbolName inkHeight:(CGFloat)inkHeight color:(NSColor *)color description:(NSString *)description {
-    // Asked for at the height as though it were the point size, then measured and asked for again at
-    // the point size that height actually takes.
-    var pointSize = inkHeight;
-    var symbol = [self hierarchicalSymbolNamed:symbolName pointSize:pointSize color:color description:description];
-
-    for (NSUInteger pass = 0; pass < kInkHeightPasses; pass++) {
-        let measured = NSHeight(symbol.inkBounds);
-        if (measured <= 0.0 || fabs(measured - inkHeight) < kInkHeightTolerance) {
-            break;
-        }
-
-        pointSize = pointSize * inkHeight / measured;
-        symbol = [self hierarchicalSymbolNamed:symbolName pointSize:pointSize color:color description:description];
-    }
-
-    return symbol;
+    return LWImageWithInkHeight(inkHeight, ^NSImage *(CGFloat pointSize) {
+        return [self hierarchicalSymbolNamed:symbolName pointSize:pointSize color:color description:description];
+    });
 }
 
 + (NSImage *)hierarchicalSymbolNamed:(NSString *)symbolName pointSize:(CGFloat)pointSize color:(NSColor *)color description:(NSString *)description {
