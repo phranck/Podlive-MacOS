@@ -8,6 +8,7 @@
 #import "LWChannelGridItemView.h"
 #import "LWChannelGridItemControlView.h"
 #import "LWChannel.h"
+#import "LWGridItemBadgeView.h"
 
 #import "LWPlayer.h"
 #import "LWPlayerView.h"
@@ -23,132 +24,11 @@
 
 static const CGFloat kLabelTopConstraintConstant = 2.0;
 
-static NSString *const kBadgeScaleAnimationKey = @"LWSubscriptionBadgeScale";
-
-/**
- The mark a subscribed podcast carries on the corner of its cover.
-
- The ring around the mark is the window's own backdrop rather than a colour, so the cover is genuinely
- cut away beneath it instead of being painted over with something that nearly matches. That is what
- makes the mark read as sitting in a hole in the artwork.
-
- It is a mark rather than a control, so a click on it reaches the item underneath and selects the
- podcast like a click anywhere else on the cover.
- */
-@interface LWSubscriptionBadgeView : NSVisualEffectView
-@property (nonatomic, assign) BOOL wantsToBeVisible;
-@end
-
-@implementation LWSubscriptionBadgeView
-
-- (instancetype)initWithSymbol:(NSImage *)symbol {
-    self = [super initWithFrame:NSZeroRect];
-    if (!self) return nil;
-
-    self.translatesAutoresizingMaskIntoConstraints = NO;
-    self.blendingMode = NSVisualEffectBlendingModeBehindWindow;
-
-    // Held back with the window rather than always at full strength. The surface the covers lie on does
-    // the same, and measured against the gap between two covers this ring is (74,74,74) beside (74,74,74)
-    // whilst the window is in front and (44,44,44) beside (44,44,44) once it is not. Forced active it
-    // stayed at 74 whilst everything around it went to 44, and the ring stood out on its own.
-    self.state = NSVisualEffectStateFollowsWindowActiveState;
-
-    let edgeLength = symbol.size.width + (2 * kLWSubscribeBadgeRingWidth);
-    self.maskImage = [self circularMaskOfEdgeLength:edgeLength];
-
-    let symbolView = NSImageView.new;
-    symbolView.translatesAutoresizingMaskIntoConstraints = NO;
-    symbolView.image = symbol;
-    [self addSubview:symbolView];
-
-    [NSLayoutConstraint activateConstraints:@[
-        [self.widthAnchor constraintEqualToConstant:edgeLength],
-        [self.heightAnchor constraintEqualToConstant:edgeLength],
-        [symbolView.centerXAnchor constraintEqualToAnchor:self.centerXAnchor],
-        [symbolView.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
-        [symbolView.widthAnchor constraintEqualToConstant:symbol.size.width],
-        [symbolView.heightAnchor constraintEqualToConstant:symbol.size.height]
-    ]];
-
-    return self;
-}
-
-// A visual effect view takes its shape from a mask image, and the image is stretched from its middle,
-// so the caps have to name the whole of it or a resize would smear the circle into a capsule.
-- (NSImage *)circularMaskOfEdgeLength:(CGFloat)edgeLength {
-    let mask = [NSImage imageWithSize:NSMakeSize(edgeLength, edgeLength) flipped:NO drawingHandler:^BOOL(NSRect rect) {
-        [NSColor.blackColor setFill];
-        [[NSBezierPath bezierPathWithOvalInRect:rect] fill];
-
-        return YES;
-    }];
-
-    mask.capInsets = NSEdgeInsetsMake(edgeLength / 2, edgeLength / 2, edgeLength / 2, edgeLength / 2);
-    mask.resizingMode = NSImageResizingModeStretch;
-
-    return mask;
-}
-
-/**
- Shows or hides the badge by growing it out of its own middle and letting it settle.
-
- @param visible  Whether the podcast is subscribed.
- @param animated Whether to travel there. A recycled item takes its badge without one, or the grid
-                 would pop marks at every row that scrolls past.
- */
-- (void)setVisible:(BOOL)visible animated:(BOOL)animated {
-    // Every item hears that somebody's subscription changed, and for all but one of them nothing has.
-    // Without this they would all plop at once.
-    let alreadyThere = (visible == self.wantsToBeVisible
-                        && visible == !self.isHidden
-                        && [self.layer animationForKey:kBadgeScaleAnimationKey] == nil);
-
-    self.wantsToBeVisible = visible;
-
-    if (alreadyThere) {
-        return;
-    }
-
-    [self.layer removeAnimationForKey:kBadgeScaleAnimationKey];
-
-    if (!animated) {
-        self.layer.transform = CATransform3DIdentity;
-        self.hidden = !visible;
-
-        return;
-    }
-
-    self.hidden = NO;
-
-    let travel = LWPopAnimation(self.bounds.size, visible);
-
-    @weakify(self);
-    [CATransaction begin];
-    [CATransaction setCompletionBlock:^{
-        @strongify(self);
-
-        // What it was asked for last is what it ends up as. An animation interrupted half way by a row
-        // being recycled would otherwise leave a mark on a podcast nobody subscribes to.
-        [self.layer removeAnimationForKey:kBadgeScaleAnimationKey];
-        self.layer.transform = CATransform3DIdentity;
-        self.hidden = !self.wantsToBeVisible;
-    }];
-    [self.layer addAnimation:travel forKey:kBadgeScaleAnimationKey];
-    [CATransaction commit];
-}
-
-- (NSView *)hitTest:(NSPoint)point {
-    return nil;
-}
-
-@end
-
-
 @interface LWChannelGridItemView ()
 @property (nonatomic, strong) NSView *imageContainer;
 @property (nonatomic, strong) NSImageView *imageView;
-@property (nonatomic, strong) NSView *subscriptionBadge;
+@property (nonatomic, strong) LWGridItemBadgeView *subscriptionBadge;
+@property (nonatomic, strong) LWGridItemBadgeView *stateBadge;
 @property (nonatomic, strong) NSTextField *textField;
 @property (nonatomic, strong) NSTextField *channelStatusLabel;
 @end
@@ -163,9 +43,9 @@ static NSString *const kBadgeScaleAnimationKey = @"LWSubscriptionBadgeScale";
     self.translatesAutoresizingMaskIntoConstraints = NO;
     self.layer.cornerRadius = kLWCornerRadius;
 
-    // The subscription badge hangs over the top right corner, and a collection view clips an item's
-    // view to its own bounds unless it is told otherwise. Nothing here draws to the edges, so there is
-    // nothing else for the clipping to hold in.
+    // The two badges hang over the top corners, and a collection view clips an item's view to its own
+    // bounds unless it is told otherwise. Nothing here draws to the edges, so there is nothing else for
+    // the clipping to hold in.
     self.clipsToBounds = NO;
 
     [self setupUI];
@@ -208,15 +88,24 @@ static NSString *const kBadgeScaleAnimationKey = @"LWSubscriptionBadgeScale";
     let symbol = [NSImage subscriptionSymbolNamed:@"hand.thumbsup.circle.fill"
                                         pointSize:kLWSubscribeBadgePointSize
                                       description:NSLocalizedString(@"Subscribed podcast", @"Grid item badge")];
-    let subscriptionBadge = [[LWSubscriptionBadgeView alloc] initWithSymbol:symbol];
+    let subscriptionBadge = [[LWGridItemBadgeView alloc] initWithSymbol:symbol];
     subscriptionBadge.hidden = YES;
     self.subscriptionBadge = subscriptionBadge;
     [self addSubview:self.subscriptionBadge];
+
+    let stateBadge = LWGridItemBadgeView.stateBadge;
+    self.stateBadge = stateBadge;
+    [self addSubview:self.stateBadge];
 }
 
 /** Shows or hides the subscription badge, growing it out of its middle where asked to animate. */
 - (void)setSubscriptionBadgeVisible:(BOOL)visible animated:(BOOL)animated {
-    [(LWSubscriptionBadgeView *)self.subscriptionBadge setVisible:visible animated:animated];
+    [self.subscriptionBadge setVisible:visible animated:animated];
+}
+
+/** Says what state the podcast is in, or nothing at all where the state is not worth saying. */
+- (void)setChannelState:(LWChannelState)state animated:(BOOL)animated {
+    [self.stateBadge showChannelState:state animated:animated];
 }
 
 // The rounding is asked of the window rather than taken from a constant, because the window's own
@@ -264,9 +153,15 @@ static NSString *const kBadgeScaleAnimationKey = @"LWSubscriptionBadgeScale";
         // It hangs over the two edges it sits on. The grid is clipped that much further out than the
         // covers reach, so the badge on the last column keeps its whole circle.
         [self.subscriptionBadge.rightAnchor constraintEqualToAnchor:self.imageView.rightAnchor
-                                                           constant:kLWSubscribeBadgeOverhang],
+                                                           constant:kLWGridItemBadgeOverhang],
         [self.subscriptionBadge.topAnchor constraintEqualToAnchor:self.imageView.topAnchor
-                                                         constant:-kLWSubscribeBadgeOverhang],
+                                                         constant:-kLWGridItemBadgeOverhang],
+
+        // The state sits opposite, on the corner the followed mark leaves free.
+        [self.stateBadge.leftAnchor constraintEqualToAnchor:self.imageView.leftAnchor
+                                                   constant:-kLWGridItemBadgeOverhang],
+        [self.stateBadge.topAnchor constraintEqualToAnchor:self.imageView.topAnchor
+                                                  constant:-kLWGridItemBadgeOverhang],
 
         [self.imageContainer.topAnchor constraintEqualToAnchor:self.imageContainer.superview.topAnchor],
         [self.imageContainer.centerXAnchor constraintEqualToAnchor:self.imageContainer.superview.centerXAnchor],

@@ -583,7 +583,9 @@ static NSString *const kSearchSymbolName = @"waveform.badge.magnifyingglass";
     let all = [LWSegmentedControlSegment segmentWithSymbolName:@"square.grid.3x3.topleft.filled"
                                                           label:NSLocalizedString(@"All", @"Toolbar label, every podcast")];
 
-    let subscribed = [LWSegmentedControlSegment segmentWithSymbolName:@"star.square.on.square"
+    // A thumb rather than a star, because that is what following is drawn as everywhere else: on a
+    // followed cover, on the button that stops following, and where nothing is followed yet.
+    let subscribed = [LWSegmentedControlSegment segmentWithSymbolName:@"hand.thumbsup.fill"
                                                                  label:NSLocalizedString(@"Subscribed", @"Toolbar label, the podcasts this account follows")];
     subscribed.enabled = PFUser.currentUser.hasSubscribedChannels;
 

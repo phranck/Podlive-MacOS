@@ -192,6 +192,7 @@
         [self.channel.parseObject fetchInBackgroundWithBlock:^(PFObject *object, NSError *error) {
             @strongify(self);
             [self updateChannelStatusLabel];
+            [self updateStateBadgeAnimated:YES];
             self.contentView.trackingAreaEnabled = YES;
         }];
     }
@@ -228,6 +229,7 @@
 - (void)setChannel:(LWChannel *)channel {
     _channel = channel;
     [self updateSubscriptionBadgeAnimated:NO];
+    [self updateStateBadgeAnimated:NO];
 
     if (_channel) {
         [self updateChannelNameLabel];
@@ -249,12 +251,16 @@
     [self.contentView setSubscriptionBadgeVisible:isSubscribed animated:animated];
 }
 
+// Asked for a channel of nil as well, for the same reason as the badge above.
+- (void)updateStateBadgeAnimated:(BOOL)animated {
+    [self.contentView setChannelState:(self.channel ? self.channel.state : LWChannelStateUndefined) animated:animated];
+}
+
+// The state is on the cover now, so this line carries the count alone rather than saying it twice.
 - (void)updateChannelStatusLabel {
     if (self.channel.isLive) {
-        let channelStateString = [LWChannel humanReadableStateStringForChannelState:self.channel.state];
         let listenerCountFormat = (self.channel.listenerCount == 1 ? [NSString listenerCountSingularFormatString] : [NSString listenerCountPluralFormatString]);
-        let listenerCountString = [NSString stringWithFormat:listenerCountFormat, self.channel.listenerCount];
-        self.contentView.channelStatusLabel.stringValue = [NSString stringWithFormat:@"%@, %@", channelStateString, listenerCountString];
+        self.contentView.channelStatusLabel.stringValue = [NSString stringWithFormat:listenerCountFormat, self.channel.listenerCount];
     }
     else {
         let followerCountFormat = (self.channel.followerCount == 1 ? [NSString followerCountSingularFormatString] : [NSString followerCountPluralFormatString]);

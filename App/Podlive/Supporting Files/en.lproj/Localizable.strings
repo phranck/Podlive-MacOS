@@ -488,3 +488,14 @@
 
 /* Preferences toolbar symbol */
 "Appearance settings" = "Appearance settings";
+
+/* Playback error */
+"“%@” names no stream that can be played." = "“%@” names no stream that can be played.";
+
+/* Grid item state badge */
+"Preshow" = "Preshow";
+"Live" = "Live";
+"Break" = "Break";
+"Postshow" = "Postshow";
+"Online" = "Online";
+"Test" = "Test";
