@@ -109,7 +109,8 @@ static const CGFloat kOverlayHeight = 55.0;
     // White whatever the appearance, and the width the badge on the corner carries, so the two marks on
     // one cover are plainly the same thing at two sizes.
     return [NSImage circledSymbolNamed:symbolName
-                             pointSize:kLWSubscribeSymbolPointSize
+                              diameter:kLWSubscribeButtonDiameter
+                        glyphPointSize:kLWSubscribeButtonGlyphPointSize
                              fillColor:NSColor.subscriptionColor
                               rimColor:NSColor.whiteColor
                               rimWidth:kLWGridItemBadgeOutlineWidth

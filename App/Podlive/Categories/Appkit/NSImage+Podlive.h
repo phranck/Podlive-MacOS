@@ -103,19 +103,22 @@ NS_ASSUME_NONNULL_BEGIN
  width all the way round. What goes in is a plain glyph in one colour; the circle and the rim are
  drawn here.
 
- @param symbolName  The SF Symbol name, without a `.circle.fill` of its own.
- @param pointSize   How large to draw the glyph. The circle follows from it.
- @param fillColor   What the circle is filled with.
+ @param symbolName     The SF Symbol name, without a `.circle.fill` of its own.
+ @param diameter       How wide the circle is. The rim is stroked on its edge, so the mark comes out
+                       this wide plus one rim.
+ @param glyphPointSize How large to draw the glyph on it.
+ @param fillColor      What the circle is filled with.
  @param rimColor    The rim around it.
  @param rimWidth    How wide that rim is.
  @param description What the symbol shows, read out by VoiceOver.
  @return The mark, or nil when this system carries no symbol under that name.
  */
 + (nullable NSImage *)circledSymbolNamed:(NSString *)symbolName
-                               pointSize:(CGFloat)pointSize
+                                diameter:(CGFloat)diameter
+                          glyphPointSize:(CGFloat)glyphPointSize
                                fillColor:(NSColor *)fillColor
-                                 rimColor:(NSColor *)rimColor
-                                 rimWidth:(CGFloat)rimWidth
+                                rimColor:(NSColor *)rimColor
+                                rimWidth:(CGFloat)rimWidth
                              description:(NSString *)description;
 
 /**

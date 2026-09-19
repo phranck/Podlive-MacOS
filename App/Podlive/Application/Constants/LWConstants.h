@@ -108,19 +108,11 @@ FOUNDATION_EXPORT const CGFloat kLWToolbarItemHeight;
 // sizes on screen.
 FOUNDATION_EXPORT const CGFloat kLWToolbarSymbolInkHeight;
 
-// The thumb in a grid item's overlay, which sits in a smaller button than a toolbar item.
-FOUNDATION_EXPORT const CGFloat kLWSubscribeSymbolPointSize;
-
-// How thick the rim round that symbol is.
+// How thick the rim round the follow button in the overlay is.
 FOUNDATION_EXPORT const CGFloat kLWGridItemBadgeOutlineWidth;
 
-// The same mark on the top right corner of a subscribed podcast's cover, where it has to stay small
-// enough to leave the artwork readable.
-FOUNDATION_EXPORT const CGFloat kLWSubscribeBadgePointSize;
-
-// The ring of window backdrop around a badge on a cover, which is what cuts the cover away beneath it
-// so the badge sits in a hole rather than on top of the artwork. Shared by the followed mark on the
-// right and the state under it.
+// The ring around a badge on a cover, in the colour of the surface the covers lie on, which is what
+// makes the badge read as the cover being cut away rather than as something laid on it.
 FOUNDATION_EXPORT const CGFloat kLWGridItemBadgeRingWidth;
 
 // How far a badge stands outside the cover on the two edges it sits on. Its middle goes on the
@@ -133,11 +125,17 @@ FOUNDATION_EXPORT const CGFloat kLWGridItemBadgeOverhang;
 FOUNDATION_EXPORT const CGFloat kLWGridItemBadgeGap;
 
 // How tall every badge on a cover stands, whether it holds a symbol or a word. One figure, so the ends
-// of a capsule are the circle of a symbol badge and neither is a nuance off the other.
+// of a capsule are the circle of a symbol badge and neither is a nuance off the other. The word and
+// the glyph both sit inside it rather than deciding it, so neither can push it about.
 FOUNDATION_EXPORT const CGFloat kLWBadgeShapeHeight;
 
 // The glyph on a symbol badge, small enough to leave the coloured shape visible around it.
 FOUNDATION_EXPORT const CGFloat kLWBadgeSymbolPointSize;
+
+// The follow button in the overlay: how wide its circle is, and the glyph on it. The same mark as the
+// badge on the corner at a larger size, so the two read as one thing.
+FOUNDATION_EXPORT const CGFloat kLWSubscribeButtonDiameter;
+FOUNDATION_EXPORT const CGFloat kLWSubscribeButtonGlyphPointSize;
 
 // The word on the state badge, which has to stay legible on artwork whilst leaving the cover readable.
 FOUNDATION_EXPORT const CGFloat kLWStateBadgeFontSize;

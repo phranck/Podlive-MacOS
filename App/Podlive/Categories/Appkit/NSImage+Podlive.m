@@ -28,9 +28,6 @@
     return [self _imageWithName:@"channel-placeholder" size:NSMakeSize(256.0, 256.0) tintColor:NSColor.lightGrayColor];
 }
 
-// How much wider the circle is than the glyph on it, so the mark has room without the glyph swimming.
-static const CGFloat kCircledSymbolDiameterScale = 1.55;
-
 + (NSImage *)hierarchicalSymbolNamed:(NSString *)symbolName pointSize:(CGFloat)pointSize description:(NSString *)description {
     let symbol = [NSImage imageWithSystemSymbolName:symbolName accessibilityDescription:description];
     if (!symbol) {
@@ -235,15 +232,17 @@ static const NSUInteger kInkHeightPasses = 3;
 // The rim is a stroked circle rather than the symbol smeared behind itself, so it is the same width
 // all the way round. Only a shape with a path can be stroked, which is why this takes a plain glyph
 // and draws the circle itself instead of asking a `.circle.fill` symbol for one.
-+ (NSImage *)circledSymbolNamed:(NSString *)symbolName pointSize:(CGFloat)pointSize fillColor:(NSColor *)fillColor rimColor:(NSColor *)rimColor rimWidth:(CGFloat)rimWidth description:(NSString *)description {
-    let glyph = [self paletteSymbolNamed:symbolName pointSize:pointSize paletteColors:@[ NSColor.whiteColor ] description:description];
+//
+// The diameter is given rather than worked out from the glyph, because the mark's size is the caller's
+// to decide and a glyph that grew a little would otherwise move the whole thing.
++ (NSImage *)circledSymbolNamed:(NSString *)symbolName diameter:(CGFloat)diameter glyphPointSize:(CGFloat)glyphPointSize fillColor:(NSColor *)fillColor rimColor:(NSColor *)rimColor rimWidth:(CGFloat)rimWidth description:(NSString *)description {
+    let glyph = [self paletteSymbolNamed:symbolName pointSize:glyphPointSize paletteColors:@[ NSColor.whiteColor ] description:description];
     if (!glyph) {
         return nil;
     }
 
-    // The circle holds the glyph with room around it, and the rim is drawn on its edge, so half of the
-    // stroke falls outside and the canvas has to carry that half as well.
-    let diameter = MAX(glyph.size.width, glyph.size.height) * kCircledSymbolDiameterScale;
+    // The rim is stroked on the circle's edge, so half of it falls outside and the canvas carries that
+    // half as well.
     let canvasEdge = diameter + rimWidth;
 
     let image = [NSImage imageWithSize:NSMakeSize(canvasEdge, canvasEdge) flipped:NO drawingHandler:^BOOL(NSRect rect) {

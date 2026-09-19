@@ -288,9 +288,7 @@ CAKeyframeAnimation *LWPopAnimation(NSSize size, BOOL appearing) {
 const CGFloat kLWToolbarSymbolPointSize = 16.0;
 const CGFloat kLWToolbarItemHeight        = 34.0;
 const CGFloat kLWToolbarSymbolInkHeight   = 22.0;
-const CGFloat kLWSubscribeSymbolPointSize = 32.0;
 const CGFloat kLWGridItemBadgeOutlineWidth    = 2.0;
-const CGFloat kLWSubscribeBadgePointSize  = 22.0;
 const CGFloat kLWGridItemBadgeRingWidth  = kGridItemBadgeRingWidth;
 const CGFloat kLWGridItemBadgeOverhang   = kGridItemBadgeOverhang;
 
@@ -299,8 +297,13 @@ const CGFloat kLWCoverShadowDrop    = kCoverShadowDrop;
 const CGFloat kLWCoverShadowOpacity = 0.22;
 
 const CGFloat kLWGridItemBadgeGap       = 4.0;
-const CGFloat kLWBadgeShapeHeight       = 30.0;
+const CGFloat kLWBadgeShapeHeight       = 26.0;
 const CGFloat kLWBadgeSymbolPointSize   = 16.0;
+
+// The button keeps the mark it always had: the circle the .circle.fill symbol drew at 32 points, which
+// measures 38. Its glyph sits on it in the same proportion the badge on the corner uses.
+const CGFloat kLWSubscribeButtonDiameter       = 38.0;
+const CGFloat kLWSubscribeButtonGlyphPointSize = 38.0 * (16.0 / 26.0);
 const CGFloat kLWStateBadgeFontSize          = 13.0;
 const CGFloat kLWStateBadgePaddingHorizontal = 8.0;
 
