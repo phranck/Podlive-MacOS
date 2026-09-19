@@ -13,10 +13,10 @@
 @property (nonatomic, readonly) NSView *imageContainer;
 @property (nonatomic, readonly) NSImageView *imageView;
 
-/** The mark on the cover's top right corner that says the podcast is subscribed. Hidden until it is. */
+/** The mark on the cover's top left corner that says the podcast is subscribed. Hidden until it is. */
 @property (nonatomic, readonly) LWGridItemBadgeView *subscriptionBadge;
 
-/** The word on the cover's top left corner saying what state the podcast is in. Hidden until it has one. */
+/** The word on the cover's top right corner saying what state the podcast is in. Hidden until it has one. */
 @property (nonatomic, readonly) LWGridItemBadgeView *stateBadge;
 
 /**

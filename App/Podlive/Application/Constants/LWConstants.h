@@ -122,15 +122,15 @@ FOUNDATION_EXPORT const CGFloat kLWToolbarSymbolInkHeight;
 FOUNDATION_EXPORT const CGFloat kLWSubscribeSymbolPointSize;
 
 // How thick the rim round that symbol is.
-FOUNDATION_EXPORT const CGFloat kLWSubscribeOutlineWidth;
+FOUNDATION_EXPORT const CGFloat kLWGridItemBadgeOutlineWidth;
 
-// The same mark on the top right corner of a subscribed podcast's cover, where it has to stay small
+// The same mark on the top left corner of a subscribed podcast's cover, where it has to stay small
 // enough to leave the artwork readable.
 FOUNDATION_EXPORT const CGFloat kLWSubscribeBadgePointSize;
 
 // The ring of window backdrop around a badge on a cover, which is what cuts the cover away beneath it
 // so the badge sits in a hole rather than on top of the artwork. Shared by the followed mark on the
-// right and the state on the left.
+// left and the state on the right.
 FOUNDATION_EXPORT const CGFloat kLWGridItemBadgeRingWidth;
 
 // How far a badge stands outside the cover on the two edges it sits on. Its middle goes on the

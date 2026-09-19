@@ -269,7 +269,7 @@ static const NSUInteger kInkHeightPasses = 3;
                            pointSize:pointSize
                           fillColors:@[ NSColor.whiteColor, NSColor.subscriptionColor ]
                         outlineColor:NSColor.whiteColor
-                        outlineWidth:kLWSubscribeOutlineWidth
+                        outlineWidth:kLWGridItemBadgeOutlineWidth
                          description:description];
 }
 

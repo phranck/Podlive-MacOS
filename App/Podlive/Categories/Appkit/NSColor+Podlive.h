@@ -68,4 +68,21 @@
  */
 + (NSColor *)playerTrackColor;
 
+/**
+ The same colour, taken down in HSL until white text on it is readable.
+
+ A badge writes in white on whatever colour it is given, and a system colour at full strength is not
+ dark enough for that: the system yellow carries a contrast ratio of 1.51 against white, where normal
+ text wants 4.5. Lightness comes down in steps until the ratio is met and stops there, so a colour that
+ is nearly dark enough already is barely touched whilst yellow travels a long way.
+
+ A ratio rather than a fixed scale, because one scale would take red as far as yellow and leave yellow
+ unreadable anyway, and because this goes on holding when a system colour shifts under us.
+
+ Resolved inside the appearance being drawn, since the system colours differ between the two. A layer
+ holds a `CGColor` rather than a dynamic colour, so anything drawing into one has to ask again when the
+ appearance changes.
+ */
+- (NSColor *)readableUnderWhiteText;
+
 @end
