@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Podlive app icon</title>
+<style>
+  :root {
+    /* Surfaces and ink. Everything on this page takes its colour from here. */
+    --page: #101014;
+    --surface: #17171c;
+    --surface-raised: #1e1e24;
+    --edge: #2a2a32;
+    --ink: #f2f2f5;
+    --ink-soft: #a6a6b2;
+    --ink-faint: #71717f;
+    --accent: #8ad0ff;
+
+    /* The two panels an icon is judged on, because it has to hold on both. */
+    --swatch-light: #ece9e2;
+    --swatch-dark: #0b0b0d;
+    --swatch-light-ink: #5a5b61;
+    --swatch-dark-ink: #8b8c94;
+
+    /* Card geometry. The inner radius and the text inset follow from these two rather than being
+       chosen, so changing the radius moves everything that sits inside a card with it. */
+    --card-radius: 28px;
+    --card-padding: 22px;
+    --card-inner-radius: max(calc(var(--card-radius) - var(--card-padding)), 0px);
+    --card-text-inset: calc(var(--card-radius) / 2);
+
+    --measure: 1080px;
+    --gap: 28px;
+
+    --type-hero: clamp(2.4rem, 5vw, 3.4rem);
+    --type-title: 1.35rem;
+    --type-body: 1rem;
+    --type-small: 0.86rem;
+
+    --motion: 240ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    padding: 0 24px 96px;
+    background: var(--page);
+    color: var(--ink);
+    font: var(--type-body)/1.6 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .page { max-width: var(--measure); margin: 0 auto; }
+
+  header { padding: 96px 0 56px; }
+
+  h1 {
+    font-size: var(--type-hero);
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    margin: 0 0 16px;
+  }
+
+  header p { max-width: 62ch; margin: 0; color: var(--ink-soft); }
+
+  section { margin-bottom: 72px; }
+
+  h2 {
+    font-size: var(--type-title);
+    letter-spacing: -0.01em;
+    margin: 0 0 8px;
+    padding-left: var(--card-text-inset);
+  }
+
+  h2 + p.lead {
+    margin: 0 0 24px;
+    padding-left: var(--card-text-inset);
+    color: var(--ink-soft);
+    max-width: 70ch;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--edge);
+    border-radius: var(--card-radius);
+    padding: var(--card-padding);
+  }
+
+  /* The hero: the icon large, on a panel that switches between the two surfaces. */
+  .hero { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--gap); align-items: stretch; }
+
+  .stage {
+    border-radius: var(--card-inner-radius);
+    display: grid;
+    place-items: center;
+    padding: 56px;
+    background: var(--swatch-light);
+    transition: background var(--motion);
+  }
+
+  .stage img { width: min(420px, 100%); height: auto; display: block; }
+
+  .switch {
+    display: inline-flex;
+    gap: 4px;
+    padding: 4px;
+    margin-top: 20px;
+    border-radius: 999px;
+    background: var(--surface-raised);
+    border: 1px solid var(--edge);
+  }
+
+  .switch button {
+    appearance: none;
+    border: 0;
+    border-radius: 999px;
+    padding: 8px 18px;
+    font: inherit;
+    font-size: var(--type-small);
+    color: var(--ink-soft);
+    background: transparent;
+    cursor: pointer;
+    transition: background var(--motion), color var(--motion);
+  }
+
+  .switch button[aria-pressed="true"] {
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+    color: var(--ink);
+  }
+
+  .notes { display: flex; flex-direction: column; justify-content: center; gap: 18px; }
+  .notes h3 { margin: 0 0 4px; font-size: var(--type-small); text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-faint); }
+  .notes p { margin: 0; color: var(--ink-soft); }
+
+  /* Every size on one line, from the one the App Store shows to the one a menu row draws. */
+  .sizes {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 40px;
+    flex-wrap: wrap;
+    border-radius: var(--card-inner-radius);
+    padding: 44px 36px 36px;
+    background: var(--swatch-light);
+    transition: background var(--motion);
+  }
+
+  .sizes figure { margin: 0; text-align: center; }
+  .sizes img { display: block; }
+  .sizes figcaption { margin-top: 12px; font-size: var(--type-small); color: var(--swatch-light-ink); transition: color var(--motion); }
+
+  .stage[data-appearance="dark"], .sizes[data-appearance="dark"] { background: var(--swatch-dark); }
+  .sizes[data-appearance="dark"] figcaption { color: var(--swatch-dark-ink); }
+
+  .large { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
+  .large .panel { border-radius: var(--card-inner-radius); padding: 32px; display: grid; place-items: center; background: var(--swatch-light); }
+  .large .panel.on-dark { background: var(--swatch-dark); }
+  .large img { width: 100%; max-width: 420px; height: auto; display: block; }
+  .large figcaption { margin-top: 16px; padding-left: var(--card-text-inset); font-size: var(--type-small); color: var(--ink-soft); }
+  .large figure { margin: 0; }
+
+  .build { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
+  .build article { background: var(--surface-raised); border: 1px solid var(--edge); border-radius: var(--card-radius); padding: var(--card-padding); }
+  .build h3 { margin: 0 0 8px; font-size: var(--type-body); }
+  .build p { margin: 0; color: var(--ink-soft); font-size: var(--type-small); }
+
+  footer { color: var(--ink-faint); font-size: var(--type-small); border-top: 1px solid var(--edge); padding-top: 28px; }
+  footer p { max-width: 80ch; }
+  code { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 0.92em; color: var(--ink-soft); }
+
+  @media (max-width: 880px) {
+    .hero, .build, .large { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition-duration: 1ms !important; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <h1>Podlive, a new app icon</h1>
+    <p>The wave Podlive carries in the menu bar, cut into a sheet of paper, with the full spectrum running down it. The icon is layered artwork, so macOS supplies the material, the light and the shadow, and every image here is what the system draws rather than a picture of it.</p>
+  </header>
+
+  <section>
+    <h2>The icon</h2>
+    <p class="lead">Switch the panel to see it on the surface it will actually sit on.</p>
+
+    <div class="hero">
+      <div class="card">
+        <div class="stage" id="stage" data-appearance="light">
+          <img id="hero-icon" src="icons/light-1024.png" alt="The Podlive icon at full size">
+        </div>
+        <div class="switch" role="group" aria-label="Appearance">
+          <button type="button" data-appearance="light" aria-pressed="true">Light</button>
+          <button type="button" data-appearance="dark" aria-pressed="false">Dark</button>
+        </div>
+      </div>
+
+      <div class="card notes">
+        <div>
+          <h3>Mark</h3>
+          <p>The <code>waveform.path</code> symbol, thickened so it holds at the size a list row draws it.</p>
+        </div>
+        <div>
+          <h3>Colour</h3>
+          <p>The full spectrum from top to bottom, red through violet, carried by the wave alone.</p>
+        </div>
+        <div>
+          <h3>Surface</h3>
+          <p>Paper: a coarse grain, darker flecks, a slow cloudiness across the sheet and faint fibres.</p>
+        </div>
+        <div>
+          <h3>Dark</h3>
+          <p>The same sheet in graphite, declared as its own appearance so the wave keeps its colour.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Every size the system draws</h2>
+    <p class="lead">From the App Store down to the sixteen point entry beside a menu item. The panel follows the switch above.</p>
+    <div class="card">
+      <div class="sizes" id="sizes" data-appearance="light">
+        <figure><img data-size="256" src="icons/light-256.png" width="256" height="256" alt="256 points"><figcaption>256</figcaption></figure>
+        <figure><img data-size="128" src="icons/light-128.png" width="128" height="128" alt="128 points"><figcaption>128</figcaption></figure>
+        <figure><img data-size="96" src="icons/light-96.png" width="96" height="96" alt="96 points"><figcaption>96</figcaption></figure>
+        <figure><img data-size="64" src="icons/light-64.png" width="64" height="64" alt="64 points"><figcaption>64</figcaption></figure>
+        <figure><img data-size="48" src="icons/light-48.png" width="48" height="48" alt="48 points"><figcaption>48</figcaption></figure>
+        <figure><img data-size="32" src="icons/light-32.png" width="32" height="32" alt="32 points"><figcaption>32</figcaption></figure>
+        <figure><img data-size="16" src="icons/light-16.png" width="16" height="16" alt="16 points"><figcaption>16</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Both appearances, side by side</h2>
+    <p class="lead">The size the App Store shows, which is 1024 points square.</p>
+    <div class="large">
+      <div class="card">
+        <figure>
+          <div class="panel"><img src="icons/light-1024.png" alt="The icon in the light appearance"></div>
+          <figcaption>Light</figcaption>
+        </figure>
+      </div>
+      <div class="card">
+        <figure>
+          <div class="panel on-dark"><img src="icons/dark-1024.png" alt="The icon in the dark appearance"></div>
+          <figcaption>Dark</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>How it is built</h2>
+    <p class="lead">Two layers and a file of a hundred lines. Everything that looks like glass is added when the icon is drawn.</p>
+    <div class="build">
+      <article>
+        <h3>Background</h3>
+        <p>The paper, full bleed and opaque, as a PNG because texture is raster artwork. A second sheet in graphite is declared for the dark appearance.</p>
+      </article>
+      <article>
+        <h3>Foreground</h3>
+        <p>The wave as a vector with the spectrum in it, and one dark step along its upper edges. That step is the only thing painted in, and it is what makes the cut read as a cut.</p>
+      </article>
+      <article>
+        <h3>The system</h3>
+        <p>Specular highlights, refraction, the shadow between the layers and the rounded shape. None of it is in the artwork, so it follows whatever macOS does next.</p>
+      </article>
+    </div>
+  </section>
+
+  <footer>
+    <p>Every image on this page was compiled from a real <code>.icon</code> document with <code>xcrun actool</code> and drawn by macOS itself. The document is in <code>source/Podlive.icon</code> and goes straight into Xcode.</p>
+  </footer>
+
+</div>
+
+<script>
+  const stage = document.getElementById("stage");
+  const sizes = document.getElementById("sizes");
+  const heroIcon = document.getElementById("hero-icon");
+
+  for (const button of document.querySelectorAll(".switch button")) {
+    button.addEventListener("click", () => {
+      const appearance = button.dataset.appearance;
+
+      stage.dataset.appearance = appearance;
+      sizes.dataset.appearance = appearance;
+      heroIcon.src = `icons/${appearance}-1024.png`;
+
+      for (const image of sizes.querySelectorAll("img")) {
+        image.src = `icons/${appearance}-${image.dataset.size}.png`;
+      }
+
+      for (const sibling of document.querySelectorAll(".switch button")) {
+        sibling.setAttribute("aria-pressed", String(sibling === button));
+      }
+    });
+  }
+</script>
+</body>
+</html>
