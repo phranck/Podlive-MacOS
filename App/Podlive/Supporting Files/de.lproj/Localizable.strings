@@ -452,3 +452,6 @@
 
 /* Preferences toolbar symbol */
 "Appearance settings" = "Einstellungen zum Aussehen";
+
+/* Playback error */
+"“%@” names no stream that can be played." = "„%@“ nennt keinen Stream, der sich abspielen lässt.";
