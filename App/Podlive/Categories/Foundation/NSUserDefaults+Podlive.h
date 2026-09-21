@@ -36,15 +36,16 @@
  Whether the podcast covers, their badges and the detail view lose their colour whilst the window is not
  the active one.
 
- A new installation does. Setting it posts LWDidChangeDesaturationSettingNotification.
+ A new installation does not, so the artwork stays as it is whichever window is in front. Setting it
+ posts LWDidChangeDesaturationSettingNotification.
  */
 @property (nonatomic, assign) BOOL desaturatesWhenWindowIsInactive;
 
 /**
  Where the player takes its colour from.
 
- A new installation follows the cover of whatever is playing. Setting it posts
- LWDidChangePlayerTintSettingNotification.
+ A new installation takes none, so the player is drawn in the appearance the rest of the app is in.
+ Setting it posts LWDidChangePlayerTintSettingNotification.
  */
 @property (nonatomic, assign) LWPlayerTintMode playerTintMode;
 
@@ -82,6 +83,15 @@
  */
 - (void)applyWhatThisVersionDecides;
 
+/**
+ Whether Podlive has already asked to be a login item.
+
+ Whether it actually is one is the system's answer and not a default, so this records only that the
+ question has been put once. Without it, somebody taking Podlive out of the login items in System
+ Settings would find it back there at the next launch.
+ */
+@property (nonatomic, assign) BOOL hasAskedToLaunchAtLogin;
+
 @property (nonatomic, assign) LWPlayerVolumeLevelPersistenceBehaviour volumeLevelPersistenceBehaviour;
 
 /**
@@ -96,8 +106,8 @@
 /**
  How much is said when any other podcast goes live.
 
- Defaults to `LWLiveAnnouncementNone`, because this is a notification Podlive did not make before and
- somebody who follows nothing would otherwise be told about every podcast on the service.
+ Defaults to `LWLiveAnnouncementSilent`, so the banner appears without a sound. A podcast nobody
+ follows going live is worth seeing on the next glance at the screen and not worth an interruption.
  */
 @property (nonatomic, assign) LWLiveAnnouncement otherLiveAnnouncement;
 

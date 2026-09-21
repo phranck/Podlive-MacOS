@@ -29,6 +29,9 @@ static NSString *const kSpectrumStyleKey                   = @"SpectrumStyle";
 static NSString *const kDecidedInVersionKey                = @"DecidedInVersion";
 static NSString *const kTintsPlayerDecorationsKey           = @"TintsPlayerDecorations";
 
+// That the login item has been asked for once. See -hasAskedToLaunchAtLogin.
+static NSString *const kAskedToLaunchAtLoginKey            = @"AskedToLaunchAtLogin";
+
 const float kDefaultPlayerVolume = 0.75;
 
 // One key per channel, all of them under the key the global volume already uses. A bare channel
@@ -113,13 +116,9 @@ static NSString *LWPlayerVolumeKeyForChannelId(NSString *channelId) {
     [NSNotificationCenter.defaultCenter postNotificationName:LWDidChangeApplicationPresenceNotification object:nil];
 }
 
-// Both of these are on unless somebody has said otherwise, so the absent entry has to read as YES
-// rather than as the NO that -boolForKey: would give.
+// The covers keep their colour whilst the window is in the background, because that is what a list of
+// artwork is for and a greyed-out window says nothing a title bar does not already say.
 - (BOOL)desaturatesWhenWindowIsInactive {
-    if (![self objectForKey:kDesaturationKey]) {
-        return YES;
-    }
-
     return [self boolForKey:kDesaturationKey];
 }
 
@@ -134,11 +133,12 @@ static NSString *LWPlayerVolumeKeyForChannelId(NSString *channelId) {
     [NSNotificationCenter.defaultCenter postNotificationName:LWDidChangeDesaturationSettingNotification object:nil];
 }
 
-// An installation that has said nothing follows the cover, which is what the feature is for, so the
-// absent entry has to read as that rather than as the nought that -integerForKey: would give.
+// The player carries no tint of its own until somebody asks for one, which is what -integerForKey:
+// answers for an absent entry anyway. Written out rather than left to that, because the two agreeing is
+// a coincidence of how the cases are numbered and not something to rely on.
 - (LWPlayerTintMode)playerTintMode {
     if (![self objectForKey:kPlayerTintModeKey]) {
-        return LWPlayerTintModeDynamic;
+        return LWPlayerTintModeNone;
     }
 
     return [self integerForKey:kPlayerTintModeKey];
@@ -170,6 +170,8 @@ static NSString *LWPlayerVolumeKeyForChannelId(NSString *channelId) {
     [NSNotificationCenter.defaultCenter postNotificationName:LWDidChangePlayerTintSettingNotification object:nil];
 }
 
+// The analyser is on unless somebody has said otherwise, so the absent entry has to read as YES rather
+// than as the NO that -boolForKey: would give.
 - (BOOL)showsSpectrumAnalyzer {
     if (![self objectForKey:kSpectrumAnalyzerKey]) {
         return YES;
@@ -205,6 +207,15 @@ static NSString *LWPlayerVolumeKeyForChannelId(NSString *channelId) {
     self.spectrumStyle = LWSpectrumStyleFromTheFloor;
 
     [self setObject:version forKey:kDecidedInVersionKey];
+    [self synchronize];
+}
+
+- (BOOL)hasAskedToLaunchAtLogin {
+    return [self boolForKey:kAskedToLaunchAtLoginKey];
+}
+
+- (void)setHasAskedToLaunchAtLogin:(BOOL)hasAsked {
+    [self setBool:hasAsked forKey:kAskedToLaunchAtLoginKey];
     [self synchronize];
 }
 
@@ -264,11 +275,11 @@ static NSString *LWPlayerVolumeKeyForChannelId(NSString *channelId) {
     [self synchronize];
 }
 
-// Nothing, because this notification did not exist before and nobody asked to be told about every
-// podcast on the service.
+// Quietly, because a podcast nobody follows going live is worth knowing about and not worth being
+// interrupted by. The banner is there to be seen whenever the screen is next looked at.
 - (LWLiveAnnouncement)otherLiveAnnouncement {
     if (![self objectForKey:kOtherLiveAnnouncementKey]) {
-        return LWLiveAnnouncementNone;
+        return LWLiveAnnouncementSilent;
     }
 
     return (LWLiveAnnouncement)[self integerForKey:kOtherLiveAnnouncementKey];

@@ -12,8 +12,9 @@ static NSString *const kSoundsDirectory = @"Notification Sounds";
 
 static NSString *const kSoundFileExtension = @"caf";
 
-// The sound Podlive has always used, and what plays until somebody chooses otherwise.
-static NSString *const kDefaultSoundFileName = @"quite-impressed";
+// What plays until somebody chooses otherwise. It sits in the middle of the list, so it is neither the
+// deepest nor the sharpest of them, and it carries over a room without cutting through it.
+static NSString *const kDefaultSoundFileName = @"notification-sound-02";
 
 // Held for as long as it plays. An NSSound that nobody holds is deallocated as soon as the method that
 // made it returns, and it stops in the middle.
@@ -55,8 +56,8 @@ static NSSound *playingSound = nil;
     //
     // The order comes from the zero crossings of each file, which is a rough measure of where its
     // energy sits, and the figures are in the issue. Titan is the deepest and longest, Sirius the
-    // brightest and shortest, and Aurora, which is the one in force until somebody chooses, sits
-    // between them.
+    // brightest and shortest, and Lyra, which is the one in force until somebody chooses, sits between
+    // them.
     dispatch_once(&onceToken, ^{
         sounds = @[
             [[LWNotificationSound alloc] initWithName:@"Titan" fileName:@"notification-sound-12" directory:kSoundsDirectory],
@@ -82,9 +83,8 @@ static NSSound *playingSound = nil;
     return sounds;
 }
 
-// The one Podlive has always used, and the one a fresh installation hears. Named rather than taken by
-// position, because the list is ordered by how the sounds sound and the first of them is whichever is
-// darkest.
+// What a fresh installation hears. Named rather than taken by position, because the list is ordered by
+// how the sounds sound and the first of them is whichever is darkest.
 + (LWNotificationSound *)defaultSound {
     return [LWNotificationSound soundWithFileName:kDefaultSoundFileName] ?: LWNotificationSound.availableSounds.firstObject;
 }
