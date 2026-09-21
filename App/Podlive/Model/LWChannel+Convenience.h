@@ -8,6 +8,9 @@
 @interface LWChannel (Convenience)
 
 + (LWChannelState)channelStateForStateString:(NSString *_Nonnull)stateString;
+
+/// The word the backend uses for that state, which is also what its localization keys are built from.
++ (NSString *_Nonnull)stateStringForChannelState:(LWChannelState)state;
 + (LWStreamingBackend)streamingBackendForBackendString:(NSString *_Nonnull)backendString;
 
 @end

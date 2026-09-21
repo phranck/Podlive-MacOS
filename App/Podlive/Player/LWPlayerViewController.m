@@ -90,17 +90,17 @@
         self.player.volume = defaults.playerVolume;
     }
 
-    self.contentView.volumeControl.slider.floatValue = self.player.volume;
-    self.contentView.volumeControl.slider.actionHandler = ^(LWPlayerVolumeSlider *slider) {
+    self.contentView.volumeControl.volume = self.player.volume;
+    self.contentView.volumeControl.volumeChangeHandler = ^(float volume) {
         @strongify(self);
-        self.player.volume = slider.floatValue;
+        self.player.volume = volume;
 
         switch (defaults.volumeLevelPersistenceBehaviour) {
             case LWPlayerVolumeLevelPersistenceBehaviourGlobal:
-                defaults.playerVolume = slider.floatValue;
+                defaults.playerVolume = volume;
                 break;
             case LWPlayerVolumeLevelPersistenceBehaviourPerChannel:
-                [defaults setPlayerVolume:slider.floatValue forChannelId:self.contentView.channel.channelId];
+                [defaults setPlayerVolume:volume forChannelId:self.contentView.channel.channelId];
                 break;
         }
     };
@@ -145,17 +145,12 @@
                 let newPlayerVolume = [defaults playerVolumeForChannelId:newChannel.channelId];
                 let previousPlayerVolume = (previousChannel ? [defaults playerVolumeForChannelId:previousChannel.channelId] : kDefaultPlayerVolume);
                 self.player.volume = previousPlayerVolume;
-                self.contentView.volumeControl.slider.floatValue = previousPlayerVolume;
+                self.contentView.volumeControl.volume = previousPlayerVolume;
 
-
-                [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
-                    context.duration = 0.42;
-                    context.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
-
-                    self.player.volume = newPlayerVolume;
-                    self.contentView.volumeControl.slider.animator.floatValue = newPlayerVolume;
-
-                } completionHandler:nil];
+                // The control travels to the new level itself, because the speaker changes in four
+                // steps rather than continuously and an animator cannot interpolate that.
+                [self.contentView.volumeControl setVolume:newPlayerVolume animated:YES];
+                self.player.volume = newPlayerVolume;
                 break;
             }
         }

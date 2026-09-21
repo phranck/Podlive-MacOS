@@ -11,9 +11,6 @@
 #import "LWUserInfoViewController.h"
 #import "LWAuthViewController.h"
 #import "LWLoginLogoutButton.h"
-#import "LWSegmentedControl.h"
-#import "LWToolbarPillView.h"
-#import "LWToolbarSymbolView.h"
 
 #import "LWPreferencesWindowController.h"
 
@@ -39,53 +36,52 @@ typedef void(^LWLoginLogoutButtonAction)(__kindof NSButton *actionButton);
 // samples is under a tenth of a point, which is less than a screen can draw.
 static const NSUInteger kPlayerArrivalSampleCount = 240;
 
+static const CGFloat kChannelFilterSegmentWidth = 44.0;
+
 #pragma mark - LWToolbarSearchControl
 
-// Open, the control is wide enough for a podcast name and still leaves a gap between itself and the
-// filter it grows towards. Shut, it is as wide as it is tall, which is what makes it a round button.
-static const CGFloat kToolbarSearchOpenWidth    = 185.0;
-static const CGFloat kSearchSymbolLeftInset     = 10.0;
-static const CGFloat kSearchTextGap             = 8.0;
+static const CGFloat kToolbarSearchOpenWidth = 185.0;
+static const CGFloat kSearchSymbolLeftInset = 10.0;
+static const CGFloat kSearchTextGap = 8.0;
 
-static NSString *const kSearchSymbolName = @"waveform.badge.magnifyingglass";
-
-/**
- The round button in the title bar that opens sideways into a search field.
-
- Shut it holds nothing but its symbol, and the text field is not on screen at all. A click on it, or
- Command-F, widens it and brings the field with it.
-
- It draws itself rather than being an NSSearchField, because a search field brings its own bezel, which
- on this system is glass, and its own idea of how wide it is, which is two points either side of
- whatever it is asked for. Neither leaves a circle that matches the pills beside it.
- */
-@interface LWToolbarSearchControl : NSButton
-
-@property (nonatomic, readonly, getter=isOpen) BOOL open;
-
-/** Where what is typed goes. It is hidden whilst the control is shut. */
-@property (nonatomic, readonly) NSTextField *textField;
-
-/** Opens the control and puts the caret in the field. */
-- (void)beginSearchInteraction;
-
-/** Shuts it again, or opens it without the caret following. */
-- (void)setOpen:(BOOL)open animated:(BOOL)animated;
-
+// Let AppKit manage focus changes, including field editing and inactive windows. The outline
+// belongs to the complete search capsule, rather than just the inset text area.
+@interface LWToolbarSearchField : NSTextField
 @end
 
+@implementation LWToolbarSearchField
+- (NSRect)focusRingMaskBounds {
+    return [self convertRect:self.superview.bounds fromView:self.superview];
+}
+
+- (void)drawFocusRingMask {
+    NSRect bounds = self.focusRingMaskBounds;
+    CGFloat radius = NSHeight(bounds) / 2;
+    [[NSBezierPath bezierPathWithRoundedRect:bounds xRadius:radius yRadius:radius] fill];
+}
+@end
+
+@interface LWToolbarSearchControl : LWToolbarActionButton
+@property (nonatomic, readonly, getter=isOpen) BOOL open;
+@property (nonatomic, readonly) NSTextField *textField;
+@property (nonatomic, readonly) NSRect symbolRect;
+- (void)beginSearchInteraction;
+- (void)setOpen:(BOOL)open animated:(BOOL)animated;
+@end
+
+// AppKit draws the template image. Only its position follows the expansion.
+@interface LWToolbarSearchCell : NSButtonCell
+@end
+
+@implementation LWToolbarSearchCell
+- (void)drawImage:(NSImage *)image withFrame:(NSRect)frame inView:(NSView *)controlView {
+    [super drawImage:image withFrame:((LWToolbarSearchControl *)controlView).symbolRect inView:controlView];
+}
+@end
 
 @interface LWToolbarSearchControl ()
 @property (nonatomic, strong) NSLayoutConstraint *widthConstraint;
-@property (nonatomic, strong) NSImage *symbol;
 @property (nonatomic, assign) NSRect symbolInk;
-@property (nonatomic, strong) NSTrackingArea *tracker;
-@property (nonatomic, assign, getter=isMouseHovered) BOOL mouseHovered;
-@property (nonatomic, strong) LWToolbarPillView *pill;
-@property (nonatomic, strong) LWToolbarPillView *hoverPill;
-@property (nonatomic, strong) LWToolbarSymbolView *symbolView;
-
-// Whilst it is opening, the width is stepped once per frame rather than handed to an animator.
 @property (nonatomic, strong) CADisplayLink *openingLink;
 @property (nonatomic, assign) CFTimeInterval openingBegan;
 @property (nonatomic, assign) CGFloat openingFromWidth;
@@ -94,62 +90,46 @@ static NSString *const kSearchSymbolName = @"waveform.badge.magnifyingglass";
 
 @implementation LWToolbarSearchControl
 
++ (Class)cellClass {
+    return LWToolbarSearchCell.class;
+}
+
 - (instancetype)init {
     self = [super initWithFrame:NSZeroRect];
     if (!self) return nil;
 
     self.translatesAutoresizingMaskIntoConstraints = NO;
-
-    // A button rather than a plain view, and the difference is not cosmetic. A toolbar wraps an item
-    // holding a plain view in a glass platter of its own, which is a capsule two points taller than
-    // the item and drawn behind whatever the item draws. Around a round button that capsule reads as
-    // an egg. An item holding a button is left alone, which is why the avatar has never had one.
-    self.bordered = NO;
     self.title = @"";
+    self.bezelStyle = NSBezelStyleAccessoryBar;
+    self.imagePosition = NSImageOnly;
+    self.imageScaling = NSImageScaleNone;
+    self.image = [NSImage toolbarActionSymbolNamed:@"waveform.badge.magnifyingglass"
+                                 description:NSLocalizedString(@"Search podcasts", @"Search Field Placeholder")];
+    self.symbolInk = self.image.inkBounds;
+    self.accessibilityLabel = self.image.accessibilityDescription;
+    self.target = self;
+    self.action = @selector(beginSearchInteraction);
 
-    // Two of them, because the surface a chosen control stands on and the one the pointer leaves behind
-    // it are different materials: the glass cannot be shown at half its weight.
-    _hoverPill = [LWToolbarPillView pillViewWithStyle:LWToolbarPillStyleHover];
-    _hoverPill.hidden = YES;
-    [self addSubview:_hoverPill];
-
-    _pill = [LWToolbarPillView pillViewWithStyle:LWToolbarPillStyleSelection];
-    _pill.hidden = YES;
-    [self addSubview:_pill];
-
-    _symbolView = [LWToolbarSymbolView symbolViewNamed:kSearchSymbolName
-                                              inkHeight:kLWToolbarSymbolInkHeight
-                                                  color:NSColor.labelColor
-                                            description:NSLocalizedString(@"Search podcasts", @"Search Field Placeholder")];
-    [self addSubview:_symbolView];
-
-    let textField = NSTextField.new;
-    textField.bezeled = NO;
-    textField.drawsBackground = NO;
-    textField.focusRingType = NSFocusRingTypeNone;
-    textField.font = [NSFont systemFontOfSize:NSFont.systemFontSize];
-    // Dimmer than the placeholder colour a text field reaches for on its own, so it sits behind the
-    // symbol rather than beside it in weight.
-    textField.placeholderAttributedString = [[NSAttributedString alloc]
-        initWithString:NSLocalizedString(@"Search podcasts", @"Search Field Placeholder")
-            attributes:@{ NSForegroundColorAttributeName: NSColor.tertiaryLabelColor,
-                          NSFontAttributeName: [NSFont systemFontOfSize:NSFont.systemFontSize] }];
-    textField.hidden = YES;
-    _textField = textField;
-    [self addSubview:textField];
+    let field = LWToolbarSearchField.new;
+    field.bezeled = NO;
+    field.drawsBackground = NO;
+    field.focusRingType = NSFocusRingTypeExterior;
+    field.font = [NSFont systemFontOfSize:NSFont.systemFontSize];
+    field.placeholderString = self.accessibilityLabel;
+    field.accessibilityLabel = self.accessibilityLabel;
+    field.hidden = YES;
+    _textField = field;
+    [self addSubview:field];
 
     self.widthConstraint = [self.widthAnchor constraintEqualToConstant:kLWToolbarItemHeight];
     [NSLayoutConstraint activateConstraints:@[
         self.widthConstraint,
         [self.heightAnchor constraintEqualToConstant:kLWToolbarItemHeight]
     ]];
-
-    [self rebuildSymbol];
-
     return self;
 }
 
-// MARK: - Opening and shutting
+// MARK: - Search interaction
 
 - (void)beginSearchInteraction {
     if (self.isOpen) {
@@ -157,8 +137,6 @@ static NSString *const kSearchSymbolName = @"waveform.badge.magnifyingglass";
         return;
     }
 
-    // The field comes in at the end rather than travelling with the animation: it has nowhere to sit
-    // whilst the pill is still a circle, and a view that is hidden cannot take the caret.
     @weakify(self);
     [self setOpen:YES animated:YES completion:^{
         @strongify(self);
@@ -174,81 +152,62 @@ static NSString *const kSearchSymbolName = @"waveform.badge.magnifyingglass";
 - (void)setOpen:(BOOL)open animated:(BOOL)animated completion:(void (^)(void))completion {
     if (_open == open) {
         if (completion) {
-            completion();
+            if (self.openingLink) {
+                self.openingCompletion = completion;
+            } else {
+                completion();
+            }
         }
         return;
     }
 
     _open = open;
-    [self updatePillOpacity];
-
-    // Shutting whilst it is still opening drops what was to happen once it had opened, which is the
-    // caret going into a field that is on its way off screen again.
     [self endOpening];
+    self.textField.hidden = YES;
+    self.state = NSControlStateValueOn;
 
-    if (!open) {
-        self.textField.hidden = YES;
-    }
-
-    let targetWidth = (open ? kToolbarSearchOpenWidth : kLWToolbarItemHeight);
-
-    if (!animated) {
-        self.widthConstraint.constant = targetWidth;
-        if (completion) {
+    if (!animated || NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion) {
+        self.widthConstraint.constant = (open ? kToolbarSearchOpenWidth : kLWToolbarItemHeight);
+        self.textField.hidden = !open;
+        self.state = (open ? NSControlStateValueOn : NSControlStateValueOff);
+        [self setNeedsLayout:YES];
+        if (completion)
             completion();
-        }
         return;
     }
 
-    if (open) {
-        [self beginOpeningWithCompletion:completion];
-        return;
-    }
-
-    @weakify(self);
-    [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
-        context.duration = kLWDepartureDuration;
-        context.timingFunction = LWDepartureCurve();
-
-        @strongify(self);
-        self.widthConstraint.animator.constant = targetWidth;
-
-    } completionHandler:completion];
-}
-
-// It opens on the same spring the player rises on, and for the same reason it cannot be handed to an
-// animator: what travels here is the width, and a constraint stops dead at its new value. So the
-// constant is stepped in time with the display instead.
-- (void)beginOpeningWithCompletion:(void (^)(void))completion {
     self.openingFromWidth = self.widthConstraint.constant;
     self.openingBegan = 0.0;
     self.openingCompletion = completion;
-
     self.openingLink = [self displayLinkWithTarget:self selector:@selector(stepOpening:)];
     [self.openingLink addToRunLoop:NSRunLoop.currentRunLoop forMode:NSRunLoopCommonModes];
 }
 
+// Both directions step the constraint per frame. The original arrival spring and departure curve
+// remain unchanged; a constraint animator cannot reliably provide intermediate toolbar widths.
 - (void)stepOpening:(CADisplayLink *)link {
     if (self.openingBegan == 0.0) {
         self.openingBegan = link.timestamp;
     }
-
     let elapsed = link.timestamp - self.openingBegan;
-    let settled = (elapsed >= kLWArrivalDuration);
-    let remainder = (settled ? 0.0 : LWArrivalRemainder(elapsed));
+    let duration = (self.isOpen ? kLWArrivalDuration : kLWDepartureDuration);
+    let settled = (elapsed >= duration);
+    let targetWidth = (self.isOpen ? kToolbarSearchOpenWidth : kLWToolbarItemHeight);
+    let remainder = (settled ? 0.0 : (self.isOpen ? LWArrivalRemainder(elapsed) : 1.0 - LWDepartureProgress(elapsed)));
+    self.widthConstraint.constant = targetWidth - (targetWidth - self.openingFromWidth) * remainder;
+    [self setNeedsLayout:YES];
+    [self.superview layoutSubtreeIfNeeded];
 
-    self.widthConstraint.constant = kToolbarSearchOpenWidth - ((kToolbarSearchOpenWidth - self.openingFromWidth) * remainder);
-
-    // The field comes in the moment the pill first has room for it, which is a good deal before the
-    // spring has stopped moving: what is left by then is the overshoot coming back, and text that
-    // rides that back in reads better than a caret arriving a third of a second after the click.
-    if (remainder <= 0.0 && self.openingCompletion) {
-        let completion = self.openingCompletion;
-        self.openingCompletion = nil;
-        completion();
+    if (self.isOpen && remainder <= 0.0) {
+        self.textField.hidden = NO;
+        if (self.openingCompletion) {
+            let completion = self.openingCompletion;
+            self.openingCompletion = nil;
+            completion();
+        }
     }
-
     if (settled) {
+        self.state = (self.isOpen ? NSControlStateValueOn : NSControlStateValueOff);
         [self endOpening];
     }
 }
@@ -259,122 +218,46 @@ static NSString *const kSearchSymbolName = @"waveform.badge.magnifyingglass";
     self.openingCompletion = nil;
 }
 
-// A symbol holds the colour it was made with, so it is built again whenever the appearance changes
-// rather than once and for all. Where its ink sits inside it is measured at the same time, because
-// that is what the drawing below centres and it costs a bitmap to find out.
-- (void)rebuildSymbol {
-    self.symbol = self.symbolView.image;
-    self.symbolInk = self.symbol.inkBounds;
-
-    [self setNeedsLayout:YES];
-    [self setNeedsDisplay:YES];
+- (void)viewDidMoveToWindow {
+    [super viewDidMoveToWindow];
+    if (!self.window) {
+        [self endOpening];
+        self.widthConstraint.constant = (self.isOpen ? kToolbarSearchOpenWidth : kLWToolbarItemHeight);
+        self.textField.hidden = !self.isOpen;
+        self.state = (self.isOpen ? NSControlStateValueOn : NSControlStateValueOff);
+    }
 }
 
-- (void)viewDidChangeEffectiveAppearance {
-    [super viewDidChangeEffectiveAppearance];
+// MARK: - Layout
 
-    [self rebuildSymbol];
+- (BOOL)showsInteractionFeedback {
+    return !self.isOpen && self.openingLink == nil;
 }
 
-- (void)mouseDown:(NSEvent *)event {
-    [self beginSearchInteraction];
-}
-
-// MARK: - Layout and drawing
-
-// The symbol sits in the middle of the button whilst it is one, and against the left edge once there
-// is a field beside it. In between it follows the width, so it slides across rather than jumping.
-//
-// What gets placed is the ink rather than the image around it. This symbol's ink stands a point higher
-// in its image than it does low, and centring the image therefore leaves a point more space under the
-// glyph than over it, which is enough to make a round button read as an egg.
 - (NSRect)symbolRect {
     let travel = kToolbarSearchOpenWidth - kLWToolbarItemHeight;
-    let progress = MIN(MAX((travel > 0.0 ? (NSWidth(self.bounds) - kLWToolbarItemHeight) / travel : 0.0), 0.0), 1.0);
-
+    let progress = MIN(MAX((NSWidth(self.bounds) - kLWToolbarItemHeight) / travel, 0.0), 1.0);
     let centredInkX = NSMidX(self.bounds);
     let insetInkX = NSMinX(self.bounds) + kSearchSymbolLeftInset + NSWidth(self.symbolInk) / 2;
-    let inkCentre = NSMakePoint(centredInkX + ((insetInkX - centredInkX) * progress), NSMidY(self.bounds));
-
-    return NSMakeRect(inkCentre.x - NSMidX(self.symbolInk),
-                      inkCentre.y - NSMidY(self.symbolInk),
-                      self.symbol.size.width,
-                      self.symbol.size.height);
+    let centreX = centredInkX + (insetInkX - centredInkX) * progress;
+    return NSMakeRect(centreX - NSMidX(self.symbolInk), NSMidY(self.bounds) - NSMidY(self.symbolInk),
+                      self.image.size.width, self.image.size.height);
 }
 
-// Where the ink ends, which is what the field beside it keeps its distance from.
-- (CGFloat)symbolInkMaxX {
-    return NSMinX(self.symbolRect) + NSMaxX(self.symbolInk);
-}
-
-// The field is given the height its line needs and no more, so centring the box centres the text. It
-// is laid out on every pass, which is what carries it along whilst the pill is still widening.
 - (void)layout {
     [super layout];
-
-    let radius = NSHeight(self.bounds) / 2;
-    self.pill.frame = self.bounds;
-    self.pill.cornerRadius = radius;
-    self.hoverPill.frame = self.bounds;
-    self.hoverPill.cornerRadius = radius;
-    self.symbolView.frame = self.symbolRect;
-
-    // Still wider than a button means it is on its way in or out, and the surface travels with it.
-    // Hidden the moment the field gave up the caret, it would vanish whilst the symbol slid back alone.
-    let travelling = (NSWidth(self.bounds) > kLWToolbarItemHeight + 0.5);
-    self.pill.hidden = !(self.isOpen || travelling);
-    self.hoverPill.hidden = (self.isOpen || travelling || !self.isMouseHovered);
-
     let lineHeight = ceil(self.textField.font.ascender - self.textField.font.descender + self.textField.font.leading);
-    let originX = self.symbolInkMaxX + kSearchTextGap;
-    let maxX = NSMaxX(self.bounds) - kSearchSymbolLeftInset;
-
-    self.textField.frame = NSMakeRect(originX,
-                                      NSMidY(self.bounds) - lineHeight / 2,
-                                      MAX(0.0, maxX - originX),
-                                      lineHeight);
-}
-
-// The same pill the filter draws, at the same height, so the two read as one row of controls.
-// The same surface the filter stands on, under the same rule: a control shows it whilst it is showing
-// something rather than offering it. Open, it is showing a search; shut, it is a button, and a button
-// answers the pointer rather than standing there as though it had been chosen.
-// Which surface shows is decided whilst laying out rather than here, because the control is still
-// narrowing when it is no longer open and the surface has to narrow with it.
-- (void)updatePillOpacity {
-    [self setNeedsLayout:YES];
-}
-
-// MARK: - Following the pointer
-
-- (void)updateTrackingAreas {
-    [super updateTrackingAreas];
-
-    if (self.tracker) {
-        [self removeTrackingArea:self.tracker];
-    }
-
-    self.tracker = [[NSTrackingArea alloc] initWithRect:NSZeroRect
-                                                options:(NSTrackingActiveInKeyWindow | NSTrackingMouseEnteredAndExited | NSTrackingInVisibleRect)
-                                                  owner:self
-                                               userInfo:nil];
-    [self addTrackingArea:self.tracker];
-}
-
-- (void)mouseEntered:(NSEvent *)event {
-    self.mouseHovered = YES;
-    [self updatePillOpacity];
-}
-
-- (void)mouseExited:(NSEvent *)event {
-    self.mouseHovered = NO;
-    [self updatePillOpacity];
+    let originX = NSMinX(self.symbolRect) + NSMaxX(self.symbolInk) + kSearchTextGap;
+    self.textField.frame = NSMakeRect(originX, NSMidY(self.bounds) - lineHeight / 2,
+                                      MAX(0.0, NSMaxX(self.bounds) - kSearchSymbolLeftInset - originX), lineHeight);
+    [self.textField noteFocusRingMaskChanged];
+    [self setNeedsDisplay:YES];
 }
 
 @end
 
-
-@interface LWApplicationViewController () <NSPopoverDelegate, NSToolbarDelegate, NSMenuItemValidation, NSTextFieldDelegate, LWUserInfoViewDelegate>
+@interface LWApplicationViewController () <NSPopoverDelegate, NSToolbarDelegate, NSMenuItemValidation,
+                                           NSTextFieldDelegate, LWUserInfoViewDelegate>
 @property (nonatomic, strong) LWPlayerViewController *playerViewController;
 @property (nonatomic, assign, getter=isPlayerBarVisible) BOOL playerBarVisible;
 @property (nonatomic, strong) NSLayoutConstraint *playerViewBottomConstraint;
@@ -387,7 +270,7 @@ static NSString *const kSearchSymbolName = @"waveform.badge.magnifyingglass";
 @property (nonatomic, readonly) LWLoginLogoutButton *authenticateButton;
 @property (nonatomic, readonly) LWLoginLogoutButtonAction authenticateButtonLoggedOutStateAction;
 @property (nonatomic, readonly) LWLoginLogoutButtonAction authenticateButtonLoggedInStateAction;
-@property (nonatomic, strong) LWSegmentedControl *channelFilterControl;
+@property (nonatomic, strong) NSSegmentedControl *channelFilterControl;
 @property (nonatomic, strong) LWToolbarSearchControl *searchControl;
 
 @property (nonatomic, strong) NSPopover *userInfoPopover;
@@ -575,52 +458,54 @@ static NSString *const kSearchSymbolName = @"waveform.badge.magnifyingglass";
 
 // The segments stand in the order the criteria are numbered, so one is the other's index and no table
 // is needed to get from a segment to what it filters by.
-- (LWSegmentedControl *)channelFilterControl {
+- (NSSegmentedControl *)channelFilterControl {
     if (_channelFilterControl) {
         return _channelFilterControl;
     }
 
-    let all = [LWSegmentedControlSegment segmentWithSymbolName:@"square.grid.3x3.topleft.filled"
-                                                          label:NSLocalizedString(@"All", @"Toolbar label, every podcast")];
-
-    // A thumb rather than a star, because that is what following is drawn as everywhere else: on a
-    // followed cover, on the button that stops following, and where nothing is followed yet.
-    let subscribed = [LWSegmentedControlSegment segmentWithSymbolName:@"hand.thumbsup.fill"
-                                                                 label:NSLocalizedString(@"Subscribed", @"Toolbar label, the podcasts this account follows")];
-    subscribed.enabled = PFUser.currentUser.hasSubscribedChannels;
-
-    @weakify(self);
-    _channelFilterControl = [[LWSegmentedControl alloc] initWithSegments:@[ all, subscribed ]];
-    [_channelFilterControl setSelectedIndex:LWChannelManager.sharedManager.channelFilterCriteria animated:NO];
-    _channelFilterControl.selectionHandler = ^(NSInteger selectedIndex) {
-        @strongify(self);
-        [self applyChannelFilterCriteria:(LWChannelFilterCriteria)selectedIndex];
-    };
+    let allLabel = NSLocalizedString(@"All", @"Toolbar label, every podcast");
+    let subscribedLabel = NSLocalizedString(@"Subscribed", @"Toolbar label, the podcasts this account follows");
+    _channelFilterControl = [NSSegmentedControl segmentedControlWithImages:@[
+        [NSImage toolbarSymbolNamed:@"square.grid.3x3.topleft.filled" description:allLabel],
+        [NSImage toolbarSymbolNamed:@"hand.thumbsup.fill" description:subscribedLabel]
+    ]
+                                                              trackingMode:NSSegmentSwitchTrackingSelectOne
+                                                                    target:self
+                                                                    action:@selector(selectChannelFilter:)];
+    [_channelFilterControl setToolTip:allLabel forSegment:LWChannelFilterCriteriaAvailable];
+    [_channelFilterControl setToolTip:subscribedLabel forSegment:LWChannelFilterCriteriaSubscribed];
+    for (NSInteger index = 0; index < _channelFilterControl.segmentCount; index++) {
+        [_channelFilterControl setImageScaling:NSImageScaleNone forSegment:index];
+        [_channelFilterControl setWidth:kChannelFilterSegmentWidth forSegment:index];
+    }
+    // Account availability and the saved selection are applied in viewWillAppear/viewDidAppear.
+    [_channelFilterControl setEnabled:NO forSegment:LWChannelFilterCriteriaSubscribed];
+    _channelFilterControl.selectedSegment = LWChannelFilterCriteriaAvailable;
 
     return _channelFilterControl;
 }
 
 - (void)setChannelFilterCriteria:(LWChannelFilterCriteria)criteria enabled:(BOOL)enabled {
-    if (criteria >= (LWChannelFilterCriteria)self.channelFilterControl.segments.count) {
+    if (criteria < 0 || criteria >= self.channelFilterControl.segmentCount) {
         return;
     }
 
-    self.channelFilterControl.segments[criteria].enabled = enabled;
-    [self.channelFilterControl setNeedsDisplay:YES];
+    [self.channelFilterControl setEnabled:enabled forSegment:criteria];
 }
 
 - (void)showChannelFilterCriteriaAsSelected:(LWChannelFilterCriteria)criteria {
-    [self.channelFilterControl setSelectedIndex:criteria animated:YES];
+    let control = self.channelFilterControl;
+    if (criteria < 0 || criteria >= control.segmentCount || ![control isEnabledForSegment:criteria]) {
+        return;
+    }
+    control.selectedSegment = criteria;
 }
 
 - (LWToolbarSearchControl *)searchControl {
-    if (_searchControl) {
-        return _searchControl;
+    if (!_searchControl) {
+        _searchControl = LWToolbarSearchControl.new;
+        _searchControl.textField.delegate = self;
     }
-
-    _searchControl = LWToolbarSearchControl.new;
-    _searchControl.textField.delegate = self;
-
     return _searchControl;
 }
 
@@ -630,6 +515,7 @@ static NSString *const kSearchSymbolName = @"waveform.badge.magnifyingglass";
         kLWChannelFilterIdentifier,
         NSToolbarFlexibleSpaceItemIdentifier,
         kLWToolbarSearchFieldIdentifier,
+        NSToolbarSpaceItemIdentifier,
         kLWToolbarLoginButtonIdentifier,
     ];
 }
@@ -700,10 +586,8 @@ static NSString *const kSignedOutAvatarSymbolName = @"person.crop.circle.badge.q
 
 // The fetch wants an image to fall back on, and it is only ever compared against what comes back.
 - (NSImage *)toolbarAvatarPlaceholder {
-    return [NSImage hierarchicalSymbolNamed:kSignedInAvatarSymbolName
-                                  inkHeight:kLWToolbarSymbolInkHeight
-                                      color:NSColor.secondaryLabelColor
-                                description:NSLocalizedString(@"Account", @"Toolbar avatar")];
+    return [NSImage toolbarSymbolNamed:kSignedInAvatarSymbolName
+                           description:NSLocalizedString(@"Account", @"Toolbar avatar")];
 }
 
 - (LWLoginLogoutButtonAction)authenticateButtonLoggedOutStateAction {
@@ -879,7 +763,7 @@ static NSString *const kSignedOutAvatarSymbolName = @"person.crop.circle.badge.q
     [self.searchControl beginSearchInteraction];
 }
 
-// Empties the field, puts the grid back and shuts the pill. The term has to be cleared here, because
+// Empties the field, puts the grid back and ends the search. The term has to be cleared here, because
 // emptying the field in code is not an edit and never reaches -controlTextDidChange:.
 - (void)dismissSearchField {
     self.searchControl.textField.stringValue = @"";
@@ -921,6 +805,13 @@ static NSString *const kSignedOutAvatarSymbolName = @"person.crop.circle.badge.q
 }
 
 // MARK: - Actions
+
+- (void)selectChannelFilter:(NSSegmentedControl *)sender {
+    let selected = sender.selectedSegment;
+    if (selected >= 0 && [sender isEnabledForSegment:selected]) {
+        [self applyChannelFilterCriteria:(LWChannelFilterCriteria)selected];
+    }
+}
 
 - (void)applyChannelFilterCriteria:(LWChannelFilterCriteria)filterCriteria {
     let channelManager = LWChannelManager.sharedManager;
@@ -970,16 +861,18 @@ static NSString *const kSignedOutAvatarSymbolName = @"person.crop.circle.badge.q
 - (NSToolbarItem *)toolbar:(NSToolbar *)toolbar itemForItemIdentifier:(NSString *)itemIdentifier willBeInsertedIntoToolbar:(BOOL)flag {
     let toolbarItem = [[NSToolbarItem alloc] initWithItemIdentifier:itemIdentifier];
 
-    if ([itemIdentifier isEqualToString:kLWChannelFilterIdentifier]) {
-        toolbarItem.view = self.channelFilterControl;
-    }
-    else if ([itemIdentifier isEqualToString:kLWToolbarSearchFieldIdentifier]) {
+    if ([itemIdentifier isEqualToString:kLWToolbarSearchFieldIdentifier]) {
         toolbarItem.view = self.searchControl;
-    }
-    else if ([itemIdentifier isEqualToString:kLWToolbarLoginButtonIdentifier]) {
+    } else if ([itemIdentifier isEqualToString:kLWChannelFilterIdentifier]) {
+        toolbarItem.view = self.channelFilterControl;
+    } else if ([itemIdentifier isEqualToString:kLWToolbarLoginButtonIdentifier]) {
         toolbarItem.view = self.authenticateButton;
     }
 
+    // Keep the buttons flat, including on systems that add toolbar glass by default.
+    if ([toolbarItem.view isKindOfClass:NSButton.class]) {
+        toolbarItem.bordered = NO;
+    }
     return toolbarItem;
 }
 

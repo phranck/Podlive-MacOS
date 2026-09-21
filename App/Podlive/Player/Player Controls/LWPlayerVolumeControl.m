@@ -4,120 +4,97 @@
 //
 
 #import "LWPlayerVolumeControl.h"
-#import "LWPlayerTint.h"
-#import "NSColor+Podlive.h"
-#import "NSImage+Tools.h"
-#import "NSView+Podlive.h"
+#import "LWPlayerVolumePopoverController.h"
 
-static const CGFloat kLWPlayerVolumeSliderIconEdgeLength = 18.0;
+// The button, and only the button. It does not say how loud anything is: the popover it opens does
+// that, with a knob and a number, and a third answer in the row would be one more thing to keep in
+// step for no gain. A circle symbol, like the stop and play buttons beside it.
+static NSString *const kLWPlayerVolumeSymbolName = @"speaker.wave.2.circle";
 
 @interface LWPlayerVolumeControl ()
-@property (nonatomic, strong) NSImageView *volumeLowIcon;
-@property (nonatomic, strong) NSImageView *volumeHighIcon;
-@property (nonatomic, strong) NSImage *volumeLowSourceImage;
-@property (nonatomic, strong) NSImage *volumeHighSourceImage;
-@property (nonatomic, strong) id volumeSliderObserver;
+// Built when it is first asked for. A popover that is never opened costs nothing.
+@property (nonatomic, strong) NSPopover *popover;
+@property (nonatomic, strong) LWPlayerVolumePopoverController *popoverController;
 @end
 
 @implementation LWPlayerVolumeControl
 
-- (instancetype)init {
-    self = [super init];
-    if (!self) return nil;
++ (instancetype)buttonWithSize:(NSSize)buttonSize actionHandler:(LWButtonAction)actionHandler {
+    let button = (LWPlayerVolumeControl *)[super buttonWithSize:buttonSize actionHandler:nil];
+    button.style = LWBaseButtonStyleRound;
 
-    self.translatesAutoresizingMaskIntoConstraints = NO;
-    self.wantsLayer = YES;
-    self.frame = NSMakeRect(0, 0, 110.0, kLWPlayerVolumeSliderIconEdgeLength+2);
+    // The click always does the same thing, so the button brings its own action rather than taking
+    // one. Weakly held, because the button owns the block that would otherwise own it back.
+    @weakify(button);
+    button.actionHandler = ^(__kindof LWBaseButton *sender) {
+        @strongify(button);
+        [button togglePopover];
+    };
 
-    [self setupUI];
-    [self setupNotifications];
-
-    return self;
+    return button;
 }
 
-- (void)dealloc {
-    if (self.volumeSliderObserver) {
-        [NSNotificationCenter.defaultCenter removeObserver:self.volumeSliderObserver];
+// MARK: - Custom Accessors
+
+- (void)setVolume:(float)volume {
+    [self setVolume:volume animated:NO];
+}
+
+- (void)setVolume:(float)volume animated:(BOOL)animated {
+    _volume = MIN(MAX(volume, 0.0f), 1.0f);
+
+    // Nothing in the row shows the level, so an animation is only worth running whilst the popover is
+    // open and there is a knob to move.
+    if (animated && self.popover.isShown) {
+        [self.popoverController setVolume:_volume animated:YES];
+        return;
     }
+
+    self.popoverController.volume = _volume;
 }
 
-- (void)setupUI {
-    let iconSize = NSMakeSize(kLWPlayerVolumeSliderIconEdgeLength, kLWPlayerVolumeSliderIconEdgeLength);
-    _volumeLowSourceImage  = [NSImage imageNamed:@"player-volume-low" sizedTo:iconSize];
-    _volumeHighSourceImage = [NSImage imageNamed:@"player-volume-high" sizedTo:iconSize];
+// MARK: - Popover
 
-    _volumeLowIcon = [NSImageView imageViewWithImage:[_volumeLowSourceImage imageTintedWithColor:NSColor.lightGrayColor]];
-    _volumeLowIcon.translatesAutoresizingMaskIntoConstraints = NO;
-    _volumeLowIcon.wantsLayer = YES;
-    _volumeLowIcon.backgroundColor = [NSColor clearColor];
-    [self addSubview:_volumeLowIcon];
+- (void)togglePopover {
+    if (self.popover.isShown) {
+        [self.popover close];
+        return;
+    }
 
-    _volumeHighIcon = [NSImageView imageViewWithImage:[_volumeHighSourceImage imageTintedWithColor:NSColor.lightGrayColor]];
-    _volumeHighIcon.translatesAutoresizingMaskIntoConstraints = NO;
-    _volumeHighIcon.wantsLayer = YES;
-    _volumeHighIcon.backgroundColor = [NSColor clearColor];
-    [self addSubview:_volumeHighIcon];
-
-    _slider = LWPlayerVolumeSlider.new;
-    _slider.controlSize = NSControlSizeSmall;
-    [self addSubview:_slider];
+    [self showPopover];
 }
 
-// Both the slider notification and -drawRect: need the icons in the tint that matches the current
-// volume. Tinting what is already on screen would stack one tint on the next, so both start from the
-// untinted source image.
-- (void)updateIconTintForVolume:(float)volume {
-    let foregroundColor = LWPlayerTint.sharedTint.foregroundColor;
+- (void)showPopover {
+    if (!self.popover) {
+        _popoverController = LWPlayerVolumePopoverController.new;
 
-    self.volumeLowIcon.image  = [self.volumeLowSourceImage imageTintedWithColor:[foregroundColor colorWithAlphaComponent:1 - volume]];
-    self.volumeHighIcon.image = [self.volumeHighSourceImage imageTintedWithColor:[foregroundColor colorWithAlphaComponent:volume]];
+        @weakify(self);
+        _popoverController.volumeChangeHandler = ^(float volume) {
+            @strongify(self);
+            self->_volume = volume;
+
+            if (self.volumeChangeHandler) {
+                self.volumeChangeHandler(volume);
+            }
+        };
+
+        _popover = NSPopover.new;
+        _popover.contentViewController = _popoverController;
+        // Transient, so it closes the way a popover closes: by clicking elsewhere or pressing escape.
+        _popover.behavior = NSPopoverBehaviorTransient;
+    }
+
+    self.popoverController.volume = self.volume;
+
+    // Above the button. AppKit's coordinate system is not flipped, so the maximum-y edge is the top
+    // one, and NSPopover moves itself to another edge when there is not enough room on this one.
+    [self.popover showRelativeToRect:self.bounds ofView:self preferredEdge:NSMaxYEdge];
 }
 
-- (void)setupNotifications {
-    let nc = NSNotificationCenter.defaultCenter;
-    let mainQueue = NSOperationQueue.mainQueue;
-
-    @weakify(self);
-    self.volumeSliderObserver = [nc addObserverForName:LWPlayerVolumeSliderActionNotification object:nil queue:mainQueue usingBlock:^(NSNotification *note) {
-        @strongify(self);
-        let slider = (LWPlayerVolumeSlider *)note.object;
-        [self updateIconTintForVolume:slider.floatValue];
-    }];
-}
-
-// MARK: - Auto Layout
-
-- (void)updateConstraints {
-    [NSLayoutConstraint activateConstraints:@[
-        [self.volumeLowIcon.centerYAnchor constraintEqualToAnchor:self.volumeLowIcon.superview.centerYAnchor],
-        [self.volumeLowIcon.leftAnchor constraintEqualToAnchor:self.volumeLowIcon.superview.leftAnchor],
-        [self.volumeLowIcon.widthAnchor constraintEqualToConstant:self.volumeLowIcon.image.size.width],
-        [self.volumeLowIcon.heightAnchor constraintEqualToAnchor:self.volumeLowIcon.widthAnchor],
-
-        [self.volumeHighIcon.centerYAnchor constraintEqualToAnchor:self.volumeHighIcon.superview.centerYAnchor],
-        [self.volumeHighIcon.rightAnchor constraintEqualToAnchor:self.volumeHighIcon.superview.rightAnchor],
-        [self.volumeHighIcon.widthAnchor constraintEqualToConstant:self.volumeHighIcon.image.size.width],
-        [self.volumeHighIcon.heightAnchor constraintEqualToAnchor:self.volumeHighIcon.widthAnchor],
-
-        [self.slider.topAnchor constraintEqualToAnchor:self.slider.superview.topAnchor],
-        [self.slider.bottomAnchor constraintEqualToAnchor:self.slider.superview.bottomAnchor],
-        [self.slider.leftAnchor constraintEqualToAnchor:self.volumeLowIcon.rightAnchor constant:kInnerEdgeMargin/2],
-        [self.slider.rightAnchor constraintEqualToAnchor:self.volumeHighIcon.leftAnchor constant:-kInnerEdgeMargin/2],
-    ]];
-
-    [super updateConstraints];
-}
+// MARK: - Drawing
 
 - (void)drawRect:(NSRect)dirtyRect {
-    [super drawRect:dirtyRect];
-
-    // The groove is the same colour faintly and the part up to the knob carries it at full strength,
-    // so the level reads at a glance and the slider still belongs to the row it sits in.
-    let tint = LWPlayerTint.sharedTint;
-    self.slider.trackColor = tint.trackColor;
-    self.slider.filledTrackColor = tint.foregroundColor;
-
-    [self updateIconTintForVolume:self.slider.floatValue];
+    [self drawSymbolNamed:kLWPlayerVolumeSymbolName description:NSLocalizedString(@"Volume", @"Player button")];
 }
 
 @end

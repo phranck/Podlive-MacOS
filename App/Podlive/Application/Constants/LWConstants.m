@@ -5,15 +5,6 @@
 
 #import "LWConstants.h"
 
-typedef NS_ENUM(NSInteger, LWBackendType) {
-    LWBackendTypeTest = 0,
-    LWBackendTypeProduction = 1
-};
-
-static NSString *const LWParseApplicationId = @"ParseApplicationId";
-static NSString *const LWParseClientKey     = @"ParseClientKey";
-static NSString *const LWParseServerUrl     = @"ParseServerUrl";
-
 // A squircle keeps this share of its shorter edge as its corner, which is close to what macOS uses for
 // an application icon and reads the same whatever size it is drawn at.
 
@@ -25,55 +16,6 @@ NSString *const LWDidChangePlayerTintSettingNotification = @"LWDidChangePlayerTi
 
 
 @implementation LWConstants
-
-// MARK: - Parse Data
-
-+ (NSString *)parseApplicationId {
-    return [self currentBackendValueForKey:LWParseApplicationId];
-}
-
-+ (NSString *)parseClientKey {
-    return [self currentBackendValueForKey:LWParseClientKey];
-}
-
-+ (NSString *)parseServerUrl {
-    return [self currentBackendValueForKey:LWParseServerUrl];
-}
-
-// Which half of Parse.plist the app talks to is a build-time decision, so the switch lives here once
-// rather than in every accessor above.
-+ (NSString *)currentBackendValueForKey:(NSString *)key {
-#if TESTSERVER
-    return [self valueForBackendType:LWBackendTypeTest withKey:key];
-#else
-    return [self valueForBackendType:LWBackendTypeProduction withKey:key];
-#endif
-}
-
-+ (NSString *)valueForBackendType:(LWBackendType)backendType withKey:(NSString *)key {
-    let parsePlist = [NSBundle.mainBundle pathForResource:@"Parse" ofType:@"plist"];
-    if (!parsePlist) {
-        LWLogError(@"Parse.plist is missing from the bundle");
-        return nil;
-    }
-
-    // Parse.plist ships with the app and is the only source of the server credentials, so a wrong
-    // shape here means the app cannot talk to anything. It is worth saying so rather than raising an
-    // out-of-bounds exception at launch.
-    let parseArray = [NSArray arrayWithContentsOfFile:parsePlist];
-    if (backendType >= (LWBackendType)parseArray.count) {
-        LWLogError(@"Parse.plist has no entry at index %ld", (long)backendType);
-        return nil;
-    }
-
-    id backendEntry = parseArray[backendType];
-    if (![backendEntry isKindOfClass:NSDictionary.class]) {
-        LWLogError(@"Parse.plist entry at index %ld is not a dictionary", (long)backendType);
-        return nil;
-    }
-
-    return ((NSDictionary *)backendEntry)[key];
-}
 
 @end
 
@@ -89,8 +31,17 @@ const CGFloat kInnerEdgeDoubleMargin = kInnerEdgeMargin * 2;
 #define kGridItemBadgeRingWidth         4.0
 #define kGridItemBadgeOverhang          (1.5 * kGridItemBadgeRingWidth)
 
+// How far the shadow under a cover reaches past it, which is its blur plus how far it is dropped.
+#define kCoverShadowRadius               4.0
+#define kCoverShadowDrop                 1.0
+#define kCoverShadowReach                (kCoverShadowRadius + kCoverShadowDrop)
+
+// How far anything leans out past a cover, which is whichever of the two reaches further. A ternary
+// rather than MAX, which is a statement expression and cannot initialise a constant at file scope.
+#define kGridItemLeanOut                 (kGridItemBadgeOverhang > kCoverShadowReach ? kGridItemBadgeOverhang : kCoverShadowReach)
+
 const CGFloat kLWGridEdgePadding    = kGridEdgePadding;
-const CGFloat kLWGridClipInset      = kGridEdgePadding - kGridItemBadgeOverhang;
+const CGFloat kLWGridClipInset      = kGridEdgePadding - kGridItemLeanOut;
 const CGFloat kLWCornerRadius       = kWindowCornerRadiusOnTwentySeven - kGridEdgePadding;
 
 // AppKit answers for itself from macOS 27. The two figures below are for the versions that cannot be
@@ -335,17 +286,27 @@ CAKeyframeAnimation *LWPopAnimation(NSSize size, BOOL appearing) {
 }
 
 const CGFloat kLWToolbarSymbolPointSize = 16.0;
-const CGFloat kLWToolbarItemHeight        = 34.0;
-const CGFloat kLWToolbarSymbolInkHeight   = 22.0;
-const CGFloat kLWSubscribeSymbolPointSize = 32.0;
-const CGFloat kLWSubscribeOutlineWidth    = 2.0;
-const CGFloat kLWSubscribeBadgePointSize  = 22.0;
+// AppKit's unified toolbar bezel is 36 pt tall. Match its width to avoid a vertical capsule.
+const CGFloat kLWToolbarItemHeight = 36.0;
+const CGFloat kLWToolbarSymbolInkHeight = 14.0;
+const CGFloat kLWGridItemBadgeOutlineWidth    = 2.0;
 const CGFloat kLWGridItemBadgeRingWidth  = kGridItemBadgeRingWidth;
 const CGFloat kLWGridItemBadgeOverhang   = kGridItemBadgeOverhang;
 
-const CGFloat kLWStateBadgeFontSize          = 11.0;
+const CGFloat kLWCoverShadowRadius  = kCoverShadowRadius;
+const CGFloat kLWCoverShadowDrop    = kCoverShadowDrop;
+const CGFloat kLWCoverShadowOpacity = 0.22;
+
+const CGFloat kLWGridItemBadgeGap       = 4.0;
+const CGFloat kLWBadgeShapeHeight       = 26.0;
+const CGFloat kLWBadgeSymbolPointSize   = 16.0;
+
+// The button keeps the mark it always had: the circle the .circle.fill symbol drew at 32 points, which
+// measures 38. Its glyph sits on it in the same proportion the badge on the corner uses.
+const CGFloat kLWSubscribeButtonDiameter       = 38.0;
+const CGFloat kLWSubscribeButtonGlyphPointSize = 38.0 * (16.0 / 26.0);
+const CGFloat kLWStateBadgeFontSize          = 13.0;
 const CGFloat kLWStateBadgePaddingHorizontal = 8.0;
-const CGFloat kLWStateBadgePaddingVertical   = 3.0;
 
 
 
@@ -393,6 +354,8 @@ NSString *const kUserInfoPlayingChannelKey                 = @"playingChannel";
 NSString *const kUserInfoReplacedChannelKey                = @"replacedChannel";
 
 NSString *const kUserInfoChannelIdKey                      = @"channelId";
+// The same name the silent push gives it, so one key means one thing on both routes.
+NSString *const kUserInfoChannelStateKey                   = @"newState";
 NSString *const kUserInfoListenerCountKey                  = @"listenerCount";
 NSString *const kUserInfoFollowerCountKey                  = @"followerCount";
 
@@ -401,4 +364,3 @@ NSString *const kUserInfoFollowerCountKey                  = @"followerCount";
 NSString *const kLWChannelFilterIdentifier      = @"ChannelFilterIdentifier";
 NSString *const kLWToolbarSearchFieldIdentifier = @"ToolbarSearchFieldIdentifier";
 NSString *const kLWToolbarLoginButtonIdentifier = @"ToolbarLoginButtonIdentifier";
-

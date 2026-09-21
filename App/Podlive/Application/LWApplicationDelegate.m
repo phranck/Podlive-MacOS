@@ -6,6 +6,7 @@
 @import CoreServices;
 @import UserNotifications;
 
+#import "LWBackendSwitch.h"
 #import "LWApplicationDelegate.h"
 #import "LWChannelGridFlowLayout.h"
 #import "LWImageCache.h"
@@ -13,6 +14,7 @@
 #import "LWPlayerView.h"
 #import "LWApplicationViewController.h"
 #import "LWNotificationCoordinator.h"
+#import "LWLiveAnnouncer.h"
 #import "LWNotificationSound.h"
 #import "LWStatusItemController.h"
 #import "LWChannel.h"
@@ -28,6 +30,56 @@
 
 // How long the app waits for Parse to finish its closing saves before it quits regardless.
 static const NSTimeInterval kTerminationTimeout = 3.0;
+
+// The site whose links Podlive opens, and the path below which they carry a channel identifier.
+static NSString *const kShareLinkHosts[] = { @"playable.at", @"www.playable.at" };
+static NSString *const kShareLinkChannelPathComponent = @"live";
+
+// The longest identifier accepted from a link. Parse object identifiers are ten characters, so this
+// is not a description of the format. It stops an arbitrarily long string reaching a lookup.
+static const NSUInteger kShareLinkMaximumChannelIdLength = 64;
+
+// Reads the channel identifier out of a shared playable.at link.
+//
+// The rules this follows are written down once, in the Playable repository under
+// packages/contracts, because the site mints these links and the apps read them. This is the
+// recognition half of that scheme and nothing more: Podlive never builds a readable link and never
+// resolves a name, so the part it repeats is small and the part it does not is where the rules would
+// otherwise drift.
+//
+// Returns nil for anything else, including a readable link, a deeper path and an identifier carrying
+// a character no identifier has. A link that is not understood is left to the browser.
+static NSString *_Nullable LWChannelIdFromShareURL(NSURL *_Nullable url) {
+    if (!url) return nil;
+
+    if (![url.scheme isEqualToString:@"https"]) return nil;
+
+    var hostIsOurs = NO;
+    for (NSUInteger index = 0; index < sizeof(kShareLinkHosts) / sizeof(kShareLinkHosts[0]); index++) {
+        if ([url.host caseInsensitiveCompare:kShareLinkHosts[index]] == NSOrderedSame) {
+            hostIsOurs = YES;
+            break;
+        }
+    }
+    if (!hostIsOurs) return nil;
+
+    // pathComponents leads with "/" for an absolute path, so a channel link has exactly three.
+    let components = url.pathComponents;
+    if (components.count != 3) return nil;
+    if (![components[1] isEqualToString:kShareLinkChannelPathComponent]) return nil;
+
+    let channelId = components[2];
+    if (channelId.length == 0 || channelId.length > kShareLinkMaximumChannelIdLength) return nil;
+
+    NSMutableCharacterSet *const allowed = [NSCharacterSet.alphanumericCharacterSet mutableCopy];
+    [allowed addCharactersInString:@"_-"];
+    if ([channelId rangeOfCharacterFromSet:allowed.invertedSet].location != NSNotFound) return nil;
+
+    // An identifier starts with a letter or a digit, so a leading hyphen cannot arrive as one.
+    if (![NSCharacterSet.alphanumericCharacterSet characterIsMember:[channelId characterAtIndex:0]]) return nil;
+
+    return channelId;
+}
 
 @interface LWApplicationDelegate () <UNUserNotificationCenterDelegate>
 @property (nonatomic, strong) NSWindow *window;
@@ -164,6 +216,9 @@ static void LWShowThenAnnounce(NSWindow *window, NSString *state) {
     [LWUserManager.sharedManager startListening];
     [LWChannelManager.sharedManager startListening];
 
+    // After the channel manager, because it announces off what the manager has loaded.
+    [LWLiveAnnouncer.sharedAnnouncer startListening];
+
     // The silent pushes stay subscribed for now so the two can be compared whilst LiveQuery is on
     // trial. Both routes end in the same notifications, so a duplicate costs one extra refresh.
     [PFPush subscribeToChannelInBackground:LWParseRealtimeNotifications];
@@ -211,7 +266,7 @@ static void LWShowThenAnnounce(NSWindow *window, NSString *state) {
     }
 
     fprintf(stdout, "LWSHOT-INFO server %s channels %lu live %lu\n",
-            LWConstants.parseServerUrl.UTF8String,
+            LWBackendSwitch.serverUrl.UTF8String,
             (unsigned long)[LWChannelManager.sharedManager channelsForCurrentFilterCriteria].count,
             (unsigned long)LWChannelManager.sharedManager.liveChannels.count);
     fflush(stdout);
@@ -538,9 +593,13 @@ static NSString *const kShotDetailPodcastName = @"Der Weisheit";
  the whole of it: whilst Podlive runs, which for something living in the menu bar is nearly always, a
  podcast going live sounds the way its listener chose.
 
- Two things stop it. A payload that does name a sound is one macOS is already sounding, and a second
- sound over it is what this is called to avoid. Podlive's notification sound switched off in System
- Settings is a request for silence, and swapping one sound for another is not a way round it.
+ This is the notification the backend sends, which reaches only somebody following that podcast, so
+ the sound is the one chosen for those. A podcast nobody here follows is LWLiveAnnouncer's business.
+
+ Three things stop it. A payload that does name a sound is one macOS is already sounding, and a second
+ sound over it is what this is called to avoid. The setting for followed podcasts may ask for the
+ notification without one. And Podlive's notification sound switched off in System Settings is a
+ request for silence, which swapping one sound for another is not a way round.
 
  Issue #16 holds the measurements.
  */
@@ -553,6 +612,14 @@ static NSString *const kShotDetailPodcastName = @"Der Weisheit";
     }
 
     if (aps[kRemoteNotificationSoundKey]) {
+        return;
+    }
+
+    [self playSoundForFollowedPodcast];
+}
+
+- (void)playSoundForFollowedPodcast {
+    if (NSUserDefaults.standardUserDefaults.followedLiveAnnouncement != LWLiveAnnouncementWithSound) {
         return;
     }
 
@@ -569,7 +636,7 @@ static NSString *const kShotDetailPodcastName = @"Der Weisheit";
 
 - (void)playChosenSound {
     dispatch_async(dispatch_get_main_queue(), ^{
-        [LWNotificationSound.selectedSound play];
+        [[LWNotificationSound selectedSoundForScope:LWLiveAnnouncementScopeFollowed] play];
     });
 }
 
@@ -593,7 +660,12 @@ static NSString *const kShotDetailPodcastName = @"Der Weisheit";
     [UNUserNotificationCenter.currentNotificationCenter getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings) {
         @strongify(self);
 
-        if (settings.soundSetting == UNNotificationSettingEnabled) {
+        // What LWLiveAnnouncer made has already sounded for itself, and sounding it again here would
+        // play two at once whilst Podlive is in front.
+        let madeHere = (notification.request.trigger == nil);
+
+        if (!madeHere && settings.soundSetting == UNNotificationSettingEnabled
+            && NSUserDefaults.standardUserDefaults.followedLiveAnnouncement == LWLiveAnnouncementWithSound) {
             [self playChosenSound];
         }
 
@@ -613,8 +685,7 @@ didReceiveNotificationResponse:(UNNotificationResponse *)response
 }
 
 // Clicking the notification is a request to listen, so the window comes up and the podcast starts on
-// its own. The click may be what launched the app, in which case no channel is loaded yet and the
-// manager fetches the list before it can answer.
+// its own.
 - (void)playChannelNamedInNotificationUserInfo:(NSDictionary<NSString *, id> *)userInfo {
     let payload = (NSDictionary<NSString *, id> *)userInfo[kRemoteNotificationPayloadKey];
     let channelId = (NSString *)payload[kUserInfoChannelIdKey];
@@ -623,17 +694,56 @@ didReceiveNotificationResponse:(UNNotificationResponse *)response
         return;
     }
 
+    [self bringUpAndPlayChannelWithId:channelId source:@"notification"];
+}
+
+// Brings Podlive up and starts the named podcast.
+//
+// Shared by the two ways somebody asks to listen to something specific: clicking a notification, and
+// opening a share link. Either may be what launched the app, in which case no channel is loaded yet
+// and the manager fetches the list before it can answer, which is why the work happens in the
+// completion rather than after the call.
+- (void)bringUpAndPlayChannelWithId:(NSString *)channelId source:(NSString *)source {
     [NSApp activate];
     [self populateMainWindow];
 
     [LWChannelManager.sharedManager loadChannelWithId:channelId completion:^(LWChannel *channel) {
         if (!channel) {
-            LWLogError(@"notification names a channel that is not in the list: %@", channelId);
+            LWLogError(@"%@ names a channel that is not in the list: %@", source, channelId);
             return;
         }
 
         [LWPlayer.sharedInstance setupPlayerWithChannel:channel];
     }];
+}
+
+// MARK: - Share links
+
+// Opens a shared playable.at link in Podlive rather than in a browser.
+//
+// macOS hands the link over only when the association file on playable.at names this app, so reaching
+// this method at all means both halves of the claim already agreed. What arrives is still an arbitrary
+// URL, so the identifier is validated before anything is looked up with it.
+//
+// Two link shapes exist. `/live/<id>` carries a channel identifier and is the one Podlive can act on.
+// The readable `/<podcast-name>` form carries a name that only playable.at can turn back into an
+// identifier, so it is declined here and the system opens it in a browser, which is the right outcome
+// rather than a failure: the page is there and it says who is on air.
+- (BOOL)application:(NSApplication *)application
+continueUserActivity:(NSUserActivity *)userActivity
+ restorationHandler:(void (^)(NSArray<id<NSUserActivityRestoring>> *restorableObjects))restorationHandler {
+    if (![userActivity.activityType isEqualToString:NSUserActivityTypeBrowsingWeb]) {
+        return NO;
+    }
+
+    let channelId = LWChannelIdFromShareURL(userActivity.webpageURL);
+    if (!channelId) {
+        return NO;
+    }
+
+    [self bringUpAndPlayChannelWithId:channelId source:@"share link"];
+
+    return YES;
 }
 
 // MARK: - NSApplicationDelegate
@@ -727,9 +837,9 @@ didReceiveNotificationResponse:(UNNotificationResponse *)response
 
 - (void)setupParse {
     let parseConfiguration = [ParseClientConfiguration configurationWithBlock:^(id<ParseMutableClientConfiguration> configuration) {
-        configuration.applicationId = LWConstants.parseApplicationId;
-        configuration.clientKey     = LWConstants.parseClientKey;
-        configuration.server        = LWConstants.parseServerUrl;
+        configuration.applicationId = LWBackendSwitch.applicationId;
+        configuration.clientKey     = LWBackendSwitch.clientKey;
+        configuration.server        = LWBackendSwitch.serverUrl;
         LWLog(@"using parse server: %@", configuration.server);
     }];
     [Parse initializeWithConfiguration:parseConfiguration];

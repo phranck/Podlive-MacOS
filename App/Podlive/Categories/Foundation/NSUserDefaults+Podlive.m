@@ -10,6 +10,9 @@ NSString *const LWPrefVolumePersistanceBehaviour          = @"VolumePersistanceB
 
 NSString *const LWPrefChannelFilterCriteria               = @"ChannelFilterCriteria";
 static NSString *const kNotificationSoundKey               = @"NotificationSound";
+static NSString *const kOtherNotificationSoundKey          = @"OtherNotificationSound";
+static NSString *const kFollowedLiveAnnouncementKey        = @"FollowedLiveAnnouncement";
+static NSString *const kOtherLiveAnnouncementKey           = @"OtherLiveAnnouncement";
 static NSString *const kDesaturationKey                    = @"DesaturateWhenWindowIsInactive";
 static NSString *const kApplicationPresenceKey             = @"ApplicationPresence";
 
@@ -110,13 +113,9 @@ static NSString *LWPlayerVolumeKeyForChannelId(NSString *channelId) {
     [NSNotificationCenter.defaultCenter postNotificationName:LWDidChangeApplicationPresenceNotification object:nil];
 }
 
-// Both of these are on unless somebody has said otherwise, so the absent entry has to read as YES
-// rather than as the NO that -boolForKey: would give.
+// The covers keep their colour whilst the window is in the background, because that is what a list of
+// artwork is for and a greyed-out window says nothing a title bar does not already say.
 - (BOOL)desaturatesWhenWindowIsInactive {
-    if (![self objectForKey:kDesaturationKey]) {
-        return YES;
-    }
-
     return [self boolForKey:kDesaturationKey];
 }
 
@@ -131,11 +130,12 @@ static NSString *LWPlayerVolumeKeyForChannelId(NSString *channelId) {
     [NSNotificationCenter.defaultCenter postNotificationName:LWDidChangeDesaturationSettingNotification object:nil];
 }
 
-// An installation that has said nothing follows the cover, which is what the feature is for, so the
-// absent entry has to read as that rather than as the nought that -integerForKey: would give.
+// The player carries no tint of its own until somebody asks for one, which is what -integerForKey:
+// answers for an absent entry anyway. Written out rather than left to that, because the two agreeing is
+// a coincidence of how the cases are numbered and not something to rely on.
 - (LWPlayerTintMode)playerTintMode {
     if (![self objectForKey:kPlayerTintModeKey]) {
-        return LWPlayerTintModeDynamic;
+        return LWPlayerTintModeNone;
     }
 
     return [self integerForKey:kPlayerTintModeKey];
@@ -167,6 +167,8 @@ static NSString *LWPlayerVolumeKeyForChannelId(NSString *channelId) {
     [NSNotificationCenter.defaultCenter postNotificationName:LWDidChangePlayerTintSettingNotification object:nil];
 }
 
+// The analyser is on unless somebody has said otherwise, so the absent entry has to read as YES rather
+// than as the NO that -boolForKey: would give.
 - (BOOL)showsSpectrumAnalyzer {
     if (![self objectForKey:kSpectrumAnalyzerKey]) {
         return YES;
@@ -224,12 +226,55 @@ static NSString *LWPlayerVolumeKeyForChannelId(NSString *channelId) {
     [NSNotificationCenter.defaultCenter postNotificationName:LWDidChangeSpectrumStyleNotification object:nil];
 }
 
-- (NSString *)notificationSoundFileName {
+// The key is the one the single setting used, so a choice made before there were two stays where it
+// was: on the podcasts somebody follows, which is what that setting was about.
+- (NSString *)followedNotificationSoundFileName {
     return [self stringForKey:kNotificationSoundKey];
 }
 
-- (void)setNotificationSoundFileName:(NSString *)notificationSoundFileName {
-    [self setObject:notificationSoundFileName forKey:kNotificationSoundKey];
+- (void)setFollowedNotificationSoundFileName:(NSString *)fileName {
+    [self setObject:fileName forKey:kNotificationSoundKey];
+    [self synchronize];
+}
+
+- (NSString *)otherNotificationSoundFileName {
+    return [self stringForKey:kOtherNotificationSoundKey];
+}
+
+- (void)setOtherNotificationSoundFileName:(NSString *)fileName {
+    [self setObject:fileName forKey:kOtherNotificationSoundKey];
+    [self synchronize];
+}
+
+// With a sound, which is what Podlive did before this was a setting.
+- (LWLiveAnnouncement)followedLiveAnnouncement {
+    if (![self objectForKey:kFollowedLiveAnnouncementKey]) {
+        return LWLiveAnnouncementWithSound;
+    }
+
+    // Nothing at all is not on offer here, so a stored value that says so is read as the quiet one.
+    let stored = (LWLiveAnnouncement)[self integerForKey:kFollowedLiveAnnouncementKey];
+
+    return (stored == LWLiveAnnouncementNone ? LWLiveAnnouncementSilent : stored);
+}
+
+- (void)setFollowedLiveAnnouncement:(LWLiveAnnouncement)announcement {
+    [self setInteger:announcement forKey:kFollowedLiveAnnouncementKey];
+    [self synchronize];
+}
+
+// Quietly, because a podcast nobody follows going live is worth knowing about and not worth being
+// interrupted by. The banner is there to be seen whenever the screen is next looked at.
+- (LWLiveAnnouncement)otherLiveAnnouncement {
+    if (![self objectForKey:kOtherLiveAnnouncementKey]) {
+        return LWLiveAnnouncementSilent;
+    }
+
+    return (LWLiveAnnouncement)[self integerForKey:kOtherLiveAnnouncementKey];
+}
+
+- (void)setOtherLiveAnnouncement:(LWLiveAnnouncement)announcement {
+    [self setInteger:announcement forKey:kOtherLiveAnnouncementKey];
     [self synchronize];
 }
 

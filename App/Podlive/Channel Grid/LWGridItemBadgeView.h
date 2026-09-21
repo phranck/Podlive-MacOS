@@ -10,12 +10,15 @@ NS_ASSUME_NONNULL_BEGIN
 /**
  A mark on the corner of a podcast's cover.
 
- The ring around whatever it holds is the window's own backdrop rather than a colour, so the cover is
- genuinely cut away beneath it instead of being painted over with something that nearly matches. That
- is what makes the mark read as sitting in a hole in the artwork.
+ One shape, built once: a coloured area with a rim, sitting in a ring of window backdrop that
+ cuts the cover away beneath it, so the mark reads as sitting in a hole in the artwork rather than on
+ top of it. All three are the badge's and are made in one place, whatever it is holding.
 
- It holds either a symbol, which makes it round, or a word, which makes it a capsule. Both are drawn
- the same way otherwise, and both appear by growing out of their own middle.
+ The rim is white in the dark appearance and a lighter version of the fill in the light appearance.
+
+ What it holds is the only thing that differs. A badge carries either a symbol, which makes it round,
+ or a word, which makes it a capsule, and never both. Both stand the same height, so the ends of a
+ capsule are the circle of a symbol badge exactly.
 
  It is a mark rather than a control, so a click on it reaches the item underneath and selects the
  podcast like a click anywhere else on the cover.
@@ -23,18 +26,18 @@ NS_ASSUME_NONNULL_BEGIN
 @interface LWGridItemBadgeView : NSVisualEffectView
 
 /**
- A round badge holding a symbol, such as the mark a followed podcast carries.
+ A round badge holding a symbol.
 
- @param symbol Already coloured, because a symbol of several colours cannot be tinted afterwards.
+ @param symbol Drawn in white on the colour, so a plain monochrome symbol is what belongs here.
+ @param color  What the shape is filled with.
  */
-- (instancetype)initWithSymbol:(NSImage *)symbol;
+- (instancetype)initWithSymbol:(NSImage *)symbol color:(NSColor *)color;
 
 /**
- A capsule holding a word, such as the state a podcast is in.
+ A capsule holding a word, as wide as that word.
 
- @param text  What the badge says. Its width follows from it.
- @param color What the capsule is filled with. The word itself is always white, so this has to be dark
-              enough to carry it.
+ @param text  What the badge says.
+ @param color What the shape is filled with. The word is always white, so this has to carry it.
  */
 - (instancetype)initWithText:(NSString *)text color:(NSColor *)color;
 
@@ -54,11 +57,15 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)setVisible:(BOOL)visible animated:(BOOL)animated;
 
 /**
- Changes what a capsule says and what colour it is.
+ Changes what a capsule says and what colour it is, and its width with them.
 
- Does nothing to a badge built with a symbol, which has no word to change.
+ Does nothing to a badge holding a symbol, which has no word to change.
+
+ @param crossover Whether the old word and colour fade into the new ones. A badge that is arriving or
+                  leaving is better left to `-setVisible:animated:`, which grows it out of its own
+                  middle, since the two animations would otherwise fight.
  */
-- (void)setText:(NSString *)text color:(NSColor *)color;
+- (void)setText:(NSString *)text color:(NSColor *)color crossover:(BOOL)crossover;
 
 @end
 
@@ -71,13 +78,7 @@ NS_ASSUME_NONNULL_BEGIN
  */
 @interface LWGridItemBadgeView (ChannelState)
 
-/**
- A capsule wide enough for whichever state name is the longest, hidden until it is given one.
-
- One width for all of them, so the badges line up down a column of covers instead of each being as
- wide as its own word. Which word is longest is measured rather than assumed, because the names come
- from the catalogues and a translation may reorder them.
- */
+/// A capsule, hidden until it is given a state. It is as wide as whatever word it is then told.
 + (instancetype)stateBadge;
 
 /// A capsule for any state that is worth saying, showing nothing for `offline` and `undefined`.

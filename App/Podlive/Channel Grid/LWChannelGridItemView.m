@@ -9,6 +9,7 @@
 #import "LWChannelGridItemControlView.h"
 #import "LWChannel.h"
 #import "LWGridItemBadgeView.h"
+#import "NSColor+Podlive.h"
 
 #import "LWPlayer.h"
 #import "LWPlayerView.h"
@@ -29,6 +30,10 @@ static const CGFloat kLabelTopConstraintConstant = 2.0;
 @property (nonatomic, strong) NSImageView *imageView;
 @property (nonatomic, strong) LWGridItemBadgeView *subscriptionBadge;
 @property (nonatomic, strong) LWGridItemBadgeView *stateBadge;
+
+/// Exactly one of these is active: the state stands on the corner until the followed mark takes it.
+@property (nonatomic, strong) NSLayoutConstraint *stateBadgeOnCorner;
+@property (nonatomic, strong) NSLayoutConstraint *stateBadgeBesideMark;
 @property (nonatomic, strong) NSTextField *textField;
 @property (nonatomic, strong) NSTextField *channelStatusLabel;
 @end
@@ -41,11 +46,8 @@ static const CGFloat kLabelTopConstraintConstant = 2.0;
 
     self.wantsLayer = YES;
     self.translatesAutoresizingMaskIntoConstraints = NO;
-    self.layer.cornerRadius = kLWCornerRadius;
-
-    // The two badges hang over the top corners, and a collection view clips an item's view to its own
-    // bounds unless it is told otherwise. Nothing here draws to the edges, so there is nothing else for
-    // the clipping to hold in.
+    // Keep the outer item unrounded: setting its backing layer's corner radius makes AppKit enable
+    // clipsToBounds again, cutting off the badges. Only the artwork and its container are rounded.
     self.clipsToBounds = NO;
 
     [self setupUI];
@@ -54,12 +56,18 @@ static const CGFloat kLabelTopConstraintConstant = 2.0;
 }
 
 - (void)setupUI {
+    // The container casts the shadow rather than the artwork, because the artwork clips itself to its
+    // corner and a layer that clips cannot cast past its own edge.
     let imageContainer = NSView.new;
     imageContainer.translatesAutoresizingMaskIntoConstraints = NO;
     imageContainer.layer.cornerRadius = kLWCornerRadius;
-    imageContainer.shadow = nil;
     imageContainer.layer.masksToBounds = NO;
     imageContainer.backgroundColor = NSColor.clearColor;
+
+    imageContainer.layer.shadowColor = NSColor.blackColor.CGColor;
+    imageContainer.layer.shadowOpacity = kLWCoverShadowOpacity;
+    imageContainer.layer.shadowRadius = kLWCoverShadowRadius;
+    imageContainer.layer.shadowOffset = CGSizeMake(0.0, -kLWCoverShadowDrop);
     self.imageContainer = imageContainer;
     [self addSubview:self.imageContainer];
 
@@ -85,10 +93,13 @@ static const CGFloat kLabelTopConstraintConstant = 2.0;
 
     // Added last and beside the container rather than inside it, so it stays on top of the overlay that
     // appears whilst the pointer rests on the cover.
-    let symbol = [NSImage subscriptionSymbolNamed:@"hand.thumbsup.circle.fill"
-                                        pointSize:kLWSubscribeBadgePointSize
-                                      description:NSLocalizedString(@"Subscribed podcast", @"Grid item badge")];
-    let subscriptionBadge = [[LWGridItemBadgeView alloc] initWithSymbol:symbol];
+    // A plain glyph in one colour: the badge tints it white and draws the rim around it, so nothing is
+    // baked into the image and it follows the appearance like everything else on the badge.
+    let symbol = [NSImage paletteSymbolNamed:@"hand.thumbsup.fill"
+                                   pointSize:kLWBadgeSymbolPointSize
+                               paletteColors:@[ NSColor.whiteColor ]
+                                 description:NSLocalizedString(@"Subscribed podcast", @"Grid item badge")];
+    let subscriptionBadge = [[LWGridItemBadgeView alloc] initWithSymbol:symbol color:NSColor.subscriptionColor];
     subscriptionBadge.hidden = YES;
     self.subscriptionBadge = subscriptionBadge;
     [self addSubview:self.subscriptionBadge];
@@ -96,11 +107,46 @@ static const CGFloat kLabelTopConstraintConstant = 2.0;
     let stateBadge = LWGridItemBadgeView.stateBadge;
     self.stateBadge = stateBadge;
     [self addSubview:self.stateBadge];
+
+    // Held rather than built in -updateConstraints, because exactly one of them is active at a time and
+    // that is decided later, by whether this podcast is followed.
+    self.stateBadgeOnCorner = [self.stateBadge.rightAnchor constraintEqualToAnchor:self.imageView.rightAnchor
+                                                                          constant:kLWGridItemBadgeOverhang];
+    self.stateBadgeBesideMark = [self.stateBadge.rightAnchor constraintEqualToAnchor:self.subscriptionBadge.leftAnchor
+                                                                            constant:-kLWGridItemBadgeGap];
+    self.stateBadgeOnCorner.active = YES;
+}
+
+/**
+ Moves the state out of the followed mark's way, or back onto the corner when the mark has gone.
+
+ Two constraints rather than one with a changing constant, because the view it hangs from changes too:
+ on the corner it answers to the cover, beside the mark it answers to the mark.
+ */
+- (void)placeStateBadgeBesideMark:(BOOL)besideMark animated:(BOOL)animated {
+    if (self.stateBadgeBesideMark.isActive == besideMark) {
+        return;
+    }
+
+    (besideMark ? self.stateBadgeOnCorner : self.stateBadgeBesideMark).active = NO;
+    (besideMark ? self.stateBadgeBesideMark : self.stateBadgeOnCorner).active = YES;
+
+    if (!animated) {
+        [self layoutSubtreeIfNeeded];
+
+        return;
+    }
+
+    [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
+        context.allowsImplicitAnimation = YES;
+        [self layoutSubtreeIfNeeded];
+    }];
 }
 
 /** Shows or hides the subscription badge, growing it out of its middle where asked to animate. */
 - (void)setSubscriptionBadgeVisible:(BOOL)visible animated:(BOOL)animated {
     [self.subscriptionBadge setVisible:visible animated:animated];
+    [self placeStateBadgeBesideMark:visible animated:animated];
 }
 
 /** Says what state the podcast is in, or nothing at all where the state is not worth saying. */
@@ -116,9 +162,15 @@ static const CGFloat kLabelTopConstraintConstant = 2.0;
 
     let cornerRadius = LWGridItemCornerRadius(self.window);
 
-    self.layer.cornerRadius = cornerRadius;
     self.imageContainer.layer.cornerRadius = cornerRadius;
     self.imageView.layer.cornerRadius = cornerRadius;
+
+    // Named rather than left to be worked out from what the layer draws, because the container draws
+    // nothing: it is a clear view holding the artwork, and a shadow taken from that is no shadow at
+    // all. The path is the cover's own outline, so the shadow follows its corner.
+    let coverOutline = CGPathCreateWithRoundedRect(self.imageContainer.bounds, cornerRadius, cornerRadius, NULL);
+    self.imageContainer.layer.shadowPath = coverOutline;
+    CGPathRelease(coverOutline);
 }
 
 // MARK: - Whilst another window is in front
@@ -150,18 +202,17 @@ static const CGFloat kLabelTopConstraintConstant = 2.0;
         [self.channelStatusLabel.leftAnchor constraintEqualToAnchor:self.channelStatusLabel.superview.leftAnchor],
         [self.channelStatusLabel.rightAnchor constraintEqualToAnchor:self.channelStatusLabel.superview.rightAnchor],
 
-        // It hangs over the two edges it sits on. The grid is clipped that much further out than the
-        // covers reach, so the badge on the last column keeps its whole circle.
+        // The followed mark hangs over the two edges it sits on. The grid is clipped that much further
+        // out than the covers reach, so the badge on the last column keeps its whole circle.
         [self.subscriptionBadge.rightAnchor constraintEqualToAnchor:self.imageView.rightAnchor
                                                            constant:kLWGridItemBadgeOverhang],
         [self.subscriptionBadge.topAnchor constraintEqualToAnchor:self.imageView.topAnchor
                                                          constant:-kLWGridItemBadgeOverhang],
 
-        // The state sits opposite, on the corner the followed mark leaves free.
-        [self.stateBadge.leftAnchor constraintEqualToAnchor:self.imageView.leftAnchor
-                                                   constant:-kLWGridItemBadgeOverhang],
-        [self.stateBadge.topAnchor constraintEqualToAnchor:self.imageView.topAnchor
-                                                  constant:-kLWGridItemBadgeOverhang],
+        // The state stands on the same line. Which side of it is pinned depends on whether the followed
+        // mark is there at all, which -placeStateBadgeBesideMark:animated: decides. Both are the same
+        // height, so the ends of the capsule and the circle of the mark are the same shape.
+        [self.stateBadge.topAnchor constraintEqualToAnchor:self.subscriptionBadge.topAnchor],
 
         [self.imageContainer.topAnchor constraintEqualToAnchor:self.imageContainer.superview.topAnchor],
         [self.imageContainer.centerXAnchor constraintEqualToAnchor:self.imageContainer.superview.centerXAnchor],

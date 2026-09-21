@@ -3,10 +3,6 @@
 //  Copyright © 2017 cocoa:naut. All rights reserved.
 //
 
-// Picks which half of Parse.plist the app talks to: 1 is the staging server, 0 is production.
-// Anything that ships is built with 0.
-#define TESTSERVER 0
-
 // How many podcasts may stand in a row at the very most. The window's greatest width follows from this
 // and from the grid's own measurements, so widening the app is a matter of this one number.
 #define MAX_WINDOW_WIDTH_IN_GRIDITEMS 8
@@ -64,12 +60,6 @@ FOUNDATION_EXPORT NSString *const LWDidChangeSpectrumSettingNotification;
 FOUNDATION_EXPORT NSString *const LWDidChangePlayerTintSettingNotification;
 
 @interface LWConstants : NSObject
-
-// Parse Data
-+ (NSString *)parseApplicationId;
-+ (NSString *)parseClientKey;
-+ (NSString *)parseServerUrl;
-
 @end
 
 
@@ -118,19 +108,11 @@ FOUNDATION_EXPORT const CGFloat kLWToolbarItemHeight;
 // sizes on screen.
 FOUNDATION_EXPORT const CGFloat kLWToolbarSymbolInkHeight;
 
-// The thumb in a grid item's overlay, which sits in a smaller button than a toolbar item.
-FOUNDATION_EXPORT const CGFloat kLWSubscribeSymbolPointSize;
+// How thick the rim round the follow button in the overlay is.
+FOUNDATION_EXPORT const CGFloat kLWGridItemBadgeOutlineWidth;
 
-// How thick the rim round that symbol is.
-FOUNDATION_EXPORT const CGFloat kLWSubscribeOutlineWidth;
-
-// The same mark on the top right corner of a subscribed podcast's cover, where it has to stay small
-// enough to leave the artwork readable.
-FOUNDATION_EXPORT const CGFloat kLWSubscribeBadgePointSize;
-
-// The ring of window backdrop around a badge on a cover, which is what cuts the cover away beneath it
-// so the badge sits in a hole rather than on top of the artwork. Shared by the followed mark on the
-// right and the state on the left.
+// The ring around a badge on a cover, in the colour of the surface the covers lie on, which is what
+// makes the badge read as the cover being cut away rather than as something laid on it.
 FOUNDATION_EXPORT const CGFloat kLWGridItemBadgeRingWidth;
 
 // How far a badge stands outside the cover on the two edges it sits on. Its middle goes on the
@@ -138,19 +120,42 @@ FOUNDATION_EXPORT const CGFloat kLWGridItemBadgeRingWidth;
 // this much over the artwork whatever size the badge is.
 FOUNDATION_EXPORT const CGFloat kLWGridItemBadgeOverhang;
 
+// What stands between the two badges on the cover's top right, so they read as two marks rather than
+// as one shape with a notch in it.
+FOUNDATION_EXPORT const CGFloat kLWGridItemBadgeGap;
+
+// How tall every badge on a cover stands, whether it holds a symbol or a word. One figure, so the ends
+// of a capsule are the circle of a symbol badge and neither is a nuance off the other. The word and
+// the glyph both sit inside it rather than deciding it, so neither can push it about.
+FOUNDATION_EXPORT const CGFloat kLWBadgeShapeHeight;
+
+// The glyph on a symbol badge, small enough to leave the coloured shape visible around it.
+FOUNDATION_EXPORT const CGFloat kLWBadgeSymbolPointSize;
+
+// The follow button in the overlay: how wide its circle is, and the glyph on it. The same mark as the
+// badge on the corner at a larger size, so the two read as one thing.
+FOUNDATION_EXPORT const CGFloat kLWSubscribeButtonDiameter;
+FOUNDATION_EXPORT const CGFloat kLWSubscribeButtonGlyphPointSize;
+
 // The word on the state badge, which has to stay legible on artwork whilst leaving the cover readable.
 FOUNDATION_EXPORT const CGFloat kLWStateBadgeFontSize;
 
-// What stands either side of that word, and above and below it, inside the coloured capsule.
+// What stands either side of that word inside the coloured capsule. Nothing says how much stands above
+// and below it: the capsule is as tall as the mark beside it, and the word sits in the middle of that.
 FOUNDATION_EXPORT const CGFloat kLWStateBadgePaddingHorizontal;
-FOUNDATION_EXPORT const CGFloat kLWStateBadgePaddingVertical;
+
+// The shadow under a cover: how far it is blurred, and how far below the cover it falls. Subtle enough
+// to lift the artwork off the window without reading as a drop shadow of its own.
+FOUNDATION_EXPORT const CGFloat kLWCoverShadowRadius;
+FOUNDATION_EXPORT const CGFloat kLWCoverShadowDrop;
+FOUNDATION_EXPORT const CGFloat kLWCoverShadowOpacity;
 
 /**
  How far the grid is clipped from the window's edge, which is less than the distance the covers keep.
 
- The difference is the badge's overhang: the covers stand where kLWGridEdgePadding puts them, and the
- badge on the last column reaches past them into the rest. Were the grid clipped at the covers, that
- badge would be sliced down its right side.
+ Two things reach past a cover: the badge on its corner and the shadow under it. The clip answers to
+ whichever reaches further, because the covers stand where kLWGridEdgePadding puts them and whatever
+ leans out from the last column would otherwise be sliced down its right side.
  */
 FOUNDATION_EXPORT const CGFloat kLWGridClipInset;
 
@@ -297,6 +302,39 @@ typedef NS_ENUM(NSInteger, LWPlayerVolumeLevelPersistenceBehaviour) {
 };
 
 
+/**
+ Which podcasts an announcement setting is about.
+
+ The two are set separately, because somebody following four podcasts and watching a hundred wants
+ different things from each.
+ */
+typedef NS_ENUM(NSInteger, LWLiveAnnouncementScope) {
+    /// The podcasts somebody follows. Their notification comes from the backend.
+    LWLiveAnnouncementScopeFollowed,
+
+    /// Everything else. Their notification is made by the app, off the silent push.
+    LWLiveAnnouncementScopeOther
+};
+
+/// How much is said when a podcast goes live.
+typedef NS_ENUM(NSInteger, LWLiveAnnouncement) {
+    /**
+     Nothing at all.
+
+     Only a scope of LWLiveAnnouncementScopeOther can be set to this, because the notification for a
+     podcast somebody follows is sent by the backend and shown by the system before the app is asked.
+     Somebody who wants to hear nothing about one of those unfollows it.
+     */
+    LWLiveAnnouncementNone,
+
+    /// The notification, and no sound with it.
+    LWLiveAnnouncementSilent,
+
+    /// The notification, and the sound chosen for that scope.
+    LWLiveAnnouncementWithSound
+};
+
+
 // Parse field names
 FOUNDATION_EXPORT NSString *const kChannelsKeyPath;
 FOUNDATION_EXPORT NSString *const kUserKeyPath;
@@ -309,6 +347,15 @@ FOUNDATION_EXPORT NSString *const kUserInfoReplacedChannelKey;
 // The identifier of the channel an update is about, and its listener count. A push payload names
 // them the same way, so a notification built from either source reads alike.
 FOUNDATION_EXPORT NSString *const kUserInfoChannelIdKey;
+
+/**
+ The state a channel has changed into, as the backend words it.
+
+ Carried by LWPushNotificationChannelStateUpdated, from either route, because the channel itself is
+ not given the new state until the list is fetched again and whoever hears the notification has to
+ know now.
+ */
+FOUNDATION_EXPORT NSString *const kUserInfoChannelStateKey;
 FOUNDATION_EXPORT NSString *const kUserInfoListenerCountKey;
 FOUNDATION_EXPORT NSString *const kUserInfoFollowerCountKey;
 

@@ -36,15 +36,16 @@
  Whether the podcast covers, their badges and the detail view lose their colour whilst the window is not
  the active one.
 
- A new installation does. Setting it posts LWDidChangeDesaturationSettingNotification.
+ A new installation does not, so the artwork stays as it is whichever window is in front. Setting it
+ posts LWDidChangeDesaturationSettingNotification.
  */
 @property (nonatomic, assign) BOOL desaturatesWhenWindowIsInactive;
 
 /**
  Where the player takes its colour from.
 
- A new installation follows the cover of whatever is playing. Setting it posts
- LWDidChangePlayerTintSettingNotification.
+ A new installation takes none, so the player is drawn in the appearance the rest of the app is in.
+ Setting it posts LWDidChangePlayerTintSettingNotification.
  */
 @property (nonatomic, assign) LWPlayerTintMode playerTintMode;
 
@@ -85,12 +86,33 @@
 @property (nonatomic, assign) LWPlayerVolumeLevelPersistenceBehaviour volumeLevelPersistenceBehaviour;
 
 /**
- The file a push notification plays, without its extension, as `LWNotificationSound` names it.
+ How much is said when a podcast somebody follows goes live.
+
+ Never `LWLiveAnnouncementNone`: that notification comes from the backend and the system shows it
+ before the app is asked. Defaults to `LWLiveAnnouncementWithSound`, which is what Podlive has always
+ done.
+ */
+@property (nonatomic, assign) LWLiveAnnouncement followedLiveAnnouncement;
+
+/**
+ How much is said when any other podcast goes live.
+
+ Defaults to `LWLiveAnnouncementSilent`, so the banner appears without a sound. A podcast nobody
+ follows going live is worth seeing on the next glance at the screen and not worth an interruption.
+ */
+@property (nonatomic, assign) LWLiveAnnouncement otherLiveAnnouncement;
+
+/**
+ The file that sounds for a podcast somebody follows, without its extension, as `LWNotificationSound`
+ names it.
 
  Stored by file name rather than by position, so the list of sounds can be reordered without changing
- what anybody chose. Nil until something has been chosen, which leaves the first sound in force.
+ what anybody chose. Nil until something has been chosen, which leaves the default sound in force.
  */
-@property (nonatomic, copy, nullable) NSString *notificationSoundFileName;
+@property (nonatomic, copy, nullable) NSString *followedNotificationSoundFileName;
+
+/// The same, for every other podcast.
+@property (nonatomic, copy, nullable) NSString *otherNotificationSoundFileName;
 
 
 /**

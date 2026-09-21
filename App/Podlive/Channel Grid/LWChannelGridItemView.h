@@ -16,7 +16,7 @@
 /** The mark on the cover's top right corner that says the podcast is subscribed. Hidden until it is. */
 @property (nonatomic, readonly) LWGridItemBadgeView *subscriptionBadge;
 
-/** The word on the cover's top left corner saying what state the podcast is in. Hidden until it has one. */
+/** The word under that mark, on the same edge, saying what state the podcast is in. Hidden until it has one. */
 @property (nonatomic, readonly) LWGridItemBadgeView *stateBadge;
 
 /**

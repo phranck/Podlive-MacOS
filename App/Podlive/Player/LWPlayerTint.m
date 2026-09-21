@@ -21,7 +21,6 @@ static const CGFloat kForegroundStrength = 0.92;
 
 // The groove of the volume slider, which is the same colour worn down to where it reads as the gap
 // behind the filled part rather than as a second mark.
-static const CGFloat kTrackStrength = 0.30;
 
 // How bright the colour is taken when it has to be seen against itself.
 static const CGFloat kBrightTintBrightness = 0.92;
@@ -118,14 +117,6 @@ LW_SINGLETON(sharedTint)
     }
 
     return self.markColor;
-}
-
-- (NSColor *)trackColor {
-    if (!self.color) {
-        return NSColor.playerTrackColor;
-    }
-
-    return [self.markColor colorWithAlphaComponent:kTrackStrength];
 }
 
 // MARK: - Private
