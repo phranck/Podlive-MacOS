@@ -12,6 +12,10 @@
     self = [super initWithFrame:frame];
     if (self) {
         self.bordered = NO;
+        // Without a tint of its own an accessory-bar button draws its template icon paler than the
+        // symbols in the native segmented control beside it, and the two then read as belonging to
+        // different bars. The colour is the semantic one, so it still follows the appearance.
+        self.contentTintColor = NSColor.controlTextColor;
     }
     return self;
 }
