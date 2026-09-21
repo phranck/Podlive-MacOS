@@ -30,6 +30,56 @@
 // How long the app waits for Parse to finish its closing saves before it quits regardless.
 static const NSTimeInterval kTerminationTimeout = 3.0;
 
+// The site whose links Podlive opens, and the path below which they carry a channel identifier.
+static NSString *const kShareLinkHosts[] = { @"playable.at", @"www.playable.at" };
+static NSString *const kShareLinkChannelPathComponent = @"live";
+
+// The longest identifier accepted from a link. Parse object identifiers are ten characters, so this
+// is not a description of the format. It stops an arbitrarily long string reaching a lookup.
+static const NSUInteger kShareLinkMaximumChannelIdLength = 64;
+
+// Reads the channel identifier out of a shared playable.at link.
+//
+// The rules this follows are written down once, in the Playable repository under
+// packages/contracts, because the site mints these links and the apps read them. This is the
+// recognition half of that scheme and nothing more: Podlive never builds a readable link and never
+// resolves a name, so the part it repeats is small and the part it does not is where the rules would
+// otherwise drift.
+//
+// Returns nil for anything else, including a readable link, a deeper path and an identifier carrying
+// a character no identifier has. A link that is not understood is left to the browser.
+static NSString *_Nullable LWChannelIdFromShareURL(NSURL *_Nullable url) {
+    if (!url) return nil;
+
+    if (![url.scheme isEqualToString:@"https"]) return nil;
+
+    var hostIsOurs = NO;
+    for (NSUInteger index = 0; index < sizeof(kShareLinkHosts) / sizeof(kShareLinkHosts[0]); index++) {
+        if ([url.host caseInsensitiveCompare:kShareLinkHosts[index]] == NSOrderedSame) {
+            hostIsOurs = YES;
+            break;
+        }
+    }
+    if (!hostIsOurs) return nil;
+
+    // pathComponents leads with "/" for an absolute path, so a channel link has exactly three.
+    let components = url.pathComponents;
+    if (components.count != 3) return nil;
+    if (![components[1] isEqualToString:kShareLinkChannelPathComponent]) return nil;
+
+    let channelId = components[2];
+    if (channelId.length == 0 || channelId.length > kShareLinkMaximumChannelIdLength) return nil;
+
+    NSMutableCharacterSet *const allowed = [NSCharacterSet.alphanumericCharacterSet mutableCopy];
+    [allowed addCharactersInString:@"_-"];
+    if ([channelId rangeOfCharacterFromSet:allowed.invertedSet].location != NSNotFound) return nil;
+
+    // An identifier starts with a letter or a digit, so a leading hyphen cannot arrive as one.
+    if (![NSCharacterSet.alphanumericCharacterSet characterIsMember:[channelId characterAtIndex:0]]) return nil;
+
+    return channelId;
+}
+
 @interface LWApplicationDelegate () <UNUserNotificationCenterDelegate>
 @property (nonatomic, strong) NSWindow *window;
 @property (nonatomic, strong) LWApplicationViewController *appViewController;
@@ -614,8 +664,7 @@ didReceiveNotificationResponse:(UNNotificationResponse *)response
 }
 
 // Clicking the notification is a request to listen, so the window comes up and the podcast starts on
-// its own. The click may be what launched the app, in which case no channel is loaded yet and the
-// manager fetches the list before it can answer.
+// its own.
 - (void)playChannelNamedInNotificationUserInfo:(NSDictionary<NSString *, id> *)userInfo {
     let payload = (NSDictionary<NSString *, id> *)userInfo[kRemoteNotificationPayloadKey];
     let channelId = (NSString *)payload[kUserInfoChannelIdKey];
@@ -624,17 +673,56 @@ didReceiveNotificationResponse:(UNNotificationResponse *)response
         return;
     }
 
+    [self bringUpAndPlayChannelWithId:channelId source:@"notification"];
+}
+
+// Brings Podlive up and starts the named podcast.
+//
+// Shared by the two ways somebody asks to listen to something specific: clicking a notification, and
+// opening a share link. Either may be what launched the app, in which case no channel is loaded yet
+// and the manager fetches the list before it can answer, which is why the work happens in the
+// completion rather than after the call.
+- (void)bringUpAndPlayChannelWithId:(NSString *)channelId source:(NSString *)source {
     [NSApp activate];
     [self populateMainWindow];
 
     [LWChannelManager.sharedManager loadChannelWithId:channelId completion:^(LWChannel *channel) {
         if (!channel) {
-            LWLogError(@"notification names a channel that is not in the list: %@", channelId);
+            LWLogError(@"%@ names a channel that is not in the list: %@", source, channelId);
             return;
         }
 
         [LWPlayer.sharedInstance setupPlayerWithChannel:channel];
     }];
+}
+
+// MARK: - Share links
+
+// Opens a shared playable.at link in Podlive rather than in a browser.
+//
+// macOS hands the link over only when the association file on playable.at names this app, so reaching
+// this method at all means both halves of the claim already agreed. What arrives is still an arbitrary
+// URL, so the identifier is validated before anything is looked up with it.
+//
+// Two link shapes exist. `/live/<id>` carries a channel identifier and is the one Podlive can act on.
+// The readable `/<podcast-name>` form carries a name that only playable.at can turn back into an
+// identifier, so it is declined here and the system opens it in a browser, which is the right outcome
+// rather than a failure: the page is there and it says who is on air.
+- (BOOL)application:(NSApplication *)application
+continueUserActivity:(NSUserActivity *)userActivity
+ restorationHandler:(void (^)(NSArray<id<NSUserActivityRestoring>> *restorableObjects))restorationHandler {
+    if (![userActivity.activityType isEqualToString:NSUserActivityTypeBrowsingWeb]) {
+        return NO;
+    }
+
+    let channelId = LWChannelIdFromShareURL(userActivity.webpageURL);
+    if (!channelId) {
+        return NO;
+    }
+
+    [self bringUpAndPlayChannelWithId:channelId source:@"share link"];
+
+    return YES;
 }
 
 // MARK: - NSApplicationDelegate
