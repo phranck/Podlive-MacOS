@@ -6,16 +6,43 @@
 #import "LWPlayerVolumeControl.h"
 #import "LWPlayerTint.h"
 #import "NSColor+Podlive.h"
-#import "NSImage+Tools.h"
+#import "NSImage+Podlive.h"
 #import "NSView+Podlive.h"
 
-static const CGFloat kLWPlayerVolumeSliderIconEdgeLength = 18.0;
+// The drawn height of the mark, rather than its point size. The three wave symbols draw different
+// amounts of ink at the same point size, so asking for a height is what stops the icon changing size
+// as the level crosses a threshold.
+static const CGFloat kLWPlayerVolumeIconInkHeight = 14.0;
+
+// Wide enough for the widest of the four symbols. Measured rather than chosen: at a 14 point ink
+// height the images are 16, 19, 22 and 23 points wide, so anything narrower clips the third wave.
+static const CGFloat kLWPlayerVolumeIconWidth = 24.0;
+
+// The slider keeps the 66 points it had; what the second icon and its gap took goes to the analyser.
+static const CGFloat kLWPlayerVolumeSliderWidth = 66.0;
+static const CGFloat kLWPlayerVolumeControlHeight = 20.0;
+
+/**
+ The symbol that says this much volume.
+
+ Silence gets a speaker with no waves, because a wave drawn where nothing can be heard says the
+ opposite of what is true. The rest of the range is split evenly across the three wave symbols.
+ */
+static NSString *LWVolumeSymbolName(float volume) {
+    if (volume <= 0.0f)      return @"speaker.fill";
+    if (volume <= 1.0f / 3)  return @"speaker.wave.1.fill";
+    if (volume <= 2.0f / 3)  return @"speaker.wave.2.fill";
+
+    return @"speaker.wave.3.fill";
+}
 
 @interface LWPlayerVolumeControl ()
-@property (nonatomic, strong) NSImageView *volumeLowIcon;
-@property (nonatomic, strong) NSImageView *volumeHighIcon;
-@property (nonatomic, strong) NSImage *volumeLowSourceImage;
-@property (nonatomic, strong) NSImage *volumeHighSourceImage;
+@property (nonatomic, strong) NSImageView *volumeIcon;
+// What the icon currently draws. Building a symbol measures its ink over up to three rasterisations,
+// and this runs on every step of a drag, so the image is rebuilt when the symbol or the tint actually
+// changes and not on every notification.
+@property (nonatomic, copy) NSString *shownSymbolName;
+@property (nonatomic, strong) NSColor *shownColor;
 @property (nonatomic, strong) id volumeSliderObserver;
 @end
 
@@ -27,7 +54,11 @@ static const CGFloat kLWPlayerVolumeSliderIconEdgeLength = 18.0;
 
     self.translatesAutoresizingMaskIntoConstraints = NO;
     self.wantsLayer = YES;
-    self.frame = NSMakeRect(0, 0, 110.0, kLWPlayerVolumeSliderIconEdgeLength+2);
+    // Worked out here rather than as a constant, because kInnerEdgeMargin lives in another
+    // translation unit and is therefore not available to a static initialiser. Repeating its value
+    // would be a second place to change it.
+    let width = kLWPlayerVolumeSliderWidth + kInnerEdgeMargin/2 + kLWPlayerVolumeIconWidth;
+    self.frame = NSMakeRect(0, 0, width, kLWPlayerVolumeControlHeight);
 
     [self setupUI];
     [self setupNotifications];
@@ -42,35 +73,37 @@ static const CGFloat kLWPlayerVolumeSliderIconEdgeLength = 18.0;
 }
 
 - (void)setupUI {
-    let iconSize = NSMakeSize(kLWPlayerVolumeSliderIconEdgeLength, kLWPlayerVolumeSliderIconEdgeLength);
-    _volumeLowSourceImage  = [NSImage imageNamed:@"player-volume-low" sizedTo:iconSize];
-    _volumeHighSourceImage = [NSImage imageNamed:@"player-volume-high" sizedTo:iconSize];
-
-    _volumeLowIcon = [NSImageView imageViewWithImage:[_volumeLowSourceImage imageTintedWithColor:NSColor.lightGrayColor]];
-    _volumeLowIcon.translatesAutoresizingMaskIntoConstraints = NO;
-    _volumeLowIcon.wantsLayer = YES;
-    _volumeLowIcon.backgroundColor = [NSColor clearColor];
-    [self addSubview:_volumeLowIcon];
-
-    _volumeHighIcon = [NSImageView imageViewWithImage:[_volumeHighSourceImage imageTintedWithColor:NSColor.lightGrayColor]];
-    _volumeHighIcon.translatesAutoresizingMaskIntoConstraints = NO;
-    _volumeHighIcon.wantsLayer = YES;
-    _volumeHighIcon.backgroundColor = [NSColor clearColor];
-    [self addSubview:_volumeHighIcon];
+    _volumeIcon = NSImageView.new;
+    _volumeIcon.translatesAutoresizingMaskIntoConstraints = NO;
+    _volumeIcon.imageScaling = NSImageScaleNone;
+    // Every one of the four symbols starts its ink 2 points in, so aligning the image left keeps the
+    // speaker cone at one place and lets the waves grow into the space on its right. Centred, the
+    // cone would jog sideways each time the level crossed a threshold.
+    _volumeIcon.imageAlignment = NSImageAlignLeft;
+    [self addSubview:_volumeIcon];
 
     _slider = LWPlayerVolumeSlider.new;
     _slider.controlSize = NSControlSizeSmall;
     [self addSubview:_slider];
 }
 
-// Both the slider notification and -drawRect: need the icons in the tint that matches the current
-// volume. Tinting what is already on screen would stack one tint on the next, so both start from the
-// untinted source image.
-- (void)updateIconTintForVolume:(float)volume {
-    let foregroundColor = LWPlayerTint.sharedTint.foregroundColor;
+// The icon says the level through which symbol it is, and never through its colour. Somebody dragging
+// the slider is already being told the level by the knob, and a colour changing under the pointer at
+// the same time reads as the control reacting rather than as the level being shown.
+- (void)updateIconForVolume:(float)volume {
+    let symbolName = LWVolumeSymbolName(volume);
+    let color = LWPlayerTint.sharedTint.foregroundColor;
 
-    self.volumeLowIcon.image  = [self.volumeLowSourceImage imageTintedWithColor:[foregroundColor colorWithAlphaComponent:1 - volume]];
-    self.volumeHighIcon.image = [self.volumeHighSourceImage imageTintedWithColor:[foregroundColor colorWithAlphaComponent:volume]];
+    if ([symbolName isEqualToString:self.shownSymbolName] && [color isEqual:self.shownColor]) {
+        return;
+    }
+
+    self.volumeIcon.image = [NSImage hierarchicalSymbolNamed:symbolName
+                                                   inkHeight:kLWPlayerVolumeIconInkHeight
+                                                       color:color
+                                                 description:NSLocalizedString(@"Volume", @"")];
+    self.shownSymbolName = symbolName;
+    self.shownColor = color;
 }
 
 - (void)setupNotifications {
@@ -81,7 +114,7 @@ static const CGFloat kLWPlayerVolumeSliderIconEdgeLength = 18.0;
     self.volumeSliderObserver = [nc addObserverForName:LWPlayerVolumeSliderActionNotification object:nil queue:mainQueue usingBlock:^(NSNotification *note) {
         @strongify(self);
         let slider = (LWPlayerVolumeSlider *)note.object;
-        [self updateIconTintForVolume:slider.floatValue];
+        [self updateIconForVolume:slider.floatValue];
     }];
 }
 
@@ -89,20 +122,14 @@ static const CGFloat kLWPlayerVolumeSliderIconEdgeLength = 18.0;
 
 - (void)updateConstraints {
     [NSLayoutConstraint activateConstraints:@[
-        [self.volumeLowIcon.centerYAnchor constraintEqualToAnchor:self.volumeLowIcon.superview.centerYAnchor],
-        [self.volumeLowIcon.leftAnchor constraintEqualToAnchor:self.volumeLowIcon.superview.leftAnchor],
-        [self.volumeLowIcon.widthAnchor constraintEqualToConstant:self.volumeLowIcon.image.size.width],
-        [self.volumeLowIcon.heightAnchor constraintEqualToAnchor:self.volumeLowIcon.widthAnchor],
+        [self.volumeIcon.centerYAnchor constraintEqualToAnchor:self.volumeIcon.superview.centerYAnchor],
+        [self.volumeIcon.rightAnchor constraintEqualToAnchor:self.volumeIcon.superview.rightAnchor],
+        [self.volumeIcon.widthAnchor constraintEqualToConstant:kLWPlayerVolumeIconWidth],
+        [self.volumeIcon.heightAnchor constraintEqualToConstant:kLWPlayerVolumeControlHeight],
 
-        [self.volumeHighIcon.centerYAnchor constraintEqualToAnchor:self.volumeHighIcon.superview.centerYAnchor],
-        [self.volumeHighIcon.rightAnchor constraintEqualToAnchor:self.volumeHighIcon.superview.rightAnchor],
-        [self.volumeHighIcon.widthAnchor constraintEqualToConstant:self.volumeHighIcon.image.size.width],
-        [self.volumeHighIcon.heightAnchor constraintEqualToAnchor:self.volumeHighIcon.widthAnchor],
-
-        [self.slider.topAnchor constraintEqualToAnchor:self.slider.superview.topAnchor],
-        [self.slider.bottomAnchor constraintEqualToAnchor:self.slider.superview.bottomAnchor],
-        [self.slider.leftAnchor constraintEqualToAnchor:self.volumeLowIcon.rightAnchor constant:kInnerEdgeMargin/2],
-        [self.slider.rightAnchor constraintEqualToAnchor:self.volumeHighIcon.leftAnchor constant:-kInnerEdgeMargin/2],
+        [self.slider.centerYAnchor constraintEqualToAnchor:self.slider.superview.centerYAnchor],
+        [self.slider.leftAnchor constraintEqualToAnchor:self.slider.superview.leftAnchor],
+        [self.slider.rightAnchor constraintEqualToAnchor:self.volumeIcon.leftAnchor constant:-kInnerEdgeMargin/2],
     ]];
 
     [super updateConstraints];
@@ -111,13 +138,9 @@ static const CGFloat kLWPlayerVolumeSliderIconEdgeLength = 18.0;
 - (void)drawRect:(NSRect)dirtyRect {
     [super drawRect:dirtyRect];
 
-    // The groove is the same colour faintly and the part up to the knob carries it at full strength,
-    // so the level reads at a glance and the slider still belongs to the row it sits in.
-    let tint = LWPlayerTint.sharedTint;
-    self.slider.trackColor = tint.trackColor;
-    self.slider.filledTrackColor = tint.foregroundColor;
-
-    [self updateIconTintForVolume:self.slider.floatValue];
+    // The tint follows the cover art, so the colour the icon is built in can change without the volume
+    // having moved. Asking here keeps the two in step without a second observer.
+    [self updateIconForVolume:self.slider.floatValue];
 }
 
 @end

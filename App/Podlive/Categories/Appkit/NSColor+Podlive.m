@@ -10,7 +10,6 @@
 // Half of what a chosen control carries, so a hover reads as an offer rather than as a choice.
 
 static const CGFloat kPlayerHoverAlpha = 0.6;
-static const CGFloat kPlayerTrackAlpha = 0.25;
 
 // The ring around the avatar is the system green taken down: less saturated so it sits beside a
 // photograph rather than shouting over it, and a little darker so it does not glow.
@@ -198,10 +197,6 @@ static const CGFloat kChannelDetailBorderAlpha = 0.35;
 
 + (NSColor *)playerForegroundHoverColor {
     return [NSColor.controlTextColor colorWithAlphaComponent:kPlayerHoverAlpha];
-}
-
-+ (NSColor *)playerTrackColor {
-    return [NSColor.controlTextColor colorWithAlphaComponent:kPlayerTrackAlpha];
 }
 
 @end

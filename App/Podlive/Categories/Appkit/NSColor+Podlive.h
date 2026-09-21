@@ -66,7 +66,6 @@
 
  The same colour again, faint enough to read as a groove behind the filled part.
  */
-+ (NSColor *)playerTrackColor;
 
 /**
  The rim around a badge on a cover, which separates it from the ring of window backdrop beyond it.
