@@ -9,14 +9,20 @@
 #import "NSImage+Podlive.h"
 #import "NSView+Podlive.h"
 
-// The drawn height of the mark, rather than its point size. The three wave symbols draw different
-// amounts of ink at the same point size, so asking for a height is what stops the icon changing size
-// as the level crosses a threshold.
-static const CGFloat kLWPlayerVolumeIconInkHeight = 14.0;
+// A point size rather than a drawn height, which is the difference between the four symbols sharing
+// one speaker and each being scaled to its own.
+//
+// The three waves do not all reach the same height: at one point size the first three symbols draw 14
+// points of ink and the third wave draws 16. Asking for a fixed ink height therefore shrinks that one
+// symbol, speaker and all, by about eight percent, and the speaker jumps on the last step alone. At a
+// fixed point size every symbol draws the same speaker, starting its ink 2 points in and 1 point up,
+// and only the waves are added beside it.
+static const CGFloat kLWPlayerVolumeIconPointSize = 16.0;
 
-// Wide enough for the widest of the four symbols. Measured rather than chosen: at a 14 point ink
-// height the images are 16, 19, 22 and 23 points wide, so anything narrower clips the third wave.
+// Measured at that point size rather than chosen: the images are 15, 18, 21 and 24 points wide and up
+// to 18 tall, so anything smaller clips the third wave.
 static const CGFloat kLWPlayerVolumeIconWidth = 24.0;
+static const CGFloat kLWPlayerVolumeIconHeight = 18.0;
 
 // The slider keeps the 66 points it had; what the second icon and its gap took goes to the analyser.
 static const CGFloat kLWPlayerVolumeSliderWidth = 66.0;
@@ -38,9 +44,9 @@ static NSString *LWVolumeSymbolName(float volume) {
 
 @interface LWPlayerVolumeControl ()
 @property (nonatomic, strong) NSImageView *volumeIcon;
-// What the icon currently draws. Building a symbol measures its ink over up to three rasterisations,
-// and this runs on every step of a drag, so the image is rebuilt when the symbol or the tint actually
-// changes and not on every notification.
+// What the icon currently draws. Building a symbol costs a rasterisation, and this runs on every step
+// of a drag, so the image is rebuilt when the symbol or the tint actually changes rather than on every
+// notification.
 @property (nonatomic, copy) NSString *shownSymbolName;
 @property (nonatomic, strong) NSColor *shownColor;
 @property (nonatomic, strong) id volumeSliderObserver;
@@ -54,9 +60,10 @@ static NSString *LWVolumeSymbolName(float volume) {
 
     self.translatesAutoresizingMaskIntoConstraints = NO;
     self.wantsLayer = YES;
-    // Worked out here rather than as a constant, because kInnerEdgeMargin lives in another
-    // translation unit and is therefore not available to a static initialiser. Repeating its value
-    // would be a second place to change it.
+
+    // Worked out here rather than as a constant, because kInnerEdgeMargin lives in another translation
+    // unit and is therefore not available to a static initialiser. Repeating its value would be a
+    // second place to change it.
     let width = kLWPlayerVolumeSliderWidth + kInnerEdgeMargin/2 + kLWPlayerVolumeIconWidth;
     self.frame = NSMakeRect(0, 0, width, kLWPlayerVolumeControlHeight);
 
@@ -76,10 +83,10 @@ static NSString *LWVolumeSymbolName(float volume) {
     _volumeIcon = NSImageView.new;
     _volumeIcon.translatesAutoresizingMaskIntoConstraints = NO;
     _volumeIcon.imageScaling = NSImageScaleNone;
-    // Every one of the four symbols starts its ink 2 points in, so aligning the image left keeps the
-    // speaker cone at one place and lets the waves grow into the space on its right. Centred, the
-    // cone would jog sideways each time the level crossed a threshold.
-    _volumeIcon.imageAlignment = NSImageAlignLeft;
+    // Every symbol starts its ink 2 points in and 1 point up, so pinning the image to the bottom left
+    // puts the speaker at one place whatever symbol is showing. Centred, which is the default, the
+    // taller third-wave image would shift it both sideways and down.
+    _volumeIcon.imageAlignment = NSImageAlignBottomLeft;
     [self addSubview:_volumeIcon];
 
     _slider = LWPlayerVolumeSlider.new;
@@ -99,7 +106,7 @@ static NSString *LWVolumeSymbolName(float volume) {
     }
 
     self.volumeIcon.image = [NSImage hierarchicalSymbolNamed:symbolName
-                                                   inkHeight:kLWPlayerVolumeIconInkHeight
+                                                   pointSize:kLWPlayerVolumeIconPointSize
                                                        color:color
                                                  description:NSLocalizedString(@"Volume", @"")];
     self.shownSymbolName = symbolName;
@@ -125,7 +132,7 @@ static NSString *LWVolumeSymbolName(float volume) {
         [self.volumeIcon.centerYAnchor constraintEqualToAnchor:self.volumeIcon.superview.centerYAnchor],
         [self.volumeIcon.rightAnchor constraintEqualToAnchor:self.volumeIcon.superview.rightAnchor],
         [self.volumeIcon.widthAnchor constraintEqualToConstant:kLWPlayerVolumeIconWidth],
-        [self.volumeIcon.heightAnchor constraintEqualToConstant:kLWPlayerVolumeControlHeight],
+        [self.volumeIcon.heightAnchor constraintEqualToConstant:kLWPlayerVolumeIconHeight],
 
         [self.slider.centerYAnchor constraintEqualToAnchor:self.slider.superview.centerYAnchor],
         [self.slider.leftAnchor constraintEqualToAnchor:self.slider.superview.leftAnchor],
@@ -138,8 +145,12 @@ static NSString *LWVolumeSymbolName(float volume) {
 - (void)drawRect:(NSRect)dirtyRect {
     [super drawRect:dirtyRect];
 
-    // The tint follows the cover art, so the colour the icon is built in can change without the volume
-    // having moved. Asking here keeps the two in step without a second observer.
+    // The tint follows the cover art, so both the icon's colour and the filled part of the track can
+    // change without the volume having moved. Asking here keeps them in step without a second observer.
+    let tint = LWPlayerTint.sharedTint;
+
+    self.slider.trackFillColor = tint.foregroundColor;
+
     [self updateIconForVolume:self.slider.floatValue];
 }
 
