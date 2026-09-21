@@ -227,7 +227,8 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
     _stopButton.borderWidth = 2.0;
     [self.contentContainer addSubview:_stopButton];
 
-    _volumeControl = LWPlayerVolumeControl.new;
+    _volumeControl = [LWPlayerVolumeControl buttonWithSize:NSMakeSize(32.0, 32.0) actionHandler:nil];
+    _volumeControl.borderWidth = 2.0;
     [self.contentContainer addSubview:_volumeControl];
 
 
@@ -287,8 +288,8 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
 
         [self.volumeControl.centerYAnchor constraintEqualToAnchor:self.stopButton.superview.centerYAnchor],
         [self.volumeControl.rightAnchor constraintEqualToAnchor:self.volumeControl.superview.rightAnchor constant:-kOuterEdgeMargin],
-        [self.volumeControl.widthAnchor constraintEqualToConstant:NSWidth(self.volumeControl.frame)],
-        [self.volumeControl.heightAnchor constraintEqualToConstant:NSHeight(self.volumeControl.frame)],
+        [self.volumeControl.widthAnchor constraintEqualToConstant:self.volumeControl.buttonSize.width],
+        [self.volumeControl.heightAnchor constraintEqualToAnchor:self.volumeControl.widthAnchor],
 
         [self.stopButton.centerYAnchor constraintEqualToAnchor:self.stopButton.superview.centerYAnchor],
         [self.stopButton.rightAnchor constraintEqualToAnchor:self.volumeControl.leftAnchor constant:-kInnerEdgeMargin],
@@ -475,6 +476,9 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
 
     self.stopButton.tintColor               = foregroundColor;
     self.stopButton.tintHighlightColor      = hoverColor;
+
+    self.volumeControl.tintColor            = foregroundColor;
+    self.volumeControl.tintHighlightColor   = hoverColor;
 
     self.spectrumView.tintColor             = foregroundColor;
 }

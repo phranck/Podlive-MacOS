@@ -4,163 +4,97 @@
 //
 
 #import "LWPlayerVolumeControl.h"
-#import "LWPlayerTint.h"
-#import "NSColor+Podlive.h"
-#import "NSImage+Podlive.h"
-#import "NSView+Podlive.h"
+#import "LWPlayerVolumePopoverController.h"
 
-// A point size rather than a drawn height, which is the difference between the four symbols sharing
-// one speaker and each being scaled to its own.
-//
-// The three waves do not all reach the same height: at one point size the first three symbols draw 14
-// points of ink and the third wave draws 16. Asking for a fixed ink height therefore shrinks that one
-// symbol, speaker and all, by about eight percent, and the speaker jumps on the last step alone. At a
-// fixed point size every symbol draws the same speaker, starting its ink 2 points in and 1 point up,
-// and only the waves are added beside it.
-static const CGFloat kLWPlayerVolumeIconPointSize = 16.0;
-
-// Measured at that point size rather than chosen: the images are 15, 18, 21 and 24 points wide and up
-// to 18 tall, so anything smaller clips the third wave.
-static const CGFloat kLWPlayerVolumeIconWidth = 24.0;
-static const CGFloat kLWPlayerVolumeIconHeight = 18.0;
-
-// The slider keeps the 66 points it had; what the second icon and its gap took goes to the analyser.
-static const CGFloat kLWPlayerVolumeSliderWidth = 66.0;
-static const CGFloat kLWPlayerVolumeControlHeight = 20.0;
-
-/**
- The symbol that says this much volume.
-
- Silence gets a speaker with no waves, because a wave drawn where nothing can be heard says the
- opposite of what is true. The rest of the range is split evenly across the three wave symbols.
- */
-static NSString *LWVolumeSymbolName(float volume) {
-    if (volume <= 0.0f)      return @"speaker.fill";
-    if (volume <= 1.0f / 3)  return @"speaker.wave.1.fill";
-    if (volume <= 2.0f / 3)  return @"speaker.wave.2.fill";
-
-    return @"speaker.wave.3.fill";
-}
+// The button, and only the button. It does not say how loud anything is: the popover it opens does
+// that, with a knob and a number, and a third answer in the row would be one more thing to keep in
+// step for no gain. A circle symbol, like the stop and play buttons beside it.
+static NSString *const kLWPlayerVolumeSymbolName = @"speaker.wave.2.circle";
 
 @interface LWPlayerVolumeControl ()
-@property (nonatomic, strong) NSImageView *volumeIcon;
-// What the icon currently draws. Building a symbol costs a rasterisation, and this runs on every step
-// of a drag, so the image is rebuilt when the symbol or the tint actually changes rather than on every
-// notification.
-@property (nonatomic, copy) NSString *shownSymbolName;
-@property (nonatomic, strong) NSColor *shownColor;
-@property (nonatomic, strong) id volumeSliderObserver;
+// Built when it is first asked for. A popover that is never opened costs nothing.
+@property (nonatomic, strong) NSPopover *popover;
+@property (nonatomic, strong) LWPlayerVolumePopoverController *popoverController;
 @end
 
 @implementation LWPlayerVolumeControl
 
-- (instancetype)init {
-    self = [super init];
-    if (!self) return nil;
++ (instancetype)buttonWithSize:(NSSize)buttonSize actionHandler:(LWButtonAction)actionHandler {
+    let button = (LWPlayerVolumeControl *)[super buttonWithSize:buttonSize actionHandler:nil];
+    button.style = LWBaseButtonStyleRound;
 
-    self.translatesAutoresizingMaskIntoConstraints = NO;
-    self.wantsLayer = YES;
+    // The click always does the same thing, so the button brings its own action rather than taking
+    // one. Weakly held, because the button owns the block that would otherwise own it back.
+    @weakify(button);
+    button.actionHandler = ^(__kindof LWBaseButton *sender) {
+        @strongify(button);
+        [button togglePopover];
+    };
 
-    // Worked out here rather than as a constant, because kInnerEdgeMargin lives in another translation
-    // unit and is therefore not available to a static initialiser. Repeating its value would be a
-    // second place to change it.
-    let width = kLWPlayerVolumeSliderWidth + kInnerEdgeMargin/2 + kLWPlayerVolumeIconWidth;
-    self.frame = NSMakeRect(0, 0, width, kLWPlayerVolumeControlHeight);
-
-    [self setupUI];
-    [self setupNotifications];
-
-    return self;
+    return button;
 }
 
-- (void)dealloc {
-    if (self.volumeSliderObserver) {
-        [NSNotificationCenter.defaultCenter removeObserver:self.volumeSliderObserver];
-    }
+// MARK: - Custom Accessors
+
+- (void)setVolume:(float)volume {
+    [self setVolume:volume animated:NO];
 }
 
-- (void)setupUI {
-    _volumeIcon = NSImageView.new;
-    _volumeIcon.translatesAutoresizingMaskIntoConstraints = NO;
-    _volumeIcon.imageScaling = NSImageScaleNone;
-    // Every symbol starts its ink 2 points in and 1 point up, so pinning the image to the bottom left
-    // puts the speaker at one place whatever symbol is showing. Centred, which is the default, the
-    // taller third-wave image would shift it both sideways and down.
-    _volumeIcon.imageAlignment = NSImageAlignBottomLeft;
-    [self addSubview:_volumeIcon];
+- (void)setVolume:(float)volume animated:(BOOL)animated {
+    _volume = MIN(MAX(volume, 0.0f), 1.0f);
 
-    _slider = LWPlayerVolumeSlider.new;
-    _slider.controlSize = NSControlSizeSmall;
-
-    // Without this the filled track is tinted or not at the system's discretion: the header says
-    // trackFillColor applies "in appearances that support it", and the automatic prominence decides
-    // per appearance. Asking for it outright is what makes the colour arrive on macOS 26 and 27 as
-    // well. Below that the property does not exist and the colour was always taken.
-    if (@available(macOS 26.0, *)) {
-        _slider.tintProminence = NSTintProminencePrimary;
-    }
-
-    [self addSubview:_slider];
-}
-
-// The icon says the level through which symbol it is, and never through its colour. Somebody dragging
-// the slider is already being told the level by the knob, and a colour changing under the pointer at
-// the same time reads as the control reacting rather than as the level being shown.
-- (void)updateIconForVolume:(float)volume {
-    let symbolName = LWVolumeSymbolName(volume);
-    let color = LWPlayerTint.sharedTint.foregroundColor;
-
-    if ([symbolName isEqualToString:self.shownSymbolName] && [color isEqual:self.shownColor]) {
+    // Nothing in the row shows the level, so an animation is only worth running whilst the popover is
+    // open and there is a knob to move.
+    if (animated && self.popover.isShown) {
+        [self.popoverController setVolume:_volume animated:YES];
         return;
     }
 
-    self.volumeIcon.image = [NSImage hierarchicalSymbolNamed:symbolName
-                                                   pointSize:kLWPlayerVolumeIconPointSize
-                                                       color:color
-                                                 description:NSLocalizedString(@"Volume", @"")];
-    self.shownSymbolName = symbolName;
-    self.shownColor = color;
+    self.popoverController.volume = _volume;
 }
 
-- (void)setupNotifications {
-    let nc = NSNotificationCenter.defaultCenter;
-    let mainQueue = NSOperationQueue.mainQueue;
+// MARK: - Popover
 
-    @weakify(self);
-    self.volumeSliderObserver = [nc addObserverForName:LWPlayerVolumeSliderActionNotification object:nil queue:mainQueue usingBlock:^(NSNotification *note) {
-        @strongify(self);
-        let slider = (LWPlayerVolumeSlider *)note.object;
-        [self updateIconForVolume:slider.floatValue];
-    }];
+- (void)togglePopover {
+    if (self.popover.isShown) {
+        [self.popover close];
+        return;
+    }
+
+    [self showPopover];
 }
 
-// MARK: - Auto Layout
+- (void)showPopover {
+    if (!self.popover) {
+        _popoverController = LWPlayerVolumePopoverController.new;
 
-- (void)updateConstraints {
-    [NSLayoutConstraint activateConstraints:@[
-        [self.volumeIcon.centerYAnchor constraintEqualToAnchor:self.volumeIcon.superview.centerYAnchor],
-        [self.volumeIcon.rightAnchor constraintEqualToAnchor:self.volumeIcon.superview.rightAnchor],
-        [self.volumeIcon.widthAnchor constraintEqualToConstant:kLWPlayerVolumeIconWidth],
-        [self.volumeIcon.heightAnchor constraintEqualToConstant:kLWPlayerVolumeIconHeight],
+        @weakify(self);
+        _popoverController.volumeChangeHandler = ^(float volume) {
+            @strongify(self);
+            self->_volume = volume;
 
-        [self.slider.centerYAnchor constraintEqualToAnchor:self.slider.superview.centerYAnchor],
-        [self.slider.leftAnchor constraintEqualToAnchor:self.slider.superview.leftAnchor],
-        [self.slider.rightAnchor constraintEqualToAnchor:self.volumeIcon.leftAnchor constant:-kInnerEdgeMargin/2],
-    ]];
+            if (self.volumeChangeHandler) {
+                self.volumeChangeHandler(volume);
+            }
+        };
 
-    [super updateConstraints];
+        _popover = NSPopover.new;
+        _popover.contentViewController = _popoverController;
+        // Transient, so it closes the way a popover closes: by clicking elsewhere or pressing escape.
+        _popover.behavior = NSPopoverBehaviorTransient;
+    }
+
+    self.popoverController.volume = self.volume;
+
+    // Above the button. AppKit's coordinate system is not flipped, so the maximum-y edge is the top
+    // one, and NSPopover moves itself to another edge when there is not enough room on this one.
+    [self.popover showRelativeToRect:self.bounds ofView:self preferredEdge:NSMaxYEdge];
 }
+
+// MARK: - Drawing
 
 - (void)drawRect:(NSRect)dirtyRect {
-    [super drawRect:dirtyRect];
-
-    // The tint follows the cover art, so both the icon's colour and the filled part of the track can
-    // change without the volume having moved. Asking here keeps them in step without a second observer.
-    let tint = LWPlayerTint.sharedTint;
-
-    self.slider.trackFillColor = tint.foregroundColor;
-
-    [self updateIconForVolume:self.slider.floatValue];
+    [self drawSymbolNamed:kLWPlayerVolumeSymbolName description:NSLocalizedString(@"Volume", @"Player button")];
 }
 
 @end
