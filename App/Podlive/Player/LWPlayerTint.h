@@ -38,9 +38,6 @@
 /** The same for a control the pointer is resting on, which differs in weight rather than in hue. */
 @property (nonnull, nonatomic, readonly) NSColor *hoverForegroundColor;
 
-/** The part of the volume slider that is not filled in, faint enough to read as a groove. */
-@property (nonnull, nonatomic, readonly) NSColor *trackColor;
-
 /**
  Takes the colour of the podcast now playing from its cover.
 
