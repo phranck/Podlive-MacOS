@@ -83,15 +83,6 @@
  */
 - (void)applyWhatThisVersionDecides;
 
-/**
- Whether Podlive has already asked to be a login item.
-
- Whether it actually is one is the system's answer and not a default, so this records only that the
- question has been put once. Without it, somebody taking Podlive out of the login items in System
- Settings would find it back there at the next launch.
- */
-@property (nonatomic, assign) BOOL hasAskedToLaunchAtLogin;
-
 @property (nonatomic, assign) LWPlayerVolumeLevelPersistenceBehaviour volumeLevelPersistenceBehaviour;
 
 /**

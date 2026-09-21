@@ -4,7 +4,6 @@
 //
 
 @import CoreServices;
-@import ServiceManagement;
 @import UserNotifications;
 
 #import "LWBackendSwitch.h"
@@ -197,8 +196,6 @@ static void LWShowThenAnnounce(NSWindow *window, NSString *state) {
     // Before anything is built, because what it puts back is read whilst the first views are made.
     [NSUserDefaults.standardUserDefaults applyWhatThisVersionDecides];
 
-    [self askToLaunchAtLoginOnce];
-
     [self setupParse];
     [self setupNotifications];
 
@@ -233,25 +230,6 @@ static void LWShowThenAnnounce(NSWindow *window, NSString *state) {
         });
     }
 #endif
-}
-
-// Podlive starts with the machine unless somebody says otherwise, because an app that tells you when a
-// podcast goes live has to be running to do it.
-//
-// Asked exactly once. From then on the system holds the answer, including a No given later in System
-// Settings, which is why the flag is written before the request and whatever the request returns.
-- (void)askToLaunchAtLoginOnce {
-    let defaults = NSUserDefaults.standardUserDefaults;
-    if (defaults.hasAskedToLaunchAtLogin) {
-        return;
-    }
-
-    defaults.hasAskedToLaunchAtLogin = YES;
-
-    NSError *error = nil;
-    if (![SMAppService.mainAppService registerAndReturnError:&error]) {
-        LWLogError(@"could not make Podlive a login item: %@", error.localizedDescription);
-    }
 }
 
 #if DEBUG

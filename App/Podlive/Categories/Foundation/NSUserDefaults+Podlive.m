@@ -29,9 +29,6 @@ static NSString *const kSpectrumStyleKey                   = @"SpectrumStyle";
 static NSString *const kDecidedInVersionKey                = @"DecidedInVersion";
 static NSString *const kTintsPlayerDecorationsKey           = @"TintsPlayerDecorations";
 
-// That the login item has been asked for once. See -hasAskedToLaunchAtLogin.
-static NSString *const kAskedToLaunchAtLoginKey            = @"AskedToLaunchAtLogin";
-
 const float kDefaultPlayerVolume = 0.75;
 
 // One key per channel, all of them under the key the global volume already uses. A bare channel
@@ -207,15 +204,6 @@ static NSString *LWPlayerVolumeKeyForChannelId(NSString *channelId) {
     self.spectrumStyle = LWSpectrumStyleFromTheFloor;
 
     [self setObject:version forKey:kDecidedInVersionKey];
-    [self synchronize];
-}
-
-- (BOOL)hasAskedToLaunchAtLogin {
-    return [self boolForKey:kAskedToLaunchAtLoginKey];
-}
-
-- (void)setHasAskedToLaunchAtLogin:(BOOL)hasAsked {
-    [self setBool:hasAsked forKey:kAskedToLaunchAtLoginKey];
     [self synchronize];
 }
 
