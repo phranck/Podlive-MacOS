@@ -72,7 +72,7 @@ LW_SINGLETON(sharedManager)
     // Anything other than an update moves the channel in or out of the list altogether, so it takes
     // the same route as a state change.
     if (event != LWLiveQueryEventUpdate) {
-        [self postChannelStateUpdatedForChannelId:channelId];
+        [self postChannelStateUpdatedForChannelId:channelId stateString:object[LWChannelFieldState]];
         return;
     }
 
@@ -81,7 +81,7 @@ LW_SINGLETON(sharedManager)
 
     // A channel the manager has not loaded yet is worth a full refresh either way.
     if (!knownChannel || knownChannel.state != newState) {
-        [self postChannelStateUpdatedForChannelId:channelId];
+        [self postChannelStateUpdatedForChannelId:channelId stateString:object[LWChannelFieldState]];
         return;
     }
 
@@ -129,10 +129,21 @@ LW_SINGLETON(sharedManager)
     }];
 }
 
-- (void)postChannelStateUpdatedForChannelId:(NSString *)channelId {
+// The state travels with the notification, because the channel has not been given it yet: this posts
+// so that the list is fetched again, and the fetch is what writes it. Anybody reading the channel
+// here would be told where it stood before the thing that is being reported.
+//
+// Under the same key the silent push uses for it, so one name means one thing wherever it arrives.
+- (void)postChannelStateUpdatedForChannelId:(NSString *)channelId stateString:(NSString *)stateString {
+    var userInfo = [NSMutableDictionary dictionaryWithObject:channelId forKey:kUserInfoChannelIdKey];
+
+    if ([stateString isKindOfClass:NSString.class]) {
+        userInfo[kUserInfoChannelStateKey] = stateString;
+    }
+
     [NSNotificationCenter.defaultCenter postNotificationName:LWPushNotificationChannelStateUpdated
                                                       object:nil
-                                                    userInfo:@{ kUserInfoChannelIdKey: channelId }];
+                                                    userInfo:userInfo];
 }
 
 // -channelWithId: answers from the filtered list, which leaves out whatever the toolbar segment or the

@@ -7,6 +7,7 @@
 
 #import "LWLiveAnnouncer.h"
 #import "LWChannelManager.h"
+#import "LWNotificationCoordinator.h"
 #import "LWChannel.h"
 #import "LWChannel+Convenience.h"
 #import "LWNotificationSound.h"
@@ -25,12 +26,14 @@ static NSString *const kChannelStateCategory = @"CHANNEL_STATE_UPDATED";
 @property (nonatomic, assign) BOOL listening;
 
 /**
- The state each channel was last seen in.
+ The state each channel was last announced in.
 
- A channel is recorded the first time it is seen and not announced then, because the app learning
- about a podcast that was already live is not the same as it going live. After that, only a state
- this channel has not been announced in gets a notification, which is what keeps the silent push and
- the LiveQuery update from saying the same thing twice.
+ Two things report the same change, a silent push and a LiveQuery update, and this is what keeps them
+ from saying it twice: the second one finds the state already recorded and stops.
+
+ A channel that is already live when the app starts is never in here and never announced, because
+ neither route reports a state that has not changed. What arrives is a change, and a change is what
+ this is about.
  */
 @property (nonatomic, strong) NSMutableDictionary<NSString *, NSNumber *> *seenStates;
 @end
@@ -90,9 +93,18 @@ static NSString *const kChannelStateCategory = @"CHANNEL_STATE_UPDATED";
         return;
     }
 
-    // The channel itself, because the silent push carries identifiers and nothing a person would read.
-    // Asked for past the toolbar segment and the search field, because whether somebody is currently
-    // looking at a podcast has nothing to do with whether it just went live.
+    let state = [self stateFromNotification:notification];
+
+    if (state == LWChannelStateUndefined) {
+        return;
+    }
+
+    if (![self shouldAnnounceChannelId:channelId inState:state]) {
+        return;
+    }
+
+    // The decision is made. What is left is the name for the text, and that may take a fetch where
+    // the list has not been loaded yet, which is why it comes after rather than before.
     @weakify(self);
     [LWChannelManager.sharedManager loadChannelWithId:channelId completion:^(LWChannel *channel) {
         @strongify(self);
@@ -100,35 +112,48 @@ static NSString *const kChannelStateCategory = @"CHANNEL_STATE_UPDATED";
             return;
         }
 
-        [self considerChannel:channel];
+        [self announceChannel:channel inState:state];
     }];
 }
 
-- (void)considerChannel:(LWChannel *)channel {
-    let state = channel.state;
-    let previouslySeen = self.seenStates[channel.channelId];
-    self.seenStates[channel.channelId] = @(state);
+/**
+ The state this notification is about, which is not the state the channel is in.
 
-    // Seen for the first time. Whatever it is doing, it was already doing it.
-    if (!previouslySeen) {
-        return;
+ The channel is not given the new state until the list has been fetched again, and both routes post
+ before that, so reading the channel here answers where it stood before the thing being reported.
+ Both carry the state with them instead, under one key.
+ */
+- (LWChannelState)stateFromNotification:(NSNotification *)notification {
+    let stateString = (NSString *)notification.userInfo[kUserInfoChannelStateKey];
+    if (![stateString isKindOfClass:NSString.class]) {
+        return LWChannelStateUndefined;
     }
 
-    if (previouslySeen.integerValue == state) {
-        return;
+    return [LWChannel channelStateForStateString:stateString];
+}
+
+/// Everything that can be decided without asking the network.
+- (BOOL)shouldAnnounceChannelId:(NSString *)channelId inState:(LWChannelState)state {
+    let previouslySeen = self.seenStates[channelId];
+    self.seenStates[channelId] = @(state);
+
+    // Already said, or said by the other route a moment ago.
+    if (previouslySeen && previouslySeen.integerValue == state) {
+        return NO;
     }
 
     if (![self isGoingLiveState:state]) {
-        return;
+        return NO;
     }
 
     // A podcast somebody follows is announced by the backend, and saying it again here would show it
     // twice.
-    if ([PFUser.currentUser isSubscribedToChannel:channel]) {
-        return;
+    let channel = [LWChannelManager.sharedManager loadedChannelWithId:channelId];
+    if (channel && [PFUser.currentUser isSubscribedToChannel:channel]) {
+        return NO;
     }
 
-    [self announceChannel:channel];
+    return YES;
 }
 
 - (BOOL)isGoingLiveState:(LWChannelState)state {
@@ -137,28 +162,29 @@ static NSString *const kChannelStateCategory = @"CHANNEL_STATE_UPDATED";
 
 // MARK: - Announcing
 
-- (void)announceChannel:(LWChannel *)channel {
+- (void)announceChannel:(LWChannel *)channel inState:(LWChannelState)state {
     let announcement = NSUserDefaults.standardUserDefaults.otherLiveAnnouncement;
     if (announcement == LWLiveAnnouncementNone) {
         return;
     }
 
     let content = UNMutableNotificationContent.new;
-    content.title = [self titleForChannel:channel];
-    content.body = [self messageForChannel:channel];
+    content.title = [self titleForState:state];
+    content.body = [self messageForChannel:channel inState:state];
     content.categoryIdentifier = kChannelStateCategory;
 
-    // What the backend's own payload carries, so clicking either one finds the same podcast.
-    content.userInfo = @{ kUserInfoChannelIdKey: channel.channelId };
+    // Shaped like the backend's own payload, nested key and all, because clicking a notification
+    // reaches for the channel under that key and a flatter one is one it cannot find.
+    content.userInfo = @{ kRemoteNotificationPayloadKey: @{ kUserInfoChannelIdKey: channel.channelId } };
 
-    // No sound on the notification itself. macOS plays its own alert sound for any notification that
-    // asks for one and ignores which was asked for, so the sound is played beside it instead. Issue
-    // #16 holds the measurements.
+    // Nothing is asked for, and the chosen sound is played beside the notification instead, because
+    // which sound a notification names is what macOS decides for itself. Issue #16 holds those
+    // measurements.
     content.sound = nil;
 
     // The channel and its state, so the same podcast going live twice replaces its own notification
     // rather than stacking up.
-    let identifier = [NSString stringWithFormat:@"live-%@-%ld", channel.channelId, (long)channel.state];
+    let identifier = [NSString stringWithFormat:@"live-%@-%ld", channel.channelId, (long)state];
     let request = [UNNotificationRequest requestWithIdentifier:identifier content:content trigger:nil];
 
     [UNUserNotificationCenter.currentNotificationCenter addNotificationRequest:request withCompletionHandler:^(NSError *error) {
@@ -189,20 +215,21 @@ static NSString *const kChannelStateCategory = @"CHANNEL_STATE_UPDATED";
 
 // MARK: - The words
 
-- (NSString *)titleForChannel:(LWChannel *)channel {
-    return [self localizedStringForKeyFormat:kLiveTitleKeyFormat channel:channel arguments:@[]];
+- (NSString *)titleForState:(LWChannelState)state {
+    return [self localizedStringForKeyFormat:kLiveTitleKeyFormat state:state arguments:@[]];
 }
 
-- (NSString *)messageForChannel:(LWChannel *)channel {
-    return [self localizedStringForKeyFormat:kLiveMessageKeyFormat channel:channel arguments:@[ channel.name ?: @"" ]];
+- (NSString *)messageForChannel:(LWChannel *)channel inState:(LWChannelState)state {
+    return [self localizedStringForKeyFormat:kLiveMessageKeyFormat state:state arguments:@[ channel.name ?: @"" ]];
 }
 
 // -localizedUserNotificationStringForKey: resolves at the moment the notification is shown, in
 // whatever language the system is in then, which is what the backend's title-loc-key does as well.
-- (NSString *)localizedStringForKeyFormat:(NSString *)keyFormat channel:(LWChannel *)channel arguments:(NSArray *)arguments {
-    let key = [NSString stringWithFormat:keyFormat, [LWChannel stateStringForChannelState:channel.state]];
+- (NSString *)localizedStringForKeyFormat:(NSString *)keyFormat state:(LWChannelState)state arguments:(NSArray *)arguments {
+    let key = [NSString stringWithFormat:keyFormat, [LWChannel stateStringForChannelState:state]];
 
     return [NSString localizedUserNotificationStringForKey:key arguments:arguments];
 }
+
 
 @end

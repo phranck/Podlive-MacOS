@@ -354,6 +354,8 @@ NSString *const kUserInfoPlayingChannelKey                 = @"playingChannel";
 NSString *const kUserInfoReplacedChannelKey                = @"replacedChannel";
 
 NSString *const kUserInfoChannelIdKey                      = @"channelId";
+// The same name the silent push gives it, so one key means one thing on both routes.
+NSString *const kUserInfoChannelStateKey                   = @"newState";
 NSString *const kUserInfoListenerCountKey                  = @"listenerCount";
 NSString *const kUserInfoFollowerCountKey                  = @"followerCount";
 

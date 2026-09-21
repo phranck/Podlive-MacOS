@@ -61,6 +61,15 @@ typedef NS_ENUM(NSInteger, LWChannelFilterCriteria) {
 - (LWChannel *_Nullable)channelWithId:(NSString *_Nonnull)channelId;
 
 /**
+ The channel `channelId` names, as it stands in the loaded list, past the toolbar segment and the
+ search field.
+
+ Answers straight away and fetches nothing, so it is the one to ask from something that has to decide
+ now. Nil where the list has not been loaded yet or holds no such channel.
+ */
+- (LWChannel *_Nullable)loadedChannelWithId:(NSString *_Nonnull)channelId;
+
+/**
  Hands over the channel `channelId` names, fetching the list first when nothing is loaded yet.
 
  Where -channelWithId: answers from what the toolbar segment and the search field currently leave
