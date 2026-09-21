@@ -28,6 +28,14 @@
     return _state;
 }
 
++ (NSString *_Nonnull)stateStringForChannelState:(LWChannelState)state {
+    if (state < 0 || state >= (LWChannelState)self.channelStates.count) {
+        return @"";
+    }
+
+    return self.channelStates[state];
+}
+
 // As with channelStates above, the position is the raw value of LWStreamingBackend.
 + (NSArray *)streamingBackends {
     static NSArray *_streamingBackends = nil;

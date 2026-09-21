@@ -20,6 +20,7 @@
 		A413AFDC9145F0AC61A95BFD /* LWStatusMenuCard.m in Sources */ = {isa = PBXBuildFile; fileRef = 975CD5D95C5F8D7E806EDCD0 /* LWStatusMenuCard.m */; };
 		A9C112740248596F4B11DF4E /* PFApplication+MainThreadDockTile.m in Sources */ = {isa = PBXBuildFile; fileRef = 7A3E7E53F38D8299F57B9A79 /* PFApplication+MainThreadDockTile.m */; };
 		AB2623D60E23EBCEAAF0E1A4 /* LWNotificationSound.m in Sources */ = {isa = PBXBuildFile; fileRef = F4E15A47248D1899925B77EC /* LWNotificationSound.m */; };
+		801D21B1840B4B01AF250A4D /* LWLiveAnnouncer.m in Sources */ = {isa = PBXBuildFile; fileRef = 849185633B1C4C2ABA36B278 /* LWLiveAnnouncer.m */; };
 		ABED55A2FB50C4DD667D3634 /* LWStatusMenuRow.m in Sources */ = {isa = PBXBuildFile; fileRef = B0D5C33EE6D8F54E9F1B1E61 /* LWStatusMenuRow.m */; };
 		CAA63E1888E6C1FC80E1589B /* LWSpectrumView.m in Sources */ = {isa = PBXBuildFile; fileRef = C3E801BE11B519A613746B22 /* LWSpectrumView.m */; };
 		D1933DE7F1FD8307DFC4EFBC /* LWStatusMenuViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 809A78578603EEDC3138DE9A /* LWStatusMenuViewController.m */; };
@@ -135,6 +136,8 @@
 		87E83E092F8ADCF82F3FC403 /* LWStatusMenuCard.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = LWStatusMenuCard.h; sourceTree = "<group>"; };
 		975CD5D95C5F8D7E806EDCD0 /* LWStatusMenuCard.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LWStatusMenuCard.m; sourceTree = "<group>"; };
 		99DCA5EDFC65F5BF7913BCCA /* LWNotificationSound.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = LWNotificationSound.h; sourceTree = "<group>"; };
+		8EB9FEC1FDA842D5BDC852D3 /* LWLiveAnnouncer.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = LWLiveAnnouncer.h; sourceTree = "<group>"; };
+		849185633B1C4C2ABA36B278 /* LWLiveAnnouncer.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LWLiveAnnouncer.m; sourceTree = "<group>"; };
 		A3918A915977150A100F5A1A /* LWStatusMenuViewController.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = LWStatusMenuViewController.h; sourceTree = "<group>"; };
 		B0D5C33EE6D8F54E9F1B1E61 /* LWStatusMenuRow.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LWStatusMenuRow.m; sourceTree = "<group>"; };
 		B4EA33A2F077FA0A3FC522C4 /* Notification Sounds */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder; path = "Notification Sounds"; sourceTree = "<group>"; };
@@ -698,6 +701,8 @@
 				FD0722B61E5CEB35000A2860 /* main.m */,
 				99DCA5EDFC65F5BF7913BCCA /* LWNotificationSound.h */,
 				F4E15A47248D1899925B77EC /* LWNotificationSound.m */,
+				8EB9FEC1FDA842D5BDC852D3 /* LWLiveAnnouncer.h */,
+				849185633B1C4C2ABA36B278 /* LWLiveAnnouncer.m */,
 			);
 			path = Application;
 			sourceTree = "<group>";
@@ -909,6 +914,7 @@
 				F0B66E57249A945F22B03FD4 /* LWAudioStream.m in Sources */,
 				CAA63E1888E6C1FC80E1589B /* LWSpectrumView.m in Sources */,
 				AB2623D60E23EBCEAAF0E1A4 /* LWNotificationSound.m in Sources */,
+				801D21B1840B4B01AF250A4D /* LWLiveAnnouncer.m in Sources */,
 				04AA6E748C6E9134A9A4E252 /* LWStatusItemController.m in Sources */,
 				D1933DE7F1FD8307DFC4EFBC /* LWStatusMenuViewController.m in Sources */,
 				ABED55A2FB50C4DD667D3634 /* LWStatusMenuRow.m in Sources */,

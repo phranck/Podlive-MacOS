@@ -10,6 +10,9 @@ NSString *const LWPrefVolumePersistanceBehaviour          = @"VolumePersistanceB
 
 NSString *const LWPrefChannelFilterCriteria               = @"ChannelFilterCriteria";
 static NSString *const kNotificationSoundKey               = @"NotificationSound";
+static NSString *const kOtherNotificationSoundKey          = @"OtherNotificationSound";
+static NSString *const kFollowedLiveAnnouncementKey        = @"FollowedLiveAnnouncement";
+static NSString *const kOtherLiveAnnouncementKey           = @"OtherLiveAnnouncement";
 static NSString *const kDesaturationKey                    = @"DesaturateWhenWindowIsInactive";
 static NSString *const kApplicationPresenceKey             = @"ApplicationPresence";
 
@@ -224,12 +227,55 @@ static NSString *LWPlayerVolumeKeyForChannelId(NSString *channelId) {
     [NSNotificationCenter.defaultCenter postNotificationName:LWDidChangeSpectrumStyleNotification object:nil];
 }
 
-- (NSString *)notificationSoundFileName {
+// The key is the one the single setting used, so a choice made before there were two stays where it
+// was: on the podcasts somebody follows, which is what that setting was about.
+- (NSString *)followedNotificationSoundFileName {
     return [self stringForKey:kNotificationSoundKey];
 }
 
-- (void)setNotificationSoundFileName:(NSString *)notificationSoundFileName {
-    [self setObject:notificationSoundFileName forKey:kNotificationSoundKey];
+- (void)setFollowedNotificationSoundFileName:(NSString *)fileName {
+    [self setObject:fileName forKey:kNotificationSoundKey];
+    [self synchronize];
+}
+
+- (NSString *)otherNotificationSoundFileName {
+    return [self stringForKey:kOtherNotificationSoundKey];
+}
+
+- (void)setOtherNotificationSoundFileName:(NSString *)fileName {
+    [self setObject:fileName forKey:kOtherNotificationSoundKey];
+    [self synchronize];
+}
+
+// With a sound, which is what Podlive did before this was a setting.
+- (LWLiveAnnouncement)followedLiveAnnouncement {
+    if (![self objectForKey:kFollowedLiveAnnouncementKey]) {
+        return LWLiveAnnouncementWithSound;
+    }
+
+    // Nothing at all is not on offer here, so a stored value that says so is read as the quiet one.
+    let stored = (LWLiveAnnouncement)[self integerForKey:kFollowedLiveAnnouncementKey];
+
+    return (stored == LWLiveAnnouncementNone ? LWLiveAnnouncementSilent : stored);
+}
+
+- (void)setFollowedLiveAnnouncement:(LWLiveAnnouncement)announcement {
+    [self setInteger:announcement forKey:kFollowedLiveAnnouncementKey];
+    [self synchronize];
+}
+
+// Nothing, because this notification did not exist before and nobody asked to be told about every
+// podcast on the service.
+- (LWLiveAnnouncement)otherLiveAnnouncement {
+    if (![self objectForKey:kOtherLiveAnnouncementKey]) {
+        return LWLiveAnnouncementNone;
+    }
+
+    return (LWLiveAnnouncement)[self integerForKey:kOtherLiveAnnouncementKey];
+}
+
+- (void)setOtherLiveAnnouncement:(LWLiveAnnouncement)announcement {
+    [self setInteger:announcement forKey:kOtherLiveAnnouncementKey];
     [self synchronize];
 }
 

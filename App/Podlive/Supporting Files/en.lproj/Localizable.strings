@@ -291,8 +291,6 @@
 /* Prefs: Volume Level Description */
 "The current volume level will be saved globally for all channels." = "The current volume level will be saved globally for all channels.";
 
-/* Prefs: Notification Sound Description */
-"This is what Podlive plays when a podcast you follow goes live." = "This is what Podlive plays when a podcast you follow goes live.";
 
 /* Player Checkbox Label */
 "Analyzer" = "Analyzer";
@@ -499,3 +497,30 @@
 "Postshow" = "Postshow";
 "Online" = "Online";
 "Test" = "Test";
+
+/* Prefs: Live Announcement */
+"Nothing" = "Nothing";
+
+/* Prefs: Live Announcement */
+"A notification" = "A notification";
+
+/* Prefs: Live Announcement */
+"A notification with a sound" = "A notification with a sound";
+
+/* Prefs: Live Announcement Label */
+"Podcasts You Follow" = "Podcasts You Follow";
+
+/* Prefs: Live Announcement Label */
+"Every Other Podcast" = "Every Other Podcast";
+
+/* Prefs: Notification Sound Selector Label */
+"Sound" = "Sound";
+
+/* Prefs: Live Announcement Description */
+"This is what you hear when a podcast you follow goes live." = "This is what you hear when a podcast you follow goes live.";
+
+/* Prefs: Live Announcement Description */
+"Podlive can tell you when any other podcast goes live, with a sound of its own." = "Podlive can tell you when any other podcast goes live, with a sound of its own.";
+
+/* Preferences toolbar symbol */
+"Audio settings" = "Audio settings";

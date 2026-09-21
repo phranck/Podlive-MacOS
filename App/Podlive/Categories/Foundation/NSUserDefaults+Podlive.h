@@ -85,12 +85,33 @@
 @property (nonatomic, assign) LWPlayerVolumeLevelPersistenceBehaviour volumeLevelPersistenceBehaviour;
 
 /**
- The file a push notification plays, without its extension, as `LWNotificationSound` names it.
+ How much is said when a podcast somebody follows goes live.
+
+ Never `LWLiveAnnouncementNone`: that notification comes from the backend and the system shows it
+ before the app is asked. Defaults to `LWLiveAnnouncementWithSound`, which is what Podlive has always
+ done.
+ */
+@property (nonatomic, assign) LWLiveAnnouncement followedLiveAnnouncement;
+
+/**
+ How much is said when any other podcast goes live.
+
+ Defaults to `LWLiveAnnouncementNone`, because this is a notification Podlive did not make before and
+ somebody who follows nothing would otherwise be told about every podcast on the service.
+ */
+@property (nonatomic, assign) LWLiveAnnouncement otherLiveAnnouncement;
+
+/**
+ The file that sounds for a podcast somebody follows, without its extension, as `LWNotificationSound`
+ names it.
 
  Stored by file name rather than by position, so the list of sounds can be reordered without changing
- what anybody chose. Nil until something has been chosen, which leaves the first sound in force.
+ what anybody chose. Nil until something has been chosen, which leaves the default sound in force.
  */
-@property (nonatomic, copy, nullable) NSString *notificationSoundFileName;
+@property (nonatomic, copy, nullable) NSString *followedNotificationSoundFileName;
+
+/// The same, for every other podcast.
+@property (nonatomic, copy, nullable) NSString *otherNotificationSoundFileName;
 
 
 /**

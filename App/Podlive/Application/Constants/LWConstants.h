@@ -302,6 +302,39 @@ typedef NS_ENUM(NSInteger, LWPlayerVolumeLevelPersistenceBehaviour) {
 };
 
 
+/**
+ Which podcasts an announcement setting is about.
+
+ The two are set separately, because somebody following four podcasts and watching a hundred wants
+ different things from each.
+ */
+typedef NS_ENUM(NSInteger, LWLiveAnnouncementScope) {
+    /// The podcasts somebody follows. Their notification comes from the backend.
+    LWLiveAnnouncementScopeFollowed,
+
+    /// Everything else. Their notification is made by the app, off the silent push.
+    LWLiveAnnouncementScopeOther
+};
+
+/// How much is said when a podcast goes live.
+typedef NS_ENUM(NSInteger, LWLiveAnnouncement) {
+    /**
+     Nothing at all.
+
+     Only a scope of LWLiveAnnouncementScopeOther can be set to this, because the notification for a
+     podcast somebody follows is sent by the backend and shown by the system before the app is asked.
+     Somebody who wants to hear nothing about one of those unfollows it.
+     */
+    LWLiveAnnouncementNone,
+
+    /// The notification, and no sound with it.
+    LWLiveAnnouncementSilent,
+
+    /// The notification, and the sound chosen for that scope.
+    LWLiveAnnouncementWithSound
+};
+
+
 // Parse field names
 FOUNDATION_EXPORT NSString *const kChannelsKeyPath;
 FOUNDATION_EXPORT NSString *const kUserKeyPath;

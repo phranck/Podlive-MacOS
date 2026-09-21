@@ -24,12 +24,25 @@ NS_ASSUME_NONNULL_BEGIN
 /// The sounds are the ones the app ships with, so they are taken from `availableSounds` rather than made.
 - (instancetype)init NS_UNAVAILABLE;
 
-/// Every sound that can be chosen, in the order the settings show them. The first is what plays when
-/// nobody has chosen anything.
+/// Every sound that can be chosen, ordered by how bright it is: darkest first, brightest last.
 @property (class, nonatomic, readonly) NSArray<LWNotificationSound *> *availableSounds;
 
-/// The sound a push notification plays. Setting it stores the choice.
-@property (class, nonatomic, strong) LWNotificationSound *selectedSound;
+/// What plays whilst nobody has chosen anything, in either scope.
+@property (class, nonatomic, readonly) LWNotificationSound *defaultSound;
+
+/**
+ The sound chosen for one kind of podcast.
+
+ The two scopes are stored apart, so a podcast somebody follows and a podcast they do not can sound
+ different from each other.
+
+ @param scope Which of the two the sound is for.
+ @return What was chosen, or `defaultSound` where nothing has been.
+ */
++ (LWNotificationSound *)selectedSoundForScope:(LWLiveAnnouncementScope)scope;
+
+/// Stores the choice for that scope.
++ (void)setSelectedSound:(LWNotificationSound *)sound forScope:(LWLiveAnnouncementScope)scope;
 
 /// What the settings show. A name of its own rather than a translated word, the way the system sounds
 /// are named, so it reads the same in every language.

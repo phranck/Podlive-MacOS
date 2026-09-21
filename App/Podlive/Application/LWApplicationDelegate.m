@@ -14,6 +14,7 @@
 #import "LWPlayerView.h"
 #import "LWApplicationViewController.h"
 #import "LWNotificationCoordinator.h"
+#import "LWLiveAnnouncer.h"
 #import "LWNotificationSound.h"
 #import "LWStatusItemController.h"
 #import "LWChannel.h"
@@ -214,6 +215,9 @@ static void LWShowThenAnnounce(NSWindow *window, NSString *state) {
 
     [LWUserManager.sharedManager startListening];
     [LWChannelManager.sharedManager startListening];
+
+    // After the channel manager, because it announces off what the manager has loaded.
+    [LWLiveAnnouncer.sharedAnnouncer startListening];
 
     // The silent pushes stay subscribed for now so the two can be compared whilst LiveQuery is on
     // trial. Both routes end in the same notifications, so a duplicate costs one extra refresh.
@@ -589,9 +593,13 @@ static NSString *const kShotDetailPodcastName = @"Der Weisheit";
  the whole of it: whilst Podlive runs, which for something living in the menu bar is nearly always, a
  podcast going live sounds the way its listener chose.
 
- Two things stop it. A payload that does name a sound is one macOS is already sounding, and a second
- sound over it is what this is called to avoid. Podlive's notification sound switched off in System
- Settings is a request for silence, and swapping one sound for another is not a way round it.
+ This is the notification the backend sends, which reaches only somebody following that podcast, so
+ the sound is the one chosen for those. A podcast nobody here follows is LWLiveAnnouncer's business.
+
+ Three things stop it. A payload that does name a sound is one macOS is already sounding, and a second
+ sound over it is what this is called to avoid. The setting for followed podcasts may ask for the
+ notification without one. And Podlive's notification sound switched off in System Settings is a
+ request for silence, which swapping one sound for another is not a way round.
 
  Issue #16 holds the measurements.
  */
@@ -604,6 +612,14 @@ static NSString *const kShotDetailPodcastName = @"Der Weisheit";
     }
 
     if (aps[kRemoteNotificationSoundKey]) {
+        return;
+    }
+
+    [self playSoundForFollowedPodcast];
+}
+
+- (void)playSoundForFollowedPodcast {
+    if (NSUserDefaults.standardUserDefaults.followedLiveAnnouncement != LWLiveAnnouncementWithSound) {
         return;
     }
 
@@ -620,7 +636,7 @@ static NSString *const kShotDetailPodcastName = @"Der Weisheit";
 
 - (void)playChosenSound {
     dispatch_async(dispatch_get_main_queue(), ^{
-        [LWNotificationSound.selectedSound play];
+        [[LWNotificationSound selectedSoundForScope:LWLiveAnnouncementScopeFollowed] play];
     });
 }
 
@@ -644,7 +660,12 @@ static NSString *const kShotDetailPodcastName = @"Der Weisheit";
     [UNUserNotificationCenter.currentNotificationCenter getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings) {
         @strongify(self);
 
-        if (settings.soundSetting == UNNotificationSettingEnabled) {
+        // What LWLiveAnnouncer made has already sounded for itself, and sounding it again here would
+        // play two at once whilst Podlive is in front.
+        let madeHere = (notification.request.trigger == nil);
+
+        if (!madeHere && settings.soundSetting == UNNotificationSettingEnabled
+            && NSUserDefaults.standardUserDefaults.followedLiveAnnouncement == LWLiveAnnouncementWithSound) {
             [self playChosenSound];
         }
 

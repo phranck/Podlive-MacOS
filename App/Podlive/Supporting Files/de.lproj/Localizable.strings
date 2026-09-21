@@ -288,8 +288,6 @@
 /* Prefs: Volume Level Description */
 "The current volume level will be saved globally for all channels." = "Die Lautstärke des aktuell streamenden Podcast wird global auch für alle anderen gespeichert.";
 
-/* Prefs: Notification Sound Description */
-"This is what Podlive plays when a podcast you follow goes live." = "Diesen Ton spielt Podlive, wenn ein Podcast, dem Du folgst, live geht.";
 
 /* Player Checkbox Label */
 "Analyzer" = "Analyzer";
@@ -463,3 +461,30 @@
 "Postshow" = "Postshow";
 "Online" = "Online";
 "Test" = "Test";
+
+/* Prefs: Live Announcement */
+"Nothing" = "Nichts";
+
+/* Prefs: Live Announcement */
+"A notification" = "Eine Mitteilung";
+
+/* Prefs: Live Announcement */
+"A notification with a sound" = "Eine Mitteilung mit Ton";
+
+/* Prefs: Live Announcement Label */
+"Podcasts You Follow" = "Podcasts, denen Du folgst";
+
+/* Prefs: Live Announcement Label */
+"Every Other Podcast" = "Alle anderen Podcasts";
+
+/* Prefs: Notification Sound Selector Label */
+"Sound" = "Ton";
+
+/* Prefs: Live Announcement Description */
+"This is what you hear when a podcast you follow goes live." = "Das hörst Du, wenn ein Podcast, dem Du folgst, live geht.";
+
+/* Prefs: Live Announcement Description */
+"Podlive can tell you when any other podcast goes live, with a sound of its own." = "Podlive kann Dir auch sagen, wenn irgendein anderer Podcast live geht, mit einem eigenen Ton.";
+
+/* Preferences toolbar symbol */
+"Audio settings" = "Audio-Einstellungen";
