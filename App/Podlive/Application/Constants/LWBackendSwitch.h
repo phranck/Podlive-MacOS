@@ -8,11 +8,12 @@ NS_ASSUME_NONNULL_BEGIN
 /**
  Everything that decides which backend the app talks to, and what it needs to talk to it.
 
- `Parse.plist` carries both backends and the choice between them:
+ The build configuration decides which of the two it is. A Debug build talks to staging and anything
+ that ships talks to production, and there is no setting anywhere that changes either.
+
+ `Parse.plist` carries the credentials for both:
 
      <dict>
-         <key>UseStagingServer</key>
-         <true/>
          <key>Backends</key>
          <array>
              <dict>…staging…</dict>
@@ -21,15 +22,12 @@ NS_ASSUME_NONNULL_BEGIN
      </dict>
 
  Each backend holds a `ParseApplicationId`, a `ParseClientKey` and a `ParseServerUrl`. Staging comes
- first, production second.
-
- The file is not in the repository, because those are credentials for a public backend, and the choice
- sits in it for the same reason: it says where one machine points and nothing about the project. No
- file that is committed carries it, so no commit can.
+ first, production second. The file is not in the repository, because those are credentials for a
+ public backend.
 
  A build without the file answers nil to all three and says so in the log rather than failing quietly.
- A file still carrying the older shape, where the root is the array of backends alone, is read as
- production, which is what anything that ships wants.
+ A file still carrying the older shape, where the root is the array of backends alone, is read the
+ same way, because the two entries are in the same order either way.
  */
 @interface LWBackendSwitch : NSObject
 

@@ -11,8 +11,7 @@ typedef NS_ENUM(NSInteger, LWBackendType) {
     LWBackendTypeProduction = 1
 };
 
-static NSString *const kUseStagingServerKey = @"UseStagingServer";
-static NSString *const kBackendsKey         = @"Backends";
+static NSString *const kBackendsKey = @"Backends";
 
 static NSString *const kApplicationIdKey = @"ParseApplicationId";
 static NSString *const kClientKeyKey     = @"ParseClientKey";
@@ -32,8 +31,20 @@ static NSString *const kServerUrlKey     = @"ParseServerUrl";
     return [self backendValueForKey:kServerUrlKey];
 }
 
+/**
+ Which backend this build talks to.
+
+ The build configuration decides, and nothing else does. A build somebody is developing against must
+ not be able to reach the podcasts, the accounts and the installation records that people actually
+ use, and a setting that can say otherwise is a setting that will, quietly, on the one machine where
+ nobody looks.
+ */
 + (BOOL)isStaging {
-    return [[self file][kUseStagingServerKey] boolValue];
+#if DEBUG
+    return YES;
+#else
+    return NO;
+#endif
 }
 
 // MARK: - Reading the file
@@ -44,18 +55,12 @@ static NSString *const kServerUrlKey     = @"ParseServerUrl";
     return [NSBundle.mainBundle pathForResource:@"Parse" ofType:@"plist"];
 }
 
-+ (nullable NSDictionary *)file {
-    let path = [self path];
-
-    return (path ? [NSDictionary dictionaryWithContentsOfFile:path] : nil);
-}
-
 /**
  The two backends, staging first.
 
- Answers the older shape too, where the array of backends was the whole file and nothing named a
- choice. That is read as production, and said out loud once, because a machine still carrying it would
- otherwise quietly stop reaching staging with nothing to go on.
+ Answers the older shape too, where the array of backends was the whole file. It holds the same two
+ entries in the same order, so it reaches the same backend, and it is said out loud once so that a
+ machine still carrying it gets tidied up rather than going unnoticed.
  */
 + (nullable NSArray *)backends {
     let path = [self path];
@@ -73,8 +78,8 @@ static NSString *const kServerUrlKey     = @"ParseServerUrl";
     if (older) {
         static dispatch_once_t onceToken;
         dispatch_once(&onceToken, ^{
-            LWLogError(@"Parse.plist carries the older shape and names no backend, so this build talks to "
-                       @"production. Wrap the array under a Backends key and put UseStagingServer beside it.");
+            LWLogInfo(@"Parse.plist carries the older shape, where the array of backends is the whole file. "
+                      @"It still works. Wrap the array under a Backends key when you next touch it.");
         });
 
         return older;
