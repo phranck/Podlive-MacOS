@@ -91,6 +91,15 @@ static NSString *LWVolumeSymbolName(float volume) {
 
     _slider = LWPlayerVolumeSlider.new;
     _slider.controlSize = NSControlSizeSmall;
+
+    // Without this the filled track is tinted or not at the system's discretion: the header says
+    // trackFillColor applies "in appearances that support it", and the automatic prominence decides
+    // per appearance. Asking for it outright is what makes the colour arrive on macOS 26 and 27 as
+    // well. Below that the property does not exist and the colour was always taken.
+    if (@available(macOS 26.0, *)) {
+        _slider.tintProminence = NSTintProminencePrimary;
+    }
+
     [self addSubview:_slider];
 }
 
