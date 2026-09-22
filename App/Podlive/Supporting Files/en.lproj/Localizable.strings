@@ -546,8 +546,8 @@
 /* About panel: marketing version and build number */
 "Version %@ (%@)" = "Version %@ (%@)";
 
-/* About panel: copyright line, where the placeholder is a year or a range of years */
-"Copyright © %@ Frank Gregor. All rights reserved." = "Copyright © %@ Frank Gregor. All rights reserved.";
+/* About panel: copyright over two lines, where the placeholder is a year or a range of years */
+"Copyright © %@ Frank Gregor.\nAll rights reserved." = "Copyright © %@ Frank Gregor.\nAll rights reserved.";
 
 /* About panel: placeholder description of the app */
 "Podlive shows you the podcasts that are being recorded right now and lets you listen in whilst they happen. It sits in the menu bar, says when a show goes on air, and plays it without a browser in the way." = "Podlive shows you the podcasts that are being recorded right now and lets you listen in whilst they happen. It sits in the menu bar, says when a show goes on air, and plays it without a browser in the way.";

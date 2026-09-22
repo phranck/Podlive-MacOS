@@ -19,6 +19,7 @@ struct AboutAcknowledgementsPage: View {
             .padding(.horizontal, AboutMetrics.horizontalInset)
             .padding(.bottom, AboutMetrics.gapLarge)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .aboutContentShadow()
         }
         .scrollContentBackground(.hidden)
     }

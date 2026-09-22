@@ -86,8 +86,10 @@ enum AboutContent {
                      ? "\(copyrightStartYear)-\(currentYear)"
                      : "\(copyrightStartYear)")
 
-        return String(localized: "Copyright © \(years) Frank Gregor. All rights reserved.",
-                      comment: "About panel: copyright line, where the placeholder is a year or a range of years")
+        // The break is part of the translation rather than of the layout, because where a sentence may
+        // be broken is a question about the language it is in.
+        return String(localized: "Copyright © \(years) Frank Gregor.\nAll rights reserved.",
+                      comment: "About panel: copyright over two lines, where the placeholder is a year or a range of years")
     }
 
     /// The marketing version and the build number, as `CFBundleShortVersionString` and

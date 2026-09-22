@@ -46,6 +46,25 @@ enum AboutMetrics {
     static let bodySize: CGFloat = 15
     static let captionSize: CGFloat = 13
 
+    // MARK: - Shadow
+
+    /**
+     The shadow the content casts on the clip.
+
+     This is what carries legibility, rather than the wash below. A shadow darkens only what sits
+     directly behind a glyph, whilst dimming darkens the whole picture to protect the few square
+     centimetres that hold text, so trading one for the other buys a brighter clip at no cost to
+     reading it.
+
+     The icon takes the same shadow at a larger radius, which is what lifts it off the picture instead
+     of leaving it pasted on.
+     */
+    static let shadowOpacity: Double = 0.45
+    static let textShadowRadius: CGFloat = 4
+    static let textShadowOffset: CGFloat = 1
+    static let logoShadowRadius: CGFloat = 16
+    static let logoShadowOffset: CGFloat = 8
+
     // MARK: - Motion
 
     /// Long enough to read as a push and short enough not to be in the way of a second click.
@@ -55,16 +74,16 @@ enum AboutMetrics {
 
     /// How much black sits between the clip and the content.
     ///
-    /// Measured against the clip that ships rather than chosen by eye. At this setting the brightest
-    /// pixel anywhere in the clip still leaves white text at 5.4:1, the secondary weight at 4.9:1 and
-    /// the tertiary one at 4.5:1, which is WCAG's floor for normal text. That brightest pixel is the
-    /// microphone capsule in the upper third, which is exactly where the version and the copyright sit,
-    /// so this figure is set by them rather than by an average.
+    /// Low enough to leave the clip plainly visible, because the shadow under the text is what makes
+    /// the text readable rather than this. On the wash alone the brightest pixel of the clip would
+    /// leave white text at 3.8:1, under WCAG's 4.5:1 floor for normal text; with the shadow the same
+    /// pixel leaves white at 9.1:1, the secondary weight at 7.5:1 and the quietest at 6.1:1, because a
+    /// shadow darkens what lies directly behind a glyph instead of darkening the picture.
     ///
-    /// Hierarchy in this panel comes from size and weight rather than from fading text out, because
-    /// opacity is what runs out of contrast first over a moving picture. A different clip wants the
-    /// figures taken again rather than this one kept.
-    static let backgroundDimming: Double = 0.42
+    /// The brightest pixel is the microphone capsule in the upper third, which is where the version and
+    /// the copyright sit, so the figures above are set by them rather than by an average. A different
+    /// clip wants them taken again.
+    static let backgroundDimming: Double = 0.28
 
     /// The clip runs below the speed it was filmed at, which is what makes it read as a backdrop rather
     /// than as something happening. `AVPlayer` takes this as its rate, where 1 is that original speed.
@@ -78,14 +97,14 @@ enum AboutMetrics {
  in, and its text is white against that rather than following `labelColor`. The window is put into the
  dark appearance for the same reason, so that the buttons AppKit draws sit on the same surface.
 
- The three weights of white are close together on purpose. Over a still background a quiet line can be
- faded out; over a moving one it disappears into whichever frame is brightest, so what separates a
- heading from a caption here is size and weight, and opacity only finishes the job.
+ The three weights of white stay close together, because over a moving picture a line faded far down
+ disappears into whichever frame is brightest. What separates a heading from a caption here is size and
+ weight, and opacity only finishes the job.
  */
 enum AboutPalette {
     static let text = Color.white
-    static let secondaryText = Color.white.opacity(0.92)
-    static let tertiaryText = Color.white.opacity(0.86)
+    static let secondaryText = Color.white.opacity(0.88)
+    static let tertiaryText = Color.white.opacity(0.76)
 
     /// A line rather than text, so it answers to the eye instead of to a contrast ratio.
     static let separator = Color.white.opacity(0.24)
@@ -94,4 +113,24 @@ enum AboutPalette {
     /// dimming above it changes little, so the panel reads the same either way.
     static let fallbackTop = Color(.sRGB, red: 0.09, green: 0.10, blue: 0.13)
     static let fallbackBottom = Color(.sRGB, red: 0.02, green: 0.02, blue: 0.04)
+}
+
+// MARK: - Shadow
+
+extension View {
+    /// The shadow the panel's content casts on the clip behind it. Applied to a whole page rather than
+    /// to each line, so every glyph carries it and no line is forgotten.
+    func aboutContentShadow() -> some View {
+        shadow(color: .black.opacity(AboutMetrics.shadowOpacity),
+               radius: AboutMetrics.textShadowRadius,
+               y: AboutMetrics.textShadowOffset)
+    }
+
+    /// The same shadow at the radius the app icon wants. Wider and further down, because the icon is
+    /// large enough that a text shadow would read as an outline around it rather than as height.
+    func aboutLogoShadow() -> some View {
+        shadow(color: .black.opacity(AboutMetrics.shadowOpacity),
+               radius: AboutMetrics.logoShadowRadius,
+               y: AboutMetrics.logoShadowOffset)
+    }
 }

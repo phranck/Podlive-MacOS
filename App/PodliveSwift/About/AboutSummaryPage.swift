@@ -20,6 +20,7 @@ struct AboutSummaryPage: View {
         .padding(.top, AboutMetrics.topInset)
         .padding(.horizontal, AboutMetrics.horizontalInset)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .aboutContentShadow()
     }
 }
 
@@ -34,6 +35,7 @@ private struct AboutIdentityView: View {
                 .resizable()
                 .interpolation(.high)
                 .frame(width: AboutMetrics.logoSize, height: AboutMetrics.logoSize)
+                .aboutLogoShadow()
                 .accessibilityHidden(true)
 
             VStack(spacing: AboutMetrics.gapTight) {
@@ -44,6 +46,7 @@ private struct AboutIdentityView: View {
                 Text(AboutContent.copyright)
                     .font(.podliveRegular(AboutMetrics.captionSize))
                     .foregroundStyle(AboutPalette.tertiaryText)
+                    .multilineTextAlignment(.center)
             }
         }
     }
