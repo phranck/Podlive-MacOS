@@ -90,12 +90,22 @@ private extension AboutWindowController {
                                  backing: .buffered,
                                  defer: true)
 
-        // The title bar is hidden, so the title is only ever read by VoiceOver and the Window menu.
+        // No title bar. `fullSizeContentView` puts the clip under where one would be, and the title
+        // itself is left set because VoiceOver and the Window menu still read it.
         window.title = AboutContent.windowTitle
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
-        window.isMovableByWindowBackground = true
         window.appearance = NSAppearance(named: .darkAqua)
+
+        // The close button on its own. macOS draws all three whenever a window is titled and disables
+        // the ones the style mask leaves out, and two dead buttons beside a live one read as a title
+        // bar that somebody forgot to finish.
+        window.standardWindowButton(.miniaturizeButton)?.isHidden = true
+        window.standardWindowButton(.zoomButton)?.isHidden = true
+
+        // Dragging anywhere that is not a control moves the window, which is the only way to move it
+        // now that there is no bar to take hold of.
+        window.isMovableByWindowBackground = true
 
         // The panel is opened again and again out of the same controller, so it has to survive closing.
         window.isReleasedWhenClosed = false

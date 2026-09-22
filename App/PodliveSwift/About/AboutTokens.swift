@@ -78,8 +78,9 @@ enum AboutMetrics {
     /// Low enough to leave the clip plainly visible, because the shadow under the text is what makes
     /// the text readable rather than this. On the wash alone the brightest pixel of the clip would
     /// leave white text at 2.8:1, under WCAG's 4.5:1 floor for normal text; with the shadow the same
-    /// pixel leaves white at 7.5:1, the secondary weight at 6.3:1 and the quietest at 5.2:1, because a
-    /// shadow darkens what lies directly behind a glyph instead of darkening the picture.
+    /// pixel leaves it at 7.5:1, because a shadow darkens what lies directly behind a glyph instead of
+    /// darkening the picture. Every piece of text in the panel is that same white, so that one figure
+    /// covers all of it.
     ///
     /// The brightest pixel is the microphone capsule in the upper third, which is where the version and
     /// the copyright sit, so the figures above are set by them rather than by an average. A different
@@ -103,9 +104,10 @@ enum AboutMetrics {
  weight, and opacity only finishes the job.
  */
 enum AboutPalette {
+    /// Every piece of text in the panel, at full strength. There is no quieter weight of white here:
+    /// over a moving picture a faded line disappears into whichever frame is brightest, so what
+    /// separates a heading from a caption is size and weight alone.
     static let text = Color.white
-    static let secondaryText = Color.white.opacity(0.88)
-    static let tertiaryText = Color.white.opacity(0.76)
 
     /// A line rather than text, so it answers to the eye instead of to a contrast ratio.
     static let separator = Color.white.opacity(0.24)

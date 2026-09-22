@@ -555,9 +555,6 @@
 /* About panel: heading above the other projects */
 "Other Projects" = "Other Projects";
 
-/* About panel: heading above the people who worked on Podlive */
-"Handcrafted by" = "Handcrafted by";
-
 /* About panel: heading above the third-party software Podlive ships */
 "Software by Others" = "Software by Others";
 

@@ -5,13 +5,12 @@
 
 import SwiftUI
 
-/// The page the Acknowledgements button pushes into the right-hand column: who worked on Podlive, what
-/// it ships that somebody else wrote, and the typeface it is set in.
+/// The page the Acknowledgements button pushes into the right-hand column: what Podlive ships that
+/// somebody else wrote, and the typeface it is set in.
 struct AboutAcknowledgementsPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: AboutMetrics.gapLarge) {
-                AboutPeopleSection()
                 AboutComponentsSection()
                 AboutTypefaceSection()
             }
@@ -20,36 +19,6 @@ struct AboutAcknowledgementsPage: View {
             .aboutContentShadow()
         }
         .scrollContentBackground(.hidden)
-    }
-}
-
-// MARK: - The people
-
-private struct AboutPeopleSection: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: AboutMetrics.gapSmall) {
-            AboutSectionHeading(title: "Handcrafted by")
-
-            ForEach(AboutContent.people) { person in
-                AboutPersonRow(person: person)
-            }
-        }
-    }
-}
-
-private struct AboutPersonRow: View {
-    let person: AboutPerson
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(person.name)
-                .font(.podliveMedium(AboutMetrics.bodySize))
-                .foregroundStyle(AboutPalette.text)
-
-            Text(person.affiliation)
-                .font(.podliveRegular(AboutMetrics.captionSize))
-                .foregroundStyle(AboutPalette.secondaryText)
-        }
     }
 }
 
@@ -93,7 +62,7 @@ private struct AboutComponentRow: View {
 
             Text(verbatim: "\(component.author) · \(component.licence)")
                 .font(.podliveRegular(AboutMetrics.captionSize))
-                .foregroundStyle(AboutPalette.secondaryText)
+                .foregroundStyle(AboutPalette.text)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.leading, component.isNested ? AboutMetrics.gapMedium : 0)

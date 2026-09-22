@@ -5,14 +5,6 @@
 
 import SwiftUI
 
-/// Somebody who worked on Podlive itself.
-struct AboutPerson: Identifiable {
-    let name: String
-    let affiliation: String
-
-    var id: String { name }
-}
-
 /// One of phranck's other projects, as the panel offers it.
 struct AboutProject: Identifiable {
     let name: String
@@ -124,13 +116,6 @@ enum AboutContent {
      of the same controller.
      */
     static let storyParagraphs: [AttributedString] = makeStoryParagraphs()
-
-    // MARK: - The people
-
-    static let people: [AboutPerson] = [
-        AboutPerson(name: "Frank Gregor", affiliation: "cocoa:naut"),
-        AboutPerson(name: "Marvin Scholz", affiliation: "epir.at"),
-    ]
 
     // MARK: - The other projects
 

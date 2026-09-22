@@ -14,7 +14,7 @@ struct AboutSectionHeading: View {
         VStack(alignment: .leading, spacing: AboutMetrics.gapTight) {
             Text(title)
                 .font(.podliveBold(AboutMetrics.captionSize))
-                .foregroundStyle(AboutPalette.secondaryText)
+                .foregroundStyle(AboutPalette.text)
 
             Rectangle()
                 .fill(AboutPalette.separator)
