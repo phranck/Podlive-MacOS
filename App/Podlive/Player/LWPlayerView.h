@@ -3,6 +3,7 @@
 //  Copyright © 2017 cocoa:naut. All rights reserved.
 //
 
+@class LWPlayerAirPlayControl;
 @class LWPlayerPlayPauseButton;
 @class LWPlayerStopButton;
 @class LWPlayerVolumeControl;
@@ -15,6 +16,7 @@
 @property (nonatomic, readonly) LWPlayerPlayPauseButton *playPauseButton;
 @property (nonatomic, readonly) LWPlayerStopButton *stopButton;
 @property (nonatomic, readonly) LWPlayerVolumeControl *volumeControl;
+@property (nonatomic, readonly) LWPlayerAirPlayControl *airPlayControl;
 @property (nonatomic, readonly) NSTextField *timeTextField;
 @property (nonatomic, readonly) NSTextField *listenerTextField;
 

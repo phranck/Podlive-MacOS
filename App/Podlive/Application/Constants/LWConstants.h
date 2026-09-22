@@ -296,6 +296,11 @@ FOUNDATION_EXPORT NSString *const LWPlayerDidResumePlayingNotification;
 // Posted when a channel cannot be played at all, with the channel under kUserInfoPlayingChannelKey.
 FOUNDATION_EXPORT NSString *const LWPlayerErrorPlayingNotification;
 
+// Posted whenever the audio moves between this Mac and an AirPlay speaker, carrying a nil object and
+// no userInfo. The player is asked for the destination, because a speaker that ends the session moves
+// the audio without anybody having chosen that.
+FOUNDATION_EXPORT NSString *const LWPlayerDidChangeAirPlayDestinationNotification;
+
 typedef NS_ENUM(NSInteger, LWPlayerVolumeLevelPersistenceBehaviour) {
     LWPlayerVolumeLevelPersistenceBehaviourGlobal,
     LWPlayerVolumeLevelPersistenceBehaviourPerChannel                      // this default value

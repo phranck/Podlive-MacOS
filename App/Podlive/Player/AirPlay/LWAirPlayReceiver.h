@@ -1,0 +1,42 @@
+//
+//  Created by Frank Gregor on 21.09.26.
+//  Copyright © 2026 cocoa:naut. All rights reserved.
+//
+
+NS_ASSUME_NONNULL_BEGIN
+
+/// One AirPlay speaker, as the browser found it on the network.
+@interface LWAirPlayReceiver : NSObject <NSCopying>
+
+- (instancetype)initWithIdentifier:(NSString *)identifier
+                              name:(NSString *)name
+                              host:(NSString *)host
+                              port:(uint16_t)port
+                             model:(NSString *)model NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
+
+/// Stays the same across sightings, so a receiver that went away and came back is recognised.
+@property (nonatomic, readonly) NSString *identifier;
+
+/// What its owner called it, such as "Esszimmer". This is what the popover shows.
+@property (nonatomic, readonly) NSString *name;
+
+/// Where to reach it, as a host name rather than an address, because addresses move.
+@property (nonatomic, readonly) NSString *host;
+
+/// Its RTSP port, which is 7000 on every receiver seen so far.
+@property (nonatomic, readonly) uint16_t port;
+
+/**
+ What it says it is, or an empty string where it said nothing.
+
+ Apple's receivers give the identifier their hardware is known by everywhere else, such as
+ `AudioAccessory5,1` for a HomePod mini, and macOS keeps a picture of every model it knows under
+ exactly that code. Everybody else gives whatever they like: Sonos announces product names such as
+ `Arc` or `One`. So it is worth using where it is recognised and worth ignoring where it is not.
+ */
+@property (nonatomic, readonly) NSString *model;
+
+@end
+
+NS_ASSUME_NONNULL_END

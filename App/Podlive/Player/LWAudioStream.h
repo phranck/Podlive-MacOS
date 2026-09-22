@@ -3,6 +3,8 @@
 //  Copyright © 2026 cocoa:naut. All rights reserved.
 //
 
+@import AVFoundation;
+
 NS_ASSUME_NONNULL_BEGIN
 
 /// Errors this class raises itself, as opposed to the ones the connection hands it.
@@ -66,6 +68,26 @@ typedef NS_ENUM(NSInteger, LWAudioStreamStatus) {
  done at all, so a player nobody is watching costs nothing.
  */
 @property (nonatomic, copy, nullable) void (^spectrumHandler)(NSArray<NSNumber *> *bands);
+
+/**
+ Called with the samples as they are played, on the engine's own thread.
+
+ The buffers are what comes out of the player node, in whatever format the stream turned out to be,
+ so whoever takes them converts. It is the same reading the spectrum is measured from, because a node
+ carries one tap per bus and both want the audio exactly as it is heard. Set it to nil and nothing is
+ handed out.
+
+ Called from a thread that is producing audio, so what it does must not block or wait.
+ */
+@property (nonatomic, copy, nullable) void (^audioHandler)(AVAudioPCMBuffer *buffer);
+
+/**
+ Whether the Mac's own output stays silent.
+
+ Set whilst the audio is going somewhere else, so that it is moved rather than doubled. Everything
+ upstream carries on, so -audioHandler and the spectrum are unaffected.
+ */
+@property (nonatomic, assign, getter=isLocalOutputSilenced) BOOL localOutputSilenced;
 
 /// Opens the connection and starts playing as soon as enough has arrived.
 - (void)play;

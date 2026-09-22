@@ -3,6 +3,10 @@
 //  Copyright © 2017 cocoa:naut. All rights reserved.
 //
 
+@import UniformTypeIdentifiers;
+
+#include <sys/sysctl.h>
+
 #import "NSImage+Podlive.h"
 #import "NSImage+Tools.h"
 #import "NSColor+Podlive.h"
@@ -298,6 +302,42 @@ static const CGFloat kTintMaximumBrightness = 0.58;
                         outlineColor:NSColor.badgeOutlineColor
                         outlineWidth:kLWGridItemBadgeOutlineWidth
                          description:description];
+}
+
+// MARK: - Pictures of machines
+
+// The tag class macOS files model identifiers under. Not one of the two the SDK publishes as
+// constants, so it is written out, and it is what turns `Mac16,11` into something with a picture.
+static NSString *const kLWDeviceModelTagClass = @"com.apple.device-model-code";
+
++ (NSImage *)deviceImageForModelIdentifier:(NSString *)modelIdentifier {
+    if (modelIdentifier.length == 0) {
+        return nil;
+    }
+
+    // A tag nothing is registered under does not come back empty. macOS invents a type that carries
+    // the tag, stands for nothing and draws as a blank document, so an undeclared one is refused
+    // rather than handed on as a picture of the wrong thing.
+    let type = [UTType typeWithTag:modelIdentifier tagClass:kLWDeviceModelTagClass conformingToType:nil];
+    if (!type.isDeclared) {
+        return nil;
+    }
+
+    return [NSWorkspace.sharedWorkspace iconForContentType:type];
+}
+
++ (NSImage *)currentDeviceImage {
+    size_t length = 0;
+    if (sysctlbyname("hw.model", NULL, &length, NULL, 0) != 0 || length == 0) {
+        return nil;
+    }
+
+    char model[length];
+    if (sysctlbyname("hw.model", model, &length, NULL, 0) != 0) {
+        return nil;
+    }
+
+    return [self deviceImageForModelIdentifier:@(model)];
 }
 
 + (NSImage *)_imageWithName:(NSString *)imageName size:(NSSize)imageSize tintColor:(NSColor *)tintColor {

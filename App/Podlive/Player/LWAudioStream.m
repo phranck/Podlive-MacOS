@@ -61,6 +61,10 @@ static const float kSpectrumFloorInDecibels = -45.0;
 @property (nonatomic, assign) NSUInteger scheduledPackets;
 @property (nonatomic, assign) BOOL running;
 
+// A node carries one tap per bus, so installing a second one would replace the first rather than
+// join it. This is what says whether the one tap is standing.
+@property (nonatomic, assign) BOOL tapInstalled;
+
 @property (nonatomic, assign) LWAudioStreamStatus status;
 @property (nonatomic, strong) NSMutableArray<NSNumber *> *bands;
 @property (nonatomic, assign) FFTSetup fftSetup;
@@ -141,7 +145,28 @@ static const float kSpectrumFloorInDecibels = -45.0;
 
 - (void)setVolume:(float)volume {
     _volume = MIN(MAX(volume, 0.0), 1.0);
-    self.engine.mainMixerNode.outputVolume = _volume;
+    [self applyOutputVolume];
+}
+
+- (void)setLocalOutputSilenced:(BOOL)localOutputSilenced {
+    _localOutputSilenced = localOutputSilenced;
+    [self applyOutputVolume];
+}
+
+// The mixer is the last thing before the speakers and the only place the level is set, so silencing
+// and the level are one decision rather than two that have to be kept in step.
+- (void)applyOutputVolume {
+    self.engine.mainMixerNode.outputVolume = (self.localOutputSilenced ? 0.0f : _volume);
+}
+
+- (void)setSpectrumHandler:(void (^)(NSArray<NSNumber *> *))spectrumHandler {
+    _spectrumHandler = [spectrumHandler copy];
+    [self updatePlaybackTap];
+}
+
+- (void)setAudioHandler:(void (^)(AVAudioPCMBuffer *))audioHandler {
+    _audioHandler = [audioHandler copy];
+    [self updatePlaybackTap];
 }
 
 - (void)setStatus:(LWAudioStreamStatus)status error:(NSError *)error {
@@ -332,9 +357,9 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
     self.playerNode = AVAudioPlayerNode.new;
     [self.engine attachNode:self.playerNode];
     [self.engine connect:self.playerNode to:self.engine.mainMixerNode format:self.playbackFormat];
-    self.engine.mainMixerNode.outputVolume = self.volume;
+    [self applyOutputVolume];
 
-    [self installSpectrumTap];
+    [self updatePlaybackTap];
 
     NSError *error = nil;
     if (![self.engine startAndReturnError:&error]) {
@@ -417,6 +442,7 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
     }
 
     [self.playerNode removeTapOnBus:0];
+    self.tapInstalled = NO;
     [self.engine stop];
     self.engine = nil;
     self.playerNode = nil;
@@ -426,11 +452,32 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
     self.scheduledPackets = 0;
 }
 
-// MARK: - The spectrum
+// MARK: - The tap
 
-// Read from the node rather than from the packets, so what is measured is what is heard.
-- (void)installSpectrumTap {
-    if (!self.spectrumHandler) {
+/**
+ Puts the one tap up, or takes it down, according to who is listening.
+
+ Read from the node rather than from the packets, so what is handed on is what is heard. Both the
+ analyser and whoever takes the audio read this same tap, because the node carries one per bus, and
+ it stands whilst either of them wants it.
+
+ Called whenever a handler is set as well as when the engine is built, because both handlers are set
+ from outside at any moment: somebody opens the window whilst a podcast is running, or picks a
+ speaker whilst it plays.
+ */
+- (void)updatePlaybackTap {
+    if (!self.playerNode) {
+        return;
+    }
+
+    let wanted = (self.spectrumHandler != nil || self.audioHandler != nil);
+    if (wanted == self.tapInstalled) {
+        return;
+    }
+
+    if (!wanted) {
+        [self.playerNode removeTapOnBus:0];
+        self.tapInstalled = NO;
         return;
     }
 
@@ -446,9 +493,21 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
                               format:self.playbackFormat
                                block:^(AVAudioPCMBuffer *buffer, AVAudioTime *when) {
         @strongify(self);
+
+        // Handed on before it is measured, because one of the two is carrying live audio to a speaker
+        // and the other draws bars.
+        let audioHandler = self.audioHandler;
+        if (audioHandler) {
+            audioHandler(buffer);
+        }
+
         [self analyse:buffer];
     }];
+
+    self.tapInstalled = YES;
 }
+
+// MARK: - The spectrum
 
 // The bars widen towards the top, because hearing does: the octave from 40 to 80 hertz is as much of a
 // step as the one from 5000 to 10000. Each bar keeps at least one bin of its own, which the spacing on

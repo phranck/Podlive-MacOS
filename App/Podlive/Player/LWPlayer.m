@@ -6,8 +6,12 @@
 #import <MediaPlayer/MediaPlayer.h>
 
 #import "LWPlayer.h"
+#import "LWAirPlayOutput.h"
+#import "LWAirPlayReceiver.h"
 #import "LWAudioStream.h"
 #import "LWChannel.h"
+
+#import "NSApplication+Tools.h"
 
 const CGFloat kLWPlayerViewHeight = 73.0;
 
@@ -18,6 +22,8 @@ static const NSTimeInterval kPlayingTimeInterval = 0.5;
 @interface LWPlayer ()
 @property (nonatomic, strong) NSMutableDictionary<NSUUID *, void (^)(NSArray<NSNumber *> *)> *spectrumWatchers;
 @property (nonatomic, strong) LWAudioStream *stream;
+@property (nonatomic, strong, nullable) LWAirPlayOutput *airPlayOutput;
+@property (nonatomic, strong, nullable) LWAirPlayReceiver *airPlayReceiver;
 @property (nonatomic, strong) LWChannel *currentChannel;
 @property (nonatomic, strong) NSTimer *playingTimeTimer;
 @property (nonatomic, strong) NSDate *startedPlayingAt;
@@ -183,6 +189,108 @@ LW_SINGLETON(sharedInstance)
 - (void)setVolume:(float)volume {
     _volume = volume;
     self.stream.volume = _volume;
+
+    // The speaker's own control, because whilst the audio is over there the mixer here is silent and
+    // moving it would change nothing anybody can hear.
+    self.airPlayOutput.volume = _volume;
+}
+
+// MARK: - Where the audio goes
+
+- (void)playToAirPlayReceiver:(LWAirPlayReceiver *)receiver completionHandler:(void (^)(NSError *))handler {
+    let unchanged = (receiver ? [receiver isEqual:self.airPlayReceiver] : self.airPlayReceiver == nil);
+    if (unchanged) {
+        if (handler) handler(nil);
+        return;
+    }
+
+    // Whatever was playing over there stops before anything else, because one session reaches one
+    // speaker and a second would run against a clock of its own.
+    [self.airPlayOutput close];
+    self.airPlayOutput = nil;
+    self.airPlayReceiver = nil;
+
+    if (!receiver) {
+        [self adoptAirPlayDestination];
+
+        if (handler) handler(nil);
+        return;
+    }
+
+    let output = [[LWAirPlayOutput alloc] initWithReceiver:receiver senderName:NSApplication.applicationName];
+    output.volume = self.volume;
+
+    // Both held weakly, because the output owns this block and would otherwise own itself through it.
+    @weakify(self);
+    @weakify(output);
+    output.endedHandler = ^{
+        @strongify(self);
+        @strongify(output);
+        [self airPlayOutputDidEnd:output];
+    };
+
+    // The audio is still on the Mac whilst the pairing runs, so a speaker that refuses leaves
+    // everything exactly as it was.
+    [output openWithCompletionHandler:^(NSError *error) {
+        @strongify(self);
+
+        if (error) {
+            [output close];
+
+            if (handler) handler(error);
+            return;
+        }
+
+        self.airPlayOutput = output;
+        self.airPlayReceiver = receiver;
+        [self adoptAirPlayDestination];
+
+        if (handler) handler(nil);
+    }];
+}
+
+/**
+ Points the stream at whichever destination is in force.
+
+ Called after every change of destination and after every stream is built, because the stream is made
+ afresh for each podcast and after each pause whilst the speaker stays chosen.
+ */
+- (void)routeStreamToDestination {
+    let output = self.airPlayOutput;
+
+    if (output) {
+        self.stream.audioHandler = ^(AVAudioPCMBuffer *buffer) {
+            [output writeBuffer:buffer];
+        };
+        self.stream.localOutputSilenced = YES;
+    }
+    else {
+        self.stream.audioHandler = nil;
+        self.stream.localOutputSilenced = NO;
+    }
+}
+
+- (void)adoptAirPlayDestination {
+    [self routeStreamToDestination];
+
+    [NSNotificationCenter.defaultCenter postNotificationName:LWPlayerDidChangeAirPlayDestinationNotification
+                                                      object:nil];
+}
+
+// The speaker hung up: it went to sleep, something else took it, or the network went. The audio comes
+// home rather than stopping, and the row is told, because nobody chose this.
+- (void)airPlayOutputDidEnd:(LWAirPlayOutput *)output {
+    if (self.airPlayOutput != output) {
+        return;
+    }
+
+    LWLogInfo(@"the AirPlay speaker '%@' ended the session", self.airPlayReceiver.name);
+
+    [output close];
+    self.airPlayOutput = nil;
+    self.airPlayReceiver = nil;
+
+    [self adoptAirPlayDestination];
 }
 
 // MARK: - Watching the spectrum
@@ -238,6 +346,10 @@ LW_SINGLETON(sharedInstance)
 
     // After it is the player's own, because what is handed to it watches through this object.
     [self updateStreamSpectrumHandler];
+
+    // A speaker chosen earlier keeps the audio, because what was picked is where somebody is
+    // listening rather than something about the podcast that was on at the time.
+    [self routeStreamToDestination];
 
     [stream play];
 

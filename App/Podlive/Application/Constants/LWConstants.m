@@ -342,6 +342,7 @@ NSString *const LWPlayerDidPausePlayingNotification       = @"LWPlayerDidPausePl
 NSString *const LWPlayerDidStopPlayingNotification        = @"LWPlayerDidStopPlayingNotification";
 NSString *const LWPlayerDidResumePlayingNotification      = @"LWPlayerDidResumePlayingNotification";
 NSString *const LWPlayerErrorPlayingNotification          = @"LWPlayerErrorPlayingNotification";
+NSString *const LWPlayerDidChangeAirPlayDestinationNotification = @"LWPlayerDidChangeAirPlayDestinationNotification";
 
 
 // Parse field names

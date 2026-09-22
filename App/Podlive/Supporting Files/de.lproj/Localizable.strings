@@ -343,6 +343,21 @@
 /* Player button */
 "Stop" = "Stopp";
 
+/* Player button */
+"Volume" = "Lautstärke";
+
+/* Player button */
+"AirPlay" = "AirPlay";
+
+/* AirPlay destination */
+"This Mac" = "Dieser Mac";
+
+/* AirPlay destination */
+"Play here" = "Hier abspielen";
+
+/* AirPlay destination */
+"Playing here" = "Spielt hier";
+
 /* Toolbar avatar */
 "Not signed in" = "Nicht angemeldet";
 

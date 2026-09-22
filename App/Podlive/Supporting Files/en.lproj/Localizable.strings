@@ -376,6 +376,21 @@
 /* Player button */
 "Stop" = "Stop";
 
+/* Player button */
+"Volume" = "Volume";
+
+/* Player button */
+"AirPlay" = "AirPlay";
+
+/* AirPlay destination */
+"This Mac" = "This Mac";
+
+/* AirPlay destination */
+"Play here" = "Play here";
+
+/* AirPlay destination */
+"Playing here" = "Playing here";
+
 /* Toolbar avatar */
 "Not signed in" = "Not signed in";
 
