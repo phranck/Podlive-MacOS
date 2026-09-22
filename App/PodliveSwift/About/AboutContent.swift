@@ -221,18 +221,28 @@ enum AboutContent {
      phranck supplied:
 
      ```
-     ffmpeg -i <source> -an -map_metadata -1 \
-       -vf "crop=1728:1080,gblur=sigma=5" \
-       -c:v hevc_videotoolbox -q:v 55 -tag:v hvc1 -movflags +faststart \
+     ffmpeg -i <source> -an -map_metadata -1 -filter_complex \
+       "[0:v]crop=1152:720,gblur=sigma=5,split[fwd][back];\
+        [back]reverse,trim=start_frame=1:end_frame=<frames-1>,setpts=PTS-STARTPTS[backtrim];\
+        [fwd][backtrim]concat=n=2:v=1[out]" \
+       -map "[out]" -c:v hevc_videotoolbox -q:v 55 -tag:v hvc1 -movflags +faststart \
        AboutBackground.mp4
      ```
 
-     The crop is twice the window size, which is what a Retina display draws, so no pixel ships that
-     `videoGravity = .resizeAspectFill` would throw away and none is invented either. Where the window
-     size changes, that number changes with it. The blur is baked in rather than applied as a filter,
-     because a filter on the layer runs for as long as the panel stands open and produces a picture
-     nobody can tell apart from this one. The sound goes because the player is muted, and the metadata
-     because none of it belongs in an app bundle.
+     The clip runs forwards and then backwards and then forwards again, and that is in the file rather
+     than in the player. `AVPlayer` will not run compressed video in reverse at any useful cost, so the
+     reversed pass is written out once here and the player only ever moves forwards.
+
+     The two trims are what keep the turn from stuttering. Reversing repeats the last frame at the
+     turn and the first frame at the wrap, so one frame comes off each end of the reversed pass and
+     neither join shows.
+
+     The crop takes the clip to the panel's own shape, so no pixel ships that
+     `videoGravity = .resizeAspectFill` would throw away. Where the window size changes, that shape
+     changes with it. The blur is baked in for the same reason the reversed pass is: a filter on the
+     layer runs for as long as the panel stands open and produces a picture nobody can tell apart from
+     this one. The sound goes because the player is muted, and the metadata because none of it belongs
+     in an app bundle.
 
      A new clip, or a different blur on this one, wants `AboutMetrics.backgroundDimming` measured again
      rather than kept. Where the file is missing altogether the panel falls back to a plain dark
