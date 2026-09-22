@@ -31,8 +31,8 @@ enum AboutMetrics {
 
     static let columnGap: CGFloat = 28
 
-    static let horizontalInset: CGFloat = 24
-    static let verticalInset: CGFloat = 22
+    static let horizontalInset: CGFloat = 18
+    static let verticalInset: CGFloat = 16
 
     /// The plate the reading column sits on. Its padding is what keeps the text off its own edge, and
     /// the radius is chosen against that padding so the corner reads as one shape rather than as a
@@ -67,7 +67,7 @@ enum AboutMetrics {
      of leaving it pasted on.
      */
     /// Strong, because it is the only thing between white text and a sunlit meadow. At this setting the
-    /// brightest pixel of the clip leaves white at 11.8:1 and the copyright at 6.7:1, with no wash over
+    /// brightest pixel of the clip leaves white at 12.2:1 and the copyright at 6.9:1, with no wash over
     /// the picture at all. A darker clip would let this come down again.
     static let shadowOpacity: Double = 0.75
     static let textShadowRadius: CGFloat = 4
@@ -89,8 +89,8 @@ enum AboutMetrics {
     ///
     /// Raising this is the coarse way to make text readable, because it darkens the whole picture to
     /// protect the few square centimetres that hold text. `shadowOpacity` is the fine one. Against the
-    /// brightest pixel of this clip, white text with no shadow and no wash stands at 1.3:1, which is
-    /// invisible, and with the shadow alone at 11.8:1.
+    /// brightest pixel of this clip, white text with no shadow and no wash stands at 1.5:1, which is
+    /// invisible, and with the shadow alone at 12.2:1.
     static let backgroundDimming: Double = 0.0
 
     /// The clip runs at the speed it was filmed at.
@@ -125,7 +125,7 @@ enum AboutPalette {
     /// What the reading column sits on. Dark enough to settle the text onto a surface, light enough
     /// that the picture still moves through it, and in neither case what makes the text legible: the
     /// shadow under the glyphs still is.
-    static let plate = Color.black.opacity(0.2)
+    static let plate = Color.black.opacity(0.3)
 
     /// What stands behind the content where no clip has been supplied. Dark enough on its own that the
     /// dimming above it changes little, so the panel reads the same either way.

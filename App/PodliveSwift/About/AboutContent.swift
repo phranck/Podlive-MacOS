@@ -207,7 +207,7 @@ enum AboutContent {
 
      ```
      ffmpeg -i <source> -an -map_metadata -1 \
-       -vf "gblur=sigma=2" \
+       -vf "gblur=sigma=3" \
        -c:v hevc_videotoolbox -q:v 60 -tag:v hvc1 -movflags +faststart \
        AboutBackground.mp4
      ```
