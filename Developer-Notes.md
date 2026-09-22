@@ -1,6 +1,8 @@
 # Podlive for macOS
 ### Developer Notes
 
+Everything below applies to `App/Podlive`, which is the Objective-C half of the app. The Swift and SwiftUI half lives in `App/PodliveSwift` and follows the rules in [its own README](App/PodliveSwift/README.md).
+
 This project uses parts of [libextobjc](https://github.com/jspahrsummers/libextobjc) by Justin Spahr-Summers to handle `weak` and `strong` references in blocks. Additional, there is nothing special, but a few and simple rules based on Swift syntax:
 
 #### 1. Type Inference

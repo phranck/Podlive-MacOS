@@ -20,10 +20,11 @@ You can download and use Podlive for macOS free of charge from the [Mac App Stor
 ## How to contribute?
 The goal to develop this software was a lag of a personal need, at the beginning. It was just a fun and hobby project, and it still is being developed under the same premise.
 
-We really would like to see passionate developers with tons of ideas to improve and push forward this Mac client. And there is just one requirement: *I would like to see it Objective-C only*.
+We really would like to see passionate developers with tons of ideas to improve and push forward this Mac client.
 
-Please don’t get me wrong, I’m a Swift developer too. But my private passion still is on ObjC. So, Podlive for Mac may be born with the idea in mind to keep ObjC a living language, who knows (naive minded, isn’t it?)...  
-And for all you Swift fans, the code style of this project looks very familiar. 😉
+The app is written in two languages and the source tree says which is which. `App/Podlive` is the Objective-C application Podlive grew up as, and it is not being rewritten. `App/PodliveSwift` is where new work goes, in Swift and SwiftUI, and it carries [its own README](App/PodliveSwift/README.md) stating what belongs there and which way the two halves may point at each other. Both compile into the one app.
+
+Podlive was born with the idea in mind to keep ObjC a living language, and that half is still written that way. For all you Swift fans, the code style of the Objective-C looks very familiar. 😉
 
 To contribute, just clone this project and start to develop. *Please avoid to spam us with tons of issues.* It really doesn’t help us. The best way is to fork this project, make your (changes|fixes|additions) and open a pull request. Thanks for understanding.
 
