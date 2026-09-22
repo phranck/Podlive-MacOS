@@ -214,17 +214,17 @@ enum AboutContent {
 
      ```
      ffmpeg -i <source> -an -map_metadata -1 \
-       -vf "crop=1642:1080,hue=s=0,gblur=sigma=5" \
+       -vf "crop=1642:1080,gblur=sigma=5" \
        -c:v hevc_videotoolbox -q:v 55 -tag:v hvc1 -movflags +faststart \
        AboutBackground.mp4
      ```
 
      The crop is twice the window size, which is what a Retina display draws, so no pixel ships that
      `videoGravity = .resizeAspectFill` would throw away and none is invented either. Where the window
-     size changes, that number changes with it. The grey and the blur are baked in rather than applied
-     as filters, because a filter on the layer runs for as long as the panel stands open and produces a
-     picture nobody can tell apart from this one. The sound goes because the player is muted, and the
-     metadata because none of it belongs in an app bundle.
+     size changes, that number changes with it. The blur is baked in rather than applied as a filter,
+     because a filter on the layer runs for as long as the panel stands open and produces a picture
+     nobody can tell apart from this one. The sound goes because the player is muted, and the metadata
+     because none of it belongs in an app bundle.
 
      A new clip, or a different blur on this one, wants `AboutMetrics.backgroundDimming` measured again
      rather than kept. Where the file is missing altogether the panel falls back to a plain dark
