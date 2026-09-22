@@ -206,11 +206,21 @@ enum AboutContent {
      phranck supplied:
 
      ```
-     ffmpeg -i <source> -an -map_metadata -1 \
-       -vf "gblur=sigma=3" \
-       -c:v hevc_videotoolbox -q:v 60 -tag:v hvc1 -movflags +faststart \
+     ffmpeg -i <source> -an -map_metadata -1 -filter_complex \
+       "[0:v]gblur=sigma=3,split[fwd][back];\
+        [back]reverse,trim=start_frame=1:end_frame=<frame count minus one>,setpts=PTS-STARTPTS[backtrim];\
+        [fwd][backtrim]concat=n=2:v=1[out]" \
+       -map "[out]" -c:v hevc_videotoolbox -q:v 60 -tag:v hvc1 -movflags +faststart \
        AboutBackground.mp4
      ```
+
+     The clip runs forwards and then backwards and then forwards again, and that is in the file rather
+     than in the player. `AVPlayer` will not run compressed video in reverse at any useful cost, so the
+     reversed pass is written out once here and the player only ever moves forwards.
+
+     The two trims keep the turn from stuttering. Reversing repeats the last frame at the turn and the
+     first frame at the wrap, so one frame comes off each end of the reversed pass and neither join
+     shows a still.
 
      The blur is slight, just enough to take the edge off a sharp picture behind running text, and it
      is baked into the file because a filter on the layer would run for as long as the panel stands
@@ -222,8 +232,7 @@ enum AboutContent {
      without the file being made again.
 
      The sound goes because the player is muted, and the metadata because none of it belongs in an app
-     bundle. Nothing else is done to the picture: it plays at its own speed, and round and round rather
-     than forwards and back.
+     bundle. Nothing else is done to the picture, which plays at the speed it was filmed at.
 
      A new clip wants the figures behind `AboutMetrics.shadowOpacity` and
      `AboutMetrics.backgroundDimming` taken again rather than kept, because how much a background
