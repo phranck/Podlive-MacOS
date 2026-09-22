@@ -19,14 +19,16 @@ struct AboutSidebar: View {
     var body: some View {
         VStack(spacing: AboutMetrics.gapLarge) {
             AboutIdentityView()
-            AboutProjectsView()
+                .aboutContentShadow()
 
-            Spacer(minLength: AboutMetrics.gapLarge)
+            // The projects take whatever height is left over and scroll inside it, so the icon above
+            // and the button below stay where they are however long the list becomes.
+            AboutProjectsView()
+                .frame(maxHeight: .infinity)
 
             AboutPageButton(page: $page)
         }
         .frame(width: AboutMetrics.sidebarWidth, alignment: .top)
-        .aboutContentShadow()
     }
 }
 
@@ -72,50 +74,43 @@ private struct AboutCopyrightView: View {
 
 // MARK: - Other projects
 
+/// The list of other projects, which is the one part of the sidebar that scrolls.
+///
+/// The heading scrolls with it rather than staying put, because a heading that stands still above a
+/// moving list reads as a label on the window instead of as the top of the list.
 private struct AboutProjectsView: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: AboutMetrics.gapSmall) {
-            AboutSectionHeading(title: "Other Projects")
+        ScrollView {
+            VStack(alignment: .leading, spacing: AboutMetrics.gapMedium) {
+                AboutSectionHeading(title: "Other Projects")
 
-            if AboutContent.projects.isEmpty {
-                AboutProjectsPlaceholder()
-            } else {
                 ForEach(AboutContent.projects) { project in
                     AboutProjectRow(project: project)
                 }
             }
+            .padding(.trailing, AboutMetrics.gapSmall)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .aboutContentShadow()
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .scrollContentBackground(.hidden)
     }
 }
 
-/// What stands in the list until phranck says which of his projects belong in it. `AboutContent.projects`
-/// is the whole of that decision, and filling it in takes this line off the screen.
-private struct AboutProjectsPlaceholder: View {
-    var body: some View {
-        Text("Other projects will be listed here.")
-            .font(.podliveRegular(AboutMetrics.bodySize))
-            .foregroundStyle(AboutPalette.tertiaryText)
-    }
-}
-
+/// One project: its name as the link, and what it is underneath. The address itself stays off the
+/// screen, because a name that opens the right page says everything a URL beside it would.
 private struct AboutProjectRow: View {
     let project: AboutProject
 
     var body: some View {
-        Link(destination: project.url) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(project.name)
-                    .font(.podliveMedium(AboutMetrics.bodySize))
-                    .foregroundStyle(AboutPalette.text)
+        VStack(alignment: .leading, spacing: AboutMetrics.gapTight) {
+            Link(project.name, destination: project.url)
+                .font(.podliveMedium(AboutMetrics.bodySize))
 
-                Text(project.summary)
-                    .font(.podliveRegular(AboutMetrics.captionSize))
-                    .foregroundStyle(AboutPalette.secondaryText)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
+            Text(project.summary)
+                .font(.podliveRegular(AboutMetrics.captionSize))
+                .foregroundStyle(AboutPalette.secondaryText)
+                .lineSpacing(2)
         }
-        .help(project.url.absoluteString)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

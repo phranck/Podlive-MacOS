@@ -81,49 +81,38 @@ private struct AboutTypefaceSection: View {
 
 // MARK: - A component
 
-/// One third-party component. A component that arrives inside another one is set a step in, so the
-/// three libraries that come with PlayableAirplay read as belonging to it rather than as further
-/// entries beside it.
+/// One third-party component: its name as the link, with who wrote it and under which licence
+/// underneath. A component that arrives inside another one is set a step in, so the libraries that
+/// come with PlayableAirplay read as belonging to it rather than as further entries beside it.
 private struct AboutComponentRow: View {
     let component: AboutComponent
 
     var body: some View {
-        AboutComponentLink(component: component)
-            .padding(.leading, component.isNested ? AboutMetrics.gapMedium : 0)
-    }
-}
-
-/// Makes the row openable where the component states where it lives, and leaves it as plain text where
-/// it does not.
-private struct AboutComponentLink: View {
-    let component: AboutComponent
-
-    var body: some View {
-        if let url = component.url {
-            Link(destination: url) {
-                AboutComponentLabel(component: component)
-            }
-            .help(url.absoluteString)
-        } else {
-            AboutComponentLabel(component: component)
-        }
-    }
-}
-
-private struct AboutComponentLabel: View {
-    let component: AboutComponent
-
-    var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(component.name)
-                .font(.podliveMedium(AboutMetrics.bodySize))
-                .foregroundStyle(AboutPalette.text)
+            AboutComponentName(component: component)
 
             Text(verbatim: "\(component.author) · \(component.licence)")
                 .font(.podliveRegular(AboutMetrics.captionSize))
                 .foregroundStyle(AboutPalette.secondaryText)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
+        .padding(.leading, component.isNested ? AboutMetrics.gapMedium : 0)
+    }
+}
+
+/// The name opens the project where the component says where it lives, and is plain text where it does
+/// not. The address itself never goes on screen.
+private struct AboutComponentName: View {
+    let component: AboutComponent
+
+    var body: some View {
+        if let url = component.url {
+            Link(component.name, destination: url)
+                .font(.podliveMedium(AboutMetrics.bodySize))
+        } else {
+            Text(component.name)
+                .font(.podliveMedium(AboutMetrics.bodySize))
+                .foregroundStyle(AboutPalette.text)
+        }
     }
 }

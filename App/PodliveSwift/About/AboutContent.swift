@@ -134,9 +134,17 @@ enum AboutContent {
 
     // MARK: - The other projects
 
-    /// Empty until phranck decides which of his projects the panel names. `AboutProjectsView` shows a
-    /// placeholder for as long as it is.
-    static let projects: [AboutProject] = []
+    /**
+     The other things phranck builds, one entry per project.
+
+     They live in `AboutProjects.md`, one file per language, for the same reason the story does: this
+     is prose, and prose is written and translated in a document rather than in a strings file. Adding
+     or removing a project is an edit to those two files and to nothing else.
+
+     Read once, like the story. Where the file is missing the list comes back empty and the sidebar
+     leaves the section out altogether.
+     */
+    static let projects: [AboutProject] = makeProjects()
 
     // MARK: - What Podlive ships that somebody else wrote
 
@@ -214,7 +222,7 @@ enum AboutContent {
 
      ```
      ffmpeg -i <source> -an -map_metadata -1 \
-       -vf "crop=1642:1080,gblur=sigma=5" \
+       -vf "crop=1728:1080,gblur=sigma=5" \
        -c:v hevc_videotoolbox -q:v 55 -tag:v hvc1 -movflags +faststart \
        AboutBackground.mp4
      ```
@@ -283,6 +291,45 @@ private extension AboutContent {
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
             .compactMap { try? AttributedString(markdown: $0, options: options) }
+    }
+
+    static let projectsName = "AboutProjects"
+
+    /// A project block starts with its name as a Markdown link on a line of its own, and what follows
+    /// is the description. `[TUIkit](https://tuikit.dev)` on one line, the sentences on the next.
+    static let projectHeadingPattern = /^\[(.+)\]\((.+)\)$/
+
+    /**
+     Reads the projects file and makes one entry per block.
+
+     A blank line separates one project from the next. The first line of a block names the project and
+     says where it lives; everything after it is what the panel prints under that name. A block that
+     does not start that way is left out rather than guessed at, because a half-read project would go
+     on screen looking like a finished one.
+     */
+    static func makeProjects() -> [AboutProject] {
+        guard let url = Bundle.main.url(forResource: projectsName, withExtension: "md"),
+              let markdown = try? String(contentsOf: url, encoding: .utf8) else {
+            return []
+        }
+
+        return markdown
+            .components(separatedBy: "\n\n")
+            .compactMap { block in
+                let lines = block
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                    .components(separatedBy: "\n")
+
+                guard let heading = lines.first,
+                      let match = heading.wholeMatch(of: projectHeadingPattern),
+                      let url = URL(string: String(match.2)) else {
+                    return nil
+                }
+
+                let summary = lines.dropFirst().joined(separator: " ")
+
+                return AboutProject(name: String(match.1), summary: summary, url: url)
+            }
     }
 
     static let backgroundClipName = "AboutBackground"

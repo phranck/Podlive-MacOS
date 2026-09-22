@@ -13,6 +13,7 @@
 		25C95EBEF03783B608091E9B /* AboutBackground.mp4 in Resources */ = {isa = PBXBuildFile; fileRef = 3194CFC47C54951F93D82B5E /* AboutBackground.mp4 */; };
 		34DCFC45C8B12ECCC9CA6551 /* LWAirPlayBrowser.m in Sources */ = {isa = PBXBuildFile; fileRef = 46247AACABD2F85BB09E1621 /* LWAirPlayBrowser.m */; };
 		47DE757E24739254B1D60A03 /* LWBackendSwitch.m in Sources */ = {isa = PBXBuildFile; fileRef = 533CCE39E685366D560BF093 /* LWBackendSwitch.m */; };
+		489A6C5F661833D5CE5B100A /* AboutProjects.md in Resources */ = {isa = PBXBuildFile; fileRef = 245DE7C55AAB48918377BEBF /* AboutProjects.md */; };
 		4B4E6389C6F34162BAE93B8A /* LWToolbarActionButton.m in Sources */ = {isa = PBXBuildFile; fileRef = 9324C293CAF14F4EA53988CD /* LWToolbarActionButton.m */; };
 		4D6E9B6F7A7909F6934F33CD /* LWGridItemBadgeView.m in Sources */ = {isa = PBXBuildFile; fileRef = 33900EBAE3C0B8452C8D4512 /* LWGridItemBadgeView.m */; };
 		4D8588296672F647F76B8C8D /* LWPlayerAirPlayControl.m in Sources */ = {isa = PBXBuildFile; fileRef = 838A19254B685284FE91414B /* LWPlayerAirPlayControl.m */; };
@@ -167,10 +168,12 @@
 		5CD39D710C4D848ED92B23B4 /* README.md */ = {isa = PBXFileReference; includeInIndex = 1; path = README.md; sourceTree = "<group>"; };
 		60483580395F805CD07D37F6 /* LWPreferencesAppearance.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = LWPreferencesAppearance.h; sourceTree = "<group>"; };
 		66734DB56297F68F08CC237F /* LWAirPlayReceiver.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LWAirPlayReceiver.m; sourceTree = "<group>"; };
+		669B3D723156E5331226B876 /* de */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = net.daringfireball.markdown; name = de; path = de.lproj/AboutProjects.md; sourceTree = "<group>"; };
 		66A66CF8A44B149CC629D4B8 /* LWAudioStream.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = LWAudioStream.h; sourceTree = "<group>"; };
 		74D011133EEBE8BF742D72E3 /* AboutContent.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AboutContent.swift; sourceTree = "<group>"; };
 		7A3E7E53F38D8299F57B9A79 /* PFApplication+MainThreadDockTile.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = "PFApplication+MainThreadDockTile.m"; sourceTree = "<group>"; };
 		7A7FDB7163A2401484B5A797 /* AboutAcknowledgementsPage.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AboutAcknowledgementsPage.swift; sourceTree = "<group>"; };
+		7C38236D5FF436179CF0DD18 /* en */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = net.daringfireball.markdown; name = en; path = en.lproj/AboutProjects.md; sourceTree = "<group>"; };
 		809A78578603EEDC3138DE9A /* LWStatusMenuViewController.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LWStatusMenuViewController.m; sourceTree = "<group>"; };
 		838A19254B685284FE91414B /* LWPlayerAirPlayControl.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LWPlayerAirPlayControl.m; sourceTree = "<group>"; };
 		849185633B1C4C2ABA36B278 /* LWLiveAnnouncer.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LWLiveAnnouncer.m; sourceTree = "<group>"; };
@@ -422,6 +425,7 @@
 			children = (
 				3194CFC47C54951F93D82B5E /* AboutBackground.mp4 */,
 				CE3851BCA52471565DD6211F /* AboutStory.md */,
+				245DE7C55AAB48918377BEBF /* AboutProjects.md */,
 			);
 			name = Resources;
 			path = Resources;
@@ -969,6 +973,7 @@
 				5B1EB0DA20462ECCF821DA90 /* InfoPlist.strings in Resources */,
 				25C95EBEF03783B608091E9B /* AboutBackground.mp4 in Resources */,
 				91883FC1F2E023CF42DD1138 /* AboutStory.md in Resources */,
+				489A6C5F661833D5CE5B100A /* AboutProjects.md in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1081,6 +1086,15 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXVariantGroup section */
+		245DE7C55AAB48918377BEBF /* AboutProjects.md */ = {
+			isa = PBXVariantGroup;
+			children = (
+				7C38236D5FF436179CF0DD18 /* en */,
+				669B3D723156E5331226B876 /* de */,
+			);
+			name = AboutProjects.md;
+			sourceTree = "<group>";
+		};
 		CE3851BCA52471565DD6211F /* AboutStory.md */ = {
 			isa = PBXVariantGroup;
 			children = (

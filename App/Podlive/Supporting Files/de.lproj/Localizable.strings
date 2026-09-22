@@ -522,9 +522,6 @@
 /* About panel: heading above the other projects */
 "Other Projects" = "Weitere Projekte";
 
-/* About panel: stands in until the list of other projects is filled in */
-"Other projects will be listed here." = "Hier stehen später weitere Projekte.";
-
 /* About panel: heading above the people who worked on Podlive */
 "Handcrafted by" = "Handgedremelt von";
 
