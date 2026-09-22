@@ -33,15 +33,23 @@ struct AboutScene: View {
 
             HStack(alignment: .top, spacing: AboutMetrics.columnGap) {
                 AboutSidebar(page: $page)
+
                 AboutPageContainer(page: page)
+                    .padding(AboutMetrics.platePadding)
+                    .background(AboutPalette.plate,
+                                in: RoundedRectangle(cornerRadius: AboutMetrics.plateCornerRadius,
+                                                     style: .continuous))
             }
             .padding(.horizontal, AboutMetrics.horizontalInset)
             .padding(.vertical, AboutMetrics.verticalInset)
         }
-        .frame(width: AboutMetrics.windowSize.width, height: AboutMetrics.windowSize.height)
-        // The window is titled so that it keeps its close button, and SwiftUI answers that by holding
-        // the content clear of a title bar that is not drawn. Without this the top inset is the one
-        // below plus the height of that invisible bar, and the panel sits visibly low in its window.
+        // Filled rather than sized. The window is titled so that it keeps its close button, and
+        // `fullSizeContentView` then makes the content view taller than the content rectangle by the
+        // height of the title bar. A scene pinned to that rectangle leaves the difference uncovered,
+        // which showed as a dark strip along the bottom.
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Without this the content is held clear of a title bar that is not drawn, and the panel sits
+        // visibly low in its own window.
         .ignoresSafeArea()
     }
 }

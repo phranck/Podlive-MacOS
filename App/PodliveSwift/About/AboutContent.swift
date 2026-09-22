@@ -207,18 +207,23 @@ enum AboutContent {
 
      ```
      ffmpeg -i <source> -an -map_metadata -1 \
-       -vf "crop=1152:720" \
+       -vf "crop=1152:720,gblur=sigma=2" \
        -c:v hevc_videotoolbox -q:v 60 -tag:v hvc1 -movflags +faststart \
        AboutBackground.mp4
      ```
 
-     The crop takes the clip to the panel's own shape, 1152 by 720 being 800 by 500 in the same
-     proportion, so `videoGravity = .resizeAspectFill` fills the window without cropping anything
-     further and nothing is letterboxed. Where the window size changes, that shape changes with it.
+     The blur is slight, just enough to take the edge off a sharp picture behind running text, and it
+     is baked into the file because a filter on the layer would run for as long as the panel stands
+     open for a result nobody can tell apart from this one. It also more than halves the file, because
+     what compresses badly in a meadow is the fine detail.
+
+     The crop takes the clip to roughly the panel's own shape, so little of what ships is thrown away.
+     What actually fills the window is `videoGravity = .resizeAspectFill`, which crops whatever is left
+     over rather than letterboxing it, so the crop here only has to be close.
 
      The sound goes because the player is muted, and the metadata because none of it belongs in an app
-     bundle. Nothing else is done to the picture: it plays sharp, at its own speed, and round and round
-     rather than forwards and back.
+     bundle. Nothing else is done to the picture: it plays at its own speed, and round and round rather
+     than forwards and back.
 
      A new clip wants the figures behind `AboutMetrics.shadowOpacity` and
      `AboutMetrics.backgroundDimming` taken again rather than kept, because how much a background
