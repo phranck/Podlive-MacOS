@@ -5,8 +5,8 @@
 
 import SwiftUI
 
-/// The page the Acknowledgements button pushes in: who worked on Podlive, what it ships that somebody
-/// else wrote, and the typeface it is set in.
+/// The page the Acknowledgements button pushes into the right-hand column: who worked on Podlive, what
+/// it ships that somebody else wrote, and the typeface it is set in.
 struct AboutAcknowledgementsPage: View {
     var body: some View {
         ScrollView {
@@ -15,9 +15,7 @@ struct AboutAcknowledgementsPage: View {
                 AboutComponentsSection()
                 AboutTypefaceSection()
             }
-            .padding(.top, AboutMetrics.topInset)
-            .padding(.horizontal, AboutMetrics.horizontalInset)
-            .padding(.bottom, AboutMetrics.gapLarge)
+            .padding(.trailing, AboutMetrics.gapSmall)
             .frame(maxWidth: .infinity, alignment: .leading)
             .aboutContentShadow()
         }

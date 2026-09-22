@@ -16,22 +16,23 @@ enum AboutMetrics {
 
     // MARK: - Window
 
-    /// Larger than the panel `orderFrontStandardAboutPanel:` puts up, because this one carries a
-    /// description, a list of projects and a moving picture behind all of it, and no larger than that
-    /// content needs.
-    static let windowSize = CGSize(width: 520, height: 540)
+    /// Wider than it is tall, because the panel reads as two columns: what the app is beside the story
+    /// of how it came about.
+    static let windowSize = CGSize(width: 760, height: 500)
 
     // MARK: - Layout
 
     static let logoSize: CGFloat = 112
 
-    /// Running text is held short of the window's width, so a line stays short enough to take in at a
-    /// glance.
-    static let columnWidth: CGFloat = 400
+    /// The column down the left, which holds the icon, the version, the projects and the button. Wide
+    /// enough for the copyright to sit on two lines rather than three, and no wider, because what is
+    /// left over is where the reading happens.
+    static let sidebarWidth: CGFloat = 264
 
-    static let horizontalInset: CGFloat = 40
-    static let topInset: CGFloat = 36
-    static let bottomInset: CGFloat = 20
+    static let columnGap: CGFloat = 28
+
+    static let horizontalInset: CGFloat = 32
+    static let verticalInset: CGFloat = 28
 
     static let gapTight: CGFloat = 6
     static let gapSmall: CGFloat = 12
@@ -77,7 +78,7 @@ enum AboutMetrics {
     /// Low enough to leave the clip plainly visible, because the shadow under the text is what makes
     /// the text readable rather than this. On the wash alone the brightest pixel of the clip would
     /// leave white text at 3.3:1, under WCAG's 4.5:1 floor for normal text; with the shadow the same
-    /// pixel leaves white at 8.4:1, the secondary weight at 6.9:1 and the quietest at 5.7:1, because a
+    /// pixel leaves white at 8.3:1, the secondary weight at 6.9:1 and the quietest at 5.6:1, because a
     /// shadow darkens what lies directly behind a glyph instead of darkening the picture.
     ///
     /// The brightest pixel is the microphone capsule in the upper third, which is where the version and

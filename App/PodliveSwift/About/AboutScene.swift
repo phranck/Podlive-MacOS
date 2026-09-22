@@ -6,33 +6,37 @@
 import AVFoundation
 import SwiftUI
 
-/// Which of the panel's two pages is showing.
+/// Which of the two pages the right-hand column is showing.
 enum AboutPage {
-    case summary
+    case story
     case acknowledgements
 }
 
 /**
- The whole of the About panel: the background, whichever page is showing, and the one button along the
- bottom.
+ The whole of the About panel: the background, the column down the left that stays put, and the column
+ beside it that turns the page.
 
- The page change is a push rather than a fade. The summary leaves towards the leading edge and comes
- back from it, whilst the acknowledgements arrive from the trailing edge and leave that way again, which
- is the movement a navigation stack makes and the reason somebody knows which way they just went.
+ The page change is a push rather than a fade, and it happens in the right-hand column alone. The story
+ leaves towards the leading edge and comes back from it, whilst the acknowledgements arrive from the
+ trailing edge and leave that way again, which is the movement a navigation stack makes and the reason
+ somebody knows which way they just went. The icon, the version and the button do not move, so what
+ changed is plain.
  */
 struct AboutScene: View {
     let player: AVQueuePlayer?
 
-    @State private var page: AboutPage = .summary
+    @State private var page: AboutPage = .story
 
     var body: some View {
         ZStack {
             AboutBackgroundView(player: player)
 
-            VStack(spacing: 0) {
+            HStack(alignment: .top, spacing: AboutMetrics.columnGap) {
+                AboutSidebar(page: $page)
                 AboutPageContainer(page: page)
-                AboutPageButton(page: $page)
             }
+            .padding(.horizontal, AboutMetrics.horizontalInset)
+            .padding(.vertical, AboutMetrics.verticalInset)
         }
         .frame(width: AboutMetrics.windowSize.width, height: AboutMetrics.windowSize.height)
     }
@@ -40,13 +44,14 @@ struct AboutScene: View {
 
 // MARK: - The pages
 
+/// The right-hand column, and the only part of the panel that changes.
 private struct AboutPageContainer: View {
     let page: AboutPage
 
     var body: some View {
         ZStack {
-            if page == .summary {
-                AboutSummaryPage()
+            if page == .story {
+                AboutStoryPage()
                     .transition(.move(edge: .leading))
             } else {
                 AboutAcknowledgementsPage()
@@ -54,6 +59,7 @@ private struct AboutPageContainer: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Without this the page being pushed out is drawn across the sidebar on its way off.
         .clipped()
     }
 }
@@ -61,13 +67,12 @@ private struct AboutPageContainer: View {
 // MARK: - The buttons
 
 /**
- The one control along the bottom, centred.
+ The one control in the panel, at the foot of the sidebar.
 
- There is no OK beside it and no rule above it. The panel is closed the way any window is, with its own
- close button, with Escape, or with Command W, so a button that only repeats that would take up the
- middle of the row where this one belongs.
+ There is no OK beside it. The panel is closed the way any window is, with its own close button, with
+ Escape, or with Command W, so a button that only repeated that would be in the way of this one.
  */
-private struct AboutPageButton: View {
+struct AboutPageButton: View {
     @Binding var page: AboutPage
 
     var body: some View {
@@ -75,8 +80,7 @@ private struct AboutPageButton: View {
             turnThePage()
         }
         .controlSize(.large)
-        .padding(.horizontal, AboutMetrics.horizontalInset)
-        .padding(.vertical, AboutMetrics.bottomInset)
+        .frame(maxWidth: .infinity)
     }
 }
 
@@ -84,12 +88,12 @@ private extension AboutPageButton {
     /// It says where it goes rather than where it is, so it reads as Acknowledgements on the way in and
     /// as Back on the way out.
     var title: LocalizedStringKey {
-        page == .summary ? "Acknowledgements" : "Back"
+        page == .story ? "Acknowledgements" : "Back"
     }
 
     func turnThePage() {
         withAnimation(.easeInOut(duration: AboutMetrics.pageTransitionDuration)) {
-            page = (page == .summary ? .acknowledgements : .summary)
+            page = (page == .story ? .acknowledgements : .story)
         }
     }
 }

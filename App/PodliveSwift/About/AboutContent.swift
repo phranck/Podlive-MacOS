@@ -214,7 +214,7 @@ enum AboutContent {
 
      ```
      ffmpeg -i <source> -an -map_metadata -1 \
-       -vf "crop=1040:1080,hue=s=0,gblur=sigma=5" \
+       -vf "crop=1642:1080,hue=s=0,gblur=sigma=5" \
        -c:v hevc_videotoolbox -q:v 55 -tag:v hvc1 -movflags +faststart \
        AboutBackground.mp4
      ```
@@ -264,9 +264,11 @@ private extension AboutContent {
 
      `Text` reads Markdown by itself, but only from a literal, because a literal becomes a
      `LocalizedStringKey` and that is what carries the parsing. A `String` read from a file at runtime
-     goes through as plain characters and the links would stay on screen as brackets. `AttributedString`
-     is the way in for text that is not a literal, and it is also what lets a link be underlined here
-     rather than left to the system accent colour.
+     goes through as plain characters and the links would stay on screen as brackets, so
+     `AttributedString` is the way in for text that is not a literal.
+
+     Nothing is done to the links here. SwiftUI draws them in the system accent colour, which is what
+     they are meant to look like, and it is the one place this panel takes a colour from outside.
      */
     static func makeStoryParagraphs() -> [AttributedString] {
         guard let url = Bundle.main.url(forResource: storyName, withExtension: "md"),
@@ -280,23 +282,7 @@ private extension AboutContent {
             .components(separatedBy: "\n\n")
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
-            .compactMap { paragraph in
-                guard var attributed = try? AttributedString(markdown: paragraph, options: options) else {
-                    return nil
-                }
-                underlineLinks(in: &attributed)
-
-                return attributed
-            }
-    }
-
-    /// Underlines whatever carries a link. On this surface colour alone says nothing, so a link that
-    /// only differed in colour would not read as one at all.
-    static func underlineLinks(in text: inout AttributedString) {
-        let linkRanges = text.runs.filter { $0.link != nil }.map(\.range)
-        for range in linkRanges {
-            text[range].underlineStyle = .single
-        }
+            .compactMap { try? AttributedString(markdown: $0, options: options) }
     }
 
     static let backgroundClipName = "AboutBackground"

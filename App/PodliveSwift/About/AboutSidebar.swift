@@ -6,25 +6,27 @@
 import AppKit
 import SwiftUI
 
-/// The page the About panel opens on: what the app is called, which version this is, how it came about,
-/// and what else phranck builds.
-///
-/// It scrolls, because the story is longer than any window anybody would want to open for it.
-struct AboutSummaryPage: View {
+/**
+ The column down the left of the panel: the app icon, which version this is, what else phranck builds,
+ and the button that turns the page beside it.
+
+ It stays put whilst the column to its right changes, which is what makes the change read as turning a
+ page rather than as opening a different window.
+ */
+struct AboutSidebar: View {
+    @Binding var page: AboutPage
+
     var body: some View {
-        ScrollView {
-            VStack(spacing: AboutMetrics.gapLarge) {
-                AboutIdentityView()
-                AboutStoryView()
-                AboutProjectsView()
-            }
-            .padding(.top, AboutMetrics.topInset)
-            .padding(.horizontal, AboutMetrics.horizontalInset)
-            .padding(.bottom, AboutMetrics.gapLarge)
-            .frame(maxWidth: .infinity)
-            .aboutContentShadow()
+        VStack(spacing: AboutMetrics.gapLarge) {
+            AboutIdentityView()
+            AboutProjectsView()
+
+            Spacer(minLength: AboutMetrics.gapLarge)
+
+            AboutPageButton(page: $page)
         }
-        .scrollContentBackground(.hidden)
+        .frame(width: AboutMetrics.sidebarWidth, alignment: .top)
+        .aboutContentShadow()
     }
 }
 
@@ -50,6 +52,7 @@ private struct AboutIdentityView: View {
                 AboutCopyrightView()
             }
         }
+        .frame(maxWidth: .infinity)
     }
 }
 
@@ -63,27 +66,7 @@ private struct AboutCopyrightView: View {
         }
         .font(.podliveRegular(AboutMetrics.captionSize))
         .foregroundStyle(AboutPalette.tertiaryText)
-    }
-}
-
-// MARK: - The story
-
-/// How Podlive came about, in phranck's own words.
-///
-/// Set ranged left rather than centred. Centring reads well for one short paragraph and badly for six,
-/// because every line then starts in a different place and the eye has to find the start of each one.
-private struct AboutStoryView: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: AboutMetrics.gapSmall) {
-            ForEach(Array(AboutContent.storyParagraphs.enumerated()), id: \.offset) { _, paragraph in
-                Text(paragraph)
-            }
-        }
-        .font(.podliveRegular(AboutMetrics.bodySize))
-        .foregroundStyle(AboutPalette.text)
-        .tint(AboutPalette.text)
-        .lineSpacing(3)
-        .frame(maxWidth: AboutMetrics.columnWidth, alignment: .leading)
+        .multilineTextAlignment(.center)
     }
 }
 
@@ -102,7 +85,7 @@ private struct AboutProjectsView: View {
                 }
             }
         }
-        .frame(maxWidth: AboutMetrics.columnWidth, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
