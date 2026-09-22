@@ -31,8 +31,8 @@ enum AboutMetrics {
 
     static let columnGap: CGFloat = 28
 
-    static let horizontalInset: CGFloat = 32
-    static let verticalInset: CGFloat = 28
+    static let horizontalInset: CGFloat = 24
+    static let verticalInset: CGFloat = 22
 
     /// The plate the reading column sits on. Its padding is what keeps the text off its own edge, and
     /// the radius is chosen against that padding so the corner reads as one shape rather than as a
@@ -122,10 +122,10 @@ enum AboutPalette {
     /// A line rather than text, so it answers to the eye instead of to a contrast ratio.
     static let separator = Color.white.opacity(0.24)
 
-    /// What the reading column sits on. Light enough that it settles the text onto a surface without
-    /// taking the picture away behind it, and light enough that it is not what makes the text legible:
-    /// the shadow still is.
-    static let plate = Color.black.opacity(0.1)
+    /// What the reading column sits on. Dark enough to settle the text onto a surface, light enough
+    /// that the picture still moves through it, and in neither case what makes the text legible: the
+    /// shadow under the glyphs still is.
+    static let plate = Color.black.opacity(0.2)
 
     /// What stands behind the content where no clip has been supplied. Dark enough on its own that the
     /// dimming above it changes little, so the panel reads the same either way.
