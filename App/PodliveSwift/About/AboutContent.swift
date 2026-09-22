@@ -208,7 +208,7 @@ enum AboutContent {
      ```
      ffmpeg -i <source> -an -map_metadata -1 -filter_complex \
        "[0:v]crop=1152:720,gblur=sigma=5,split[fwd][back];\
-        [back]reverse,trim=start_frame=1:end_frame=<frames-1>,setpts=PTS-STARTPTS[backtrim];\
+        [back]reverse,trim=start_frame=1:end_frame=<frame count minus one>,setpts=PTS-STARTPTS[backtrim];\
         [fwd][backtrim]concat=n=2:v=1[out]" \
        -map "[out]" -c:v hevc_videotoolbox -q:v 55 -tag:v hvc1 -movflags +faststart \
        AboutBackground.mp4

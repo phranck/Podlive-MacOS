@@ -67,7 +67,7 @@ private struct AboutCopyrightView: View {
             Text(AboutContent.rightsReserved)
         }
         .font(.podliveRegular(AboutMetrics.captionSize))
-        .foregroundStyle(AboutPalette.text)
+        .foregroundStyle(AboutPalette.dimmedText)
         .multilineTextAlignment(.center)
     }
 }
