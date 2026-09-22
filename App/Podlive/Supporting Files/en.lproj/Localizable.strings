@@ -552,9 +552,6 @@
 /* About panel: the line under the copyright */
 "All rights reserved." = "All rights reserved.";
 
-/* About panel: placeholder description of the app */
-"Podlive shows you the podcasts that are being recorded right now and lets you listen in whilst they happen. It sits in the menu bar, says when a show goes on air, and plays it without a browser in the way." = "Podlive shows you the podcasts that are being recorded right now and lets you listen in whilst they happen. It sits in the menu bar, says when a show goes on air, and plays it without a browser in the way.";
-
 /* About panel: heading above the other projects */
 "Other Projects" = "Other Projects";
 

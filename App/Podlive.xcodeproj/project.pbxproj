@@ -26,6 +26,7 @@
 		84CBEC08D8B1C2E73C7FF34B /* AboutWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6254E5171AC4D31DD479254 /* AboutWindowController.swift */; };
 		89C66851D7F5141DE1DCC33C /* ParseObjC in Frameworks */ = {isa = PBXBuildFile; productRef = 31B98C7D6501C2E4CC106A4A /* ParseObjC */; };
 		8F1E8C95A95B437188B14BDF /* LWContentUnavailableView.m in Sources */ = {isa = PBXBuildFile; fileRef = 060165D19750EC1F4BAF5844 /* LWContentUnavailableView.m */; };
+		91883FC1F2E023CF42DD1138 /* AboutStory.md in Resources */ = {isa = PBXBuildFile; fileRef = CE3851BCA52471565DD6211F /* AboutStory.md */; };
 		92861C571A2E89390199A6F0 /* LWShareLink.m in Sources */ = {isa = PBXBuildFile; fileRef = 16BF39C3468B497E7681B091 /* LWShareLink.m */; };
 		945425EB13868F7663F1C40E /* AboutContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74D011133EEBE8BF742D72E3 /* AboutContent.swift */; };
 		9C9F515D6BDD570C614CE8C2 /* LWStatusMenuPanel.m in Sources */ = {isa = PBXBuildFile; fileRef = C81DE46A4B1305FEA03BC375 /* LWStatusMenuPanel.m */; };
@@ -194,7 +195,9 @@
 		D437337FD2481A4874AD9AF2 /* LWStatusMenuPlayerRow.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = LWStatusMenuPlayerRow.h; sourceTree = "<group>"; };
 		D6254E5171AC4D31DD479254 /* AboutWindowController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AboutWindowController.swift; sourceTree = "<group>"; };
 		DC672B765E9CA34D02C241D5 /* LWStatusMenuPlayerRow.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LWStatusMenuPlayerRow.m; sourceTree = "<group>"; };
+		DDF89C41F8B909A63DFDAD8C /* en */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = net.daringfireball.markdown; name = en; path = en.lproj/AboutStory.md; sourceTree = "<group>"; };
 		E315E7925D6E9D9CE3DF5A74 /* AboutSummaryPage.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AboutSummaryPage.swift; sourceTree = "<group>"; };
+		EA07BE590D667A176AC07F61 /* de */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = net.daringfireball.markdown; name = de; path = de.lproj/AboutStory.md; sourceTree = "<group>"; };
 		ECA6FA94ABD69D2BB4A2F6EE /* PodliveFont.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PodliveFont.swift; sourceTree = "<group>"; };
 		F3755656EB06A8F4ACEE441F /* LWSpectrumView.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = "Player Views/LWSpectrumView.h"; sourceTree = "<group>"; };
 		F4E15A47248D1899925B77EC /* LWNotificationSound.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LWNotificationSound.m; sourceTree = "<group>"; };
@@ -415,6 +418,7 @@
 			isa = PBXGroup;
 			children = (
 				3194CFC47C54951F93D82B5E /* AboutBackground.mp4 */,
+				CE3851BCA52471565DD6211F /* AboutStory.md */,
 			);
 			name = Resources;
 			path = Resources;
@@ -961,6 +965,7 @@
 				5A6AE5E9938944F5BD299E88 /* Notification Sounds in Resources */,
 				5B1EB0DA20462ECCF821DA90 /* InfoPlist.strings in Resources */,
 				25C95EBEF03783B608091E9B /* AboutBackground.mp4 in Resources */,
+				91883FC1F2E023CF42DD1138 /* AboutStory.md in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1072,6 +1077,15 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXVariantGroup section */
+		CE3851BCA52471565DD6211F /* AboutStory.md */ = {
+			isa = PBXVariantGroup;
+			children = (
+				DDF89C41F8B909A63DFDAD8C /* en */,
+				EA07BE590D667A176AC07F61 /* de */,
+			);
+			name = AboutStory.md;
+			sourceTree = "<group>";
+		};
 		E9B22B122E08211EB3D7F82C /* InfoPlist.strings */ = {
 			isa = PBXVariantGroup;
 			children = (

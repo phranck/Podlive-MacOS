@@ -3,7 +3,7 @@
 //  Copyright © 2026 cocoa:naut. All rights reserved.
 //
 
-import Foundation
+import SwiftUI
 
 /// Somebody who worked on Podlive itself.
 struct AboutPerson: Identifiable {
@@ -113,11 +113,17 @@ enum AboutContent {
                       comment: "About panel: marketing version and build number")
     }
 
-    /// A placeholder until phranck writes the text that belongs here.
-    static var introduction: String {
-        String(localized: "Podlive shows you the podcasts that are being recorded right now and lets you listen in whilst they happen. It sits in the menu bar, says when a show goes on air, and plays it without a browser in the way.",
-               comment: "About panel: placeholder description of the app")
-    }
+    /**
+     phranck's account of how Podlive came about, one entry per paragraph.
+
+     It lives in `AboutStory.md`, one file per language, rather than in `Localizable.strings`. Six
+     paragraphs of prose in a strings file are unpleasant to write and worse to translate, whilst a
+     Markdown file is neither, and the bundle picks the language on its own.
+
+     Read once. The file cannot change whilst the app runs, and the panel is opened again and again out
+     of the same controller.
+     */
+    static let storyParagraphs: [AttributedString] = makeStoryParagraphs()
 
     // MARK: - The people
 
@@ -208,7 +214,7 @@ enum AboutContent {
 
      ```
      ffmpeg -i <source> -an -map_metadata -1 \
-       -vf "crop=1040:1080,hue=s=0,gblur=sigma=8" \
+       -vf "crop=1040:1080,hue=s=0,gblur=sigma=5" \
        -c:v hevc_videotoolbox -q:v 55 -tag:v hvc1 -movflags +faststart \
        AboutBackground.mp4
      ```
@@ -243,6 +249,55 @@ enum AboutContent {
 private extension AboutContent {
     /// The year Podlive's first release carried, and the start of the copyright range ever since.
     static let copyrightStartYear = 2017
+
+    static let storyName = "AboutStory"
+
+    /**
+     Reads the story and splits it where its author put the breaks.
+
+     A blank line separates one paragraph from the next, which is what Markdown means by a paragraph and
+     what a person writing the file will do without being told.
+
+     Each paragraph is parsed on its own with `inlineOnlyPreservingWhitespace`, because that is the
+     setting under which the links inside a sentence survive whilst the paragraph does not come back
+     wrapped in block structure the panel has no use for.
+
+     `Text` reads Markdown by itself, but only from a literal, because a literal becomes a
+     `LocalizedStringKey` and that is what carries the parsing. A `String` read from a file at runtime
+     goes through as plain characters and the links would stay on screen as brackets. `AttributedString`
+     is the way in for text that is not a literal, and it is also what lets a link be underlined here
+     rather than left to the system accent colour.
+     */
+    static func makeStoryParagraphs() -> [AttributedString] {
+        guard let url = Bundle.main.url(forResource: storyName, withExtension: "md"),
+              let markdown = try? String(contentsOf: url, encoding: .utf8) else {
+            return []
+        }
+
+        let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+
+        return markdown
+            .components(separatedBy: "\n\n")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+            .compactMap { paragraph in
+                guard var attributed = try? AttributedString(markdown: paragraph, options: options) else {
+                    return nil
+                }
+                underlineLinks(in: &attributed)
+
+                return attributed
+            }
+    }
+
+    /// Underlines whatever carries a link. On this surface colour alone says nothing, so a link that
+    /// only differed in colour would not read as one at all.
+    static func underlineLinks(in text: inout AttributedString) {
+        let linkRanges = text.runs.filter { $0.link != nil }.map(\.range)
+        for range in linkRanges {
+            text[range].underlineStyle = .single
+        }
+    }
 
     static let backgroundClipName = "AboutBackground"
 

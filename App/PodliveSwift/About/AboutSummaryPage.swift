@@ -6,21 +6,25 @@
 import AppKit
 import SwiftUI
 
-/// The page the About panel opens on: what the app is called, which version this is, what it does, and
-/// what else phranck builds.
+/// The page the About panel opens on: what the app is called, which version this is, how it came about,
+/// and what else phranck builds.
+///
+/// It scrolls, because the story is longer than any window anybody would want to open for it.
 struct AboutSummaryPage: View {
     var body: some View {
-        VStack(spacing: AboutMetrics.gapLarge) {
-            AboutIdentityView()
-            AboutIntroductionView()
-            AboutProjectsView()
-
-            Spacer(minLength: 0)
+        ScrollView {
+            VStack(spacing: AboutMetrics.gapLarge) {
+                AboutIdentityView()
+                AboutStoryView()
+                AboutProjectsView()
+            }
+            .padding(.top, AboutMetrics.topInset)
+            .padding(.horizontal, AboutMetrics.horizontalInset)
+            .padding(.bottom, AboutMetrics.gapLarge)
+            .frame(maxWidth: .infinity)
+            .aboutContentShadow()
         }
-        .padding(.top, AboutMetrics.topInset)
-        .padding(.horizontal, AboutMetrics.horizontalInset)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .aboutContentShadow()
+        .scrollContentBackground(.hidden)
     }
 }
 
@@ -62,16 +66,24 @@ private struct AboutCopyrightView: View {
     }
 }
 
-// MARK: - Introduction
+// MARK: - The story
 
-private struct AboutIntroductionView: View {
+/// How Podlive came about, in phranck's own words.
+///
+/// Set ranged left rather than centred. Centring reads well for one short paragraph and badly for six,
+/// because every line then starts in a different place and the eye has to find the start of each one.
+private struct AboutStoryView: View {
     var body: some View {
-        Text(AboutContent.introduction)
-            .font(.podliveRegular(AboutMetrics.bodySize))
-            .foregroundStyle(AboutPalette.text)
-            .multilineTextAlignment(.center)
-            .lineSpacing(3)
-            .frame(maxWidth: AboutMetrics.columnWidth)
+        VStack(alignment: .leading, spacing: AboutMetrics.gapSmall) {
+            ForEach(Array(AboutContent.storyParagraphs.enumerated()), id: \.offset) { _, paragraph in
+                Text(paragraph)
+            }
+        }
+        .font(.podliveRegular(AboutMetrics.bodySize))
+        .foregroundStyle(AboutPalette.text)
+        .tint(AboutPalette.text)
+        .lineSpacing(3)
+        .frame(maxWidth: AboutMetrics.columnWidth, alignment: .leading)
     }
 }
 
