@@ -12,9 +12,6 @@ import AVFoundation
  leaves a visible gap, because the player has to seek back before it can draw again, whilst the looper
  keeps a second copy of the item queued behind the one playing.
 
- The picture runs forwards and then backwards, and nothing here does that. The reversed pass is written
- into the file, so this player only ever moves forwards. `AboutContent.backgroundClipURL` says how.
-
  The panel owns the playing and the stopping rather than the view, so the clip is not left running
  behind a window nobody can see.
  */

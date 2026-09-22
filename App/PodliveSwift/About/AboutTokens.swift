@@ -60,7 +60,10 @@ enum AboutMetrics {
      The icon takes the same shadow at a larger radius, which is what lifts it off the picture instead
      of leaving it pasted on.
      */
-    static let shadowOpacity: Double = 0.45
+    /// Strong, because it is the only thing between white text and a sunlit meadow. At this setting the
+    /// brightest pixel of the clip leaves white at 10.6:1 and the copyright at 6.2:1, with no wash over
+    /// the picture at all. A darker clip would let this come down again.
+    static let shadowOpacity: Double = 0.75
     static let textShadowRadius: CGFloat = 4
     static let textShadowOffset: CGFloat = 1
     static let logoShadowRadius: CGFloat = 16
@@ -75,22 +78,17 @@ enum AboutMetrics {
 
     /// How much black sits between the clip and the content.
     ///
-    /// Low enough to leave the clip plainly visible, because the shadow under the text is what makes
-    /// the text readable rather than this. On the wash alone the brightest pixel of the clip would
-    /// leave white text at 2.5:1, under WCAG's 4.5:1 floor for normal text; with the shadow the same
-    /// pixel leaves it at 7.3:1, because a shadow darkens what lies directly behind a glyph instead of
-    /// darkening the picture.
+    /// How much black sits between the clip and the content, and the answer is none. The clip plays as
+    /// it was filmed and the shadow under the text carries the legibility on its own.
     ///
-    /// What sets this figure is not the white text but the copyright, which is the one line drawn down
-    /// from full strength. Against the brightest pixel of this clip it stands at 4.6:1, so it is the
-    /// first thing to fall through the floor as the dimming comes down. A brighter clip wants the
-    /// figure taken again rather than kept.
-    static let backgroundDimming: Double = 0.34
+    /// Raising this is the coarse way to make text readable, because it darkens the whole picture to
+    /// protect the few square centimetres that hold text. `shadowOpacity` is the fine one. Against the
+    /// brightest pixel of this clip, white text with no shadow and no wash stands at 1.1:1, which is
+    /// invisible, and with the shadow alone at 10.6:1.
+    static let backgroundDimming: Double = 0.0
 
-    /// The clip runs at a third of the speed it was filmed at, which is what makes it read as a
-    /// backdrop rather than as something happening. `AVPlayer` takes this as its rate, where 1 is that
-    /// original speed.
-    static let backgroundPlaybackRate: Float = 1.0 / 3.0
+    /// The clip runs at the speed it was filmed at.
+    static let backgroundPlaybackRate: Float = 1.0
 }
 
 /**

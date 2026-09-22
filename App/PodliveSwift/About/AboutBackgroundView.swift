@@ -8,11 +8,14 @@ import AVKit
 import SwiftUI
 
 /**
- What stands behind everything else in the About panel.
+ What stands behind everything else in the About panel, filling it corner to corner.
 
- Three layers, bottom to top: a dark surface, the clip where one ships with the app, and the dimming
- that makes white text legible over a moving picture. Without a clip the dark surface is what remains,
- which is why it is dark enough on its own to carry the same text.
+ Three layers, bottom to top: a dark surface, the clip where one ships with the app, and a wash of
+ black over it. That wash is at nothing today, because the shadow under the text carries the
+ legibility, and it stays here because it is the first thing to reach for behind a brighter clip.
+
+ Without a clip the dark surface is what remains, which is why it is dark enough on its own to carry
+ the same text.
  */
 struct AboutBackgroundView: View {
     let player: AVQueuePlayer?
@@ -29,6 +32,8 @@ struct AboutBackgroundView: View {
 
             Color.black.opacity(AboutMetrics.backgroundDimming)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .ignoresSafeArea()
         .accessibilityHidden(true)
     }
 }

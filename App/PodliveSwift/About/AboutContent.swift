@@ -206,32 +206,24 @@ enum AboutContent {
      phranck supplied:
 
      ```
-     ffmpeg -i <source> -an -map_metadata -1 -filter_complex \
-       "[0:v]crop=1152:720,gblur=sigma=5,split[fwd][back];\
-        [back]reverse,trim=start_frame=1:end_frame=<frame count minus one>,setpts=PTS-STARTPTS[backtrim];\
-        [fwd][backtrim]concat=n=2:v=1[out]" \
-       -map "[out]" -c:v hevc_videotoolbox -q:v 55 -tag:v hvc1 -movflags +faststart \
+     ffmpeg -i <source> -an -map_metadata -1 \
+       -vf "crop=1152:720" \
+       -c:v hevc_videotoolbox -q:v 60 -tag:v hvc1 -movflags +faststart \
        AboutBackground.mp4
      ```
 
-     The clip runs forwards and then backwards and then forwards again, and that is in the file rather
-     than in the player. `AVPlayer` will not run compressed video in reverse at any useful cost, so the
-     reversed pass is written out once here and the player only ever moves forwards.
+     The crop takes the clip to the panel's own shape, 1152 by 720 being 800 by 500 in the same
+     proportion, so `videoGravity = .resizeAspectFill` fills the window without cropping anything
+     further and nothing is letterboxed. Where the window size changes, that shape changes with it.
 
-     The two trims are what keep the turn from stuttering. Reversing repeats the last frame at the
-     turn and the first frame at the wrap, so one frame comes off each end of the reversed pass and
-     neither join shows.
+     The sound goes because the player is muted, and the metadata because none of it belongs in an app
+     bundle. Nothing else is done to the picture: it plays sharp, at its own speed, and round and round
+     rather than forwards and back.
 
-     The crop takes the clip to the panel's own shape, so no pixel ships that
-     `videoGravity = .resizeAspectFill` would throw away. Where the window size changes, that shape
-     changes with it. The blur is baked in for the same reason the reversed pass is: a filter on the
-     layer runs for as long as the panel stands open and produces a picture nobody can tell apart from
-     this one. The sound goes because the player is muted, and the metadata because none of it belongs
-     in an app bundle.
-
-     A new clip, or a different blur on this one, wants `AboutMetrics.backgroundDimming` measured again
-     rather than kept. Where the file is missing altogether the panel falls back to a plain dark
-     surface, which `AboutBackgroundView` draws.
+     A new clip wants the figures behind `AboutMetrics.shadowOpacity` and
+     `AboutMetrics.backgroundDimming` taken again rather than kept, because how much a background
+     fights white text is a property of that background. Where the file is missing altogether the panel
+     falls back to a plain dark surface, which `AboutBackgroundView` draws.
 
      Where the clip came from and what its licence says is not recorded anywhere. If it needs a credit,
      that credit goes into `components` above and shows up on the Acknowledgements page.
