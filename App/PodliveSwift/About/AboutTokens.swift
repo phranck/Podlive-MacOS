@@ -31,14 +31,20 @@ enum AboutMetrics {
 
     static let columnGap: CGFloat = 28
 
-    static let horizontalInset: CGFloat = 18
-    static let verticalInset: CGFloat = 16
+    static let horizontalInset: CGFloat = 20
+    static let verticalInset: CGFloat = 20
 
-    /// The plate the reading column sits on. Its padding is what keeps the text off its own edge, and
-    /// the radius is chosen against that padding so the corner reads as one shape rather than as a
-    /// rectangle with the corners filed off.
+    /// How far the plate stands off the window's own edge at the top, the bottom and the right. Less
+    /// than the inset above, because the plate is a surface reaching towards the edge rather than
+    /// content held away from it.
+    static let plateInset: CGFloat = 8
+
+    /// What keeps the text off the plate's own edge.
     static let platePadding: CGFloat = 16
-    static let plateCornerRadius: CGFloat = 14
+
+    // The plate's own corner is not a token, because it follows from the window's, which depends on
+    // the version of macOS drawing it. `WindowCorner.nestedRadius(of:inset:)` works it out and
+    // `AboutWindowController` hands it to the scene.
 
     static let gapTight: CGFloat = 6
     static let gapSmall: CGFloat = 12

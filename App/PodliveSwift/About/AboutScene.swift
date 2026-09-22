@@ -25,23 +25,30 @@ enum AboutPage {
 struct AboutScene: View {
     let player: AVQueuePlayer?
 
+    /// Worked out from the window this scene is put into, because a nested corner follows from the one
+    /// it sits inside and macOS rounds a window differently from one release to the next.
+    let plateCornerRadius: CGFloat
+
     @State private var page: AboutPage = .story
 
     var body: some View {
         ZStack {
             AboutBackgroundView(player: player)
 
-            HStack(alignment: .top, spacing: AboutMetrics.columnGap) {
+            HStack(alignment: .top, spacing: 0) {
                 AboutSidebar(page: $page)
+                    .padding(.leading, AboutMetrics.horizontalInset)
+                    .padding(.vertical, AboutMetrics.verticalInset)
 
                 AboutPageContainer(page: page)
                     .padding(AboutMetrics.platePadding)
                     .background(AboutPalette.plate,
-                                in: RoundedRectangle(cornerRadius: AboutMetrics.plateCornerRadius,
+                                in: RoundedRectangle(cornerRadius: plateCornerRadius,
                                                      style: .continuous))
+                    .padding(.leading, AboutMetrics.columnGap)
+                    .padding(.trailing, AboutMetrics.plateInset)
+                    .padding(.vertical, AboutMetrics.plateInset)
             }
-            .padding(.horizontal, AboutMetrics.horizontalInset)
-            .padding(.vertical, AboutMetrics.verticalInset)
         }
         // Filled rather than sized. The window is titled so that it keeps its close button, and
         // `fullSizeContentView` then makes the content view taller than the content rectangle by the

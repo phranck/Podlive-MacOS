@@ -111,7 +111,12 @@ private extension AboutWindowController {
         window.isReleasedWhenClosed = false
         window.delegate = self
 
-        window.contentView = NSHostingView(rootView: AboutScene(player: backgroundPlayer.player))
+        // Read before the content view is replaced, because the radius comes off the theme frame that
+        // the window's own content view sits in.
+        let plateCornerRadius = WindowCorner.nestedRadius(of: window, inset: AboutMetrics.plateInset)
+
+        window.contentView = NSHostingView(rootView: AboutScene(player: backgroundPlayer.player,
+                                                                plateCornerRadius: plateCornerRadius))
         window.center()
 
         return window
