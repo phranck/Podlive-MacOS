@@ -101,8 +101,7 @@ private extension AboutWindowController {
         window.isReleasedWhenClosed = false
         window.delegate = self
 
-        window.contentView = NSHostingView(rootView: AboutScene(player: backgroundPlayer.player,
-                                                                close: { [weak self] in self?.close() }))
+        window.contentView = NSHostingView(rootView: AboutScene(player: backgroundPlayer.player))
         window.center()
 
         return window

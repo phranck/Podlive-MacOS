@@ -13,7 +13,7 @@ enum AboutPage {
 }
 
 /**
- The whole of the About panel: the background, whichever page is showing, and the two buttons along the
+ The whole of the About panel: the background, whichever page is showing, and the one button along the
  bottom.
 
  The page change is a push rather than a fade. The summary leaves towards the leading edge and comes
@@ -22,7 +22,6 @@ enum AboutPage {
  */
 struct AboutScene: View {
     let player: AVQueuePlayer?
-    let close: () -> Void
 
     @State private var page: AboutPage = .summary
 
@@ -32,7 +31,7 @@ struct AboutScene: View {
 
             VStack(spacing: 0) {
                 AboutPageContainer(page: page)
-                AboutButtonBar(page: $page, close: close)
+                AboutPageButton(page: $page)
             }
         }
         .frame(width: AboutMetrics.windowSize.width, height: AboutMetrics.windowSize.height)
@@ -61,39 +60,30 @@ private struct AboutPageContainer: View {
 
 // MARK: - The buttons
 
-private struct AboutButtonBar: View {
+/**
+ The one control along the bottom, centred.
+
+ There is no OK beside it and no rule above it. The panel is closed the way any window is, with its own
+ close button, with Escape, or with Command W, so a button that only repeats that would take up the
+ middle of the row where this one belongs.
+ */
+private struct AboutPageButton: View {
     @Binding var page: AboutPage
-    let close: () -> Void
 
     var body: some View {
-        VStack(spacing: 0) {
-            Rectangle()
-                .fill(AboutPalette.separator)
-                .frame(height: AboutMetrics.separatorHeight)
-
-            HStack(spacing: AboutMetrics.gapSmall) {
-                Button(leadingButtonTitle) {
-                    turnThePage()
-                }
-
-                Spacer(minLength: 0)
-
-                Button("OK") {
-                    close()
-                }
-                .keyboardShortcut(.defaultAction)
-            }
-            .controlSize(.large)
-            .padding(.horizontal, AboutMetrics.horizontalInset)
-            .padding(.vertical, AboutMetrics.bottomInset)
+        Button(title) {
+            turnThePage()
         }
+        .controlSize(.large)
+        .padding(.horizontal, AboutMetrics.horizontalInset)
+        .padding(.vertical, AboutMetrics.bottomInset)
     }
 }
 
-private extension AboutButtonBar {
-    /// The left button says where it goes rather than where it is, so it reads as Acknowledgements on
-    /// the way in and as Back on the way out.
-    var leadingButtonTitle: LocalizedStringKey {
+private extension AboutPageButton {
+    /// It says where it goes rather than where it is, so it reads as Acknowledgements on the way in and
+    /// as Back on the way out.
+    var title: LocalizedStringKey {
         page == .summary ? "Acknowledgements" : "Back"
     }
 

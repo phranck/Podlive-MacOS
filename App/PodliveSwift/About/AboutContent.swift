@@ -71,10 +71,23 @@ enum AboutContent {
                comment: "About panel: the window's title, which only VoiceOver and the Window menu show")
     }
 
-    /// The copyright line, as `NSHumanReadableCopyright` states it. This is the one the standard About
-    /// panel used to show, so it is the same sentence in the same words.
+    /**
+     The copyright line, running from the year Podlive started to whatever year it is now.
+
+     The end of the range is worked out rather than written down, because a written one goes stale every
+     January and nobody notices until a person reads it. `NSHumanReadableCopyright` in
+     `Podlive-Info.plist` says the same sentence for Finder's Get Info panel and for the App Store; a
+     plist cannot work out a year, so that copy carries a fixed end whilst this one does not. What the
+     two must agree on is the holder, and they do.
+     */
     static var copyright: String {
-        bundleString(forKey: "NSHumanReadableCopyright")
+        let currentYear = Calendar.current.component(.year, from: Date())
+        let years = (currentYear > copyrightStartYear
+                     ? "\(copyrightStartYear)-\(currentYear)"
+                     : "\(copyrightStartYear)")
+
+        return String(localized: "Copyright © \(years) Frank Gregor. All rights reserved.",
+                      comment: "About panel: copyright line, where the placeholder is a year or a range of years")
     }
 
     /// The marketing version and the build number, as `CFBundleShortVersionString` and
@@ -195,6 +208,9 @@ enum AboutContent {
 // MARK: - Private
 
 private extension AboutContent {
+    /// The year Podlive's first release carried, and the start of the copyright range ever since.
+    static let copyrightStartYear = 2017
+
     static let backgroundClipName = "AboutBackground"
 
     /// Whichever container the clip arrives in. All three are read by AVFoundation without further ado.
