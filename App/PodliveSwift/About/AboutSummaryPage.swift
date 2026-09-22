@@ -43,12 +43,22 @@ private struct AboutIdentityView: View {
                     .font(.podliveMedium(AboutMetrics.captionSize))
                     .foregroundStyle(AboutPalette.secondaryText)
 
-                Text(AboutContent.copyright)
-                    .font(.podliveRegular(AboutMetrics.captionSize))
-                    .foregroundStyle(AboutPalette.tertiaryText)
-                    .multilineTextAlignment(.center)
+                AboutCopyrightView()
             }
         }
+    }
+}
+
+/// The copyright, over two lines. Two views rather than one string with a break in it, because a break
+/// inside a string is advice a layout may ignore, whilst two views cannot end up on one line.
+private struct AboutCopyrightView: View {
+    var body: some View {
+        VStack(spacing: 2) {
+            Text(AboutContent.copyright)
+            Text(AboutContent.rightsReserved)
+        }
+        .font(.podliveRegular(AboutMetrics.captionSize))
+        .foregroundStyle(AboutPalette.tertiaryText)
     }
 }
 

@@ -77,7 +77,7 @@ enum AboutMetrics {
     /// Low enough to leave the clip plainly visible, because the shadow under the text is what makes
     /// the text readable rather than this. On the wash alone the brightest pixel of the clip would
     /// leave white text at 3.8:1, under WCAG's 4.5:1 floor for normal text; with the shadow the same
-    /// pixel leaves white at 9.1:1, the secondary weight at 7.5:1 and the quietest at 6.1:1, because a
+    /// pixel leaves white at 9.2:1, the secondary weight at 7.6:1 and the quietest at 6.1:1, because a
     /// shadow darkens what lies directly behind a glyph instead of darkening the picture.
     ///
     /// The brightest pixel is the microphone capsule in the upper third, which is where the version and

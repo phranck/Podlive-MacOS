@@ -79,6 +79,8 @@ enum AboutContent {
      `Podlive-Info.plist` says the same sentence for Finder's Get Info panel and for the App Store; a
      plist cannot work out a year, so that copy carries a fixed end whilst this one does not. What the
      two must agree on is the holder, and they do.
+
+     `rightsReserved` is the second line and is a separate string.
      */
     static var copyright: String {
         let currentYear = Calendar.current.component(.year, from: Date())
@@ -86,10 +88,18 @@ enum AboutContent {
                      ? "\(copyrightStartYear)-\(currentYear)"
                      : "\(copyrightStartYear)")
 
-        // The break is part of the translation rather than of the layout, because where a sentence may
-        // be broken is a question about the language it is in.
-        return String(localized: "Copyright © \(years) Frank Gregor.\nAll rights reserved.",
-                      comment: "About panel: copyright over two lines, where the placeholder is a year or a range of years")
+        return String(localized: "Copyright © \(years) Frank Gregor.",
+                      comment: "About panel: copyright holder, where the placeholder is a year or a range of years")
+    }
+
+    /// The sentence under the copyright.
+    ///
+    /// Its own string and its own line on screen, rather than a line break inside the one above. A
+    /// break carried in a string is a break a layout is free to ignore, and this one was ignored: the
+    /// sentence ran on and was cut off at the width of the panel.
+    static var rightsReserved: String {
+        String(localized: "All rights reserved.",
+               comment: "About panel: the line under the copyright")
     }
 
     /// The marketing version and the build number, as `CFBundleShortVersionString` and
