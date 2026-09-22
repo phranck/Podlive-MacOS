@@ -18,6 +18,7 @@
 #define kListCardPadding 8.0
 
 const CGFloat kLWStatusMenuSpacing           = 6.0;
+const CGFloat kLWStatusMenuPanelInset        = 16.0;
 const CGFloat kLWStatusMenuWidth             = 300.0;
 const CGFloat kLWStatusMenuCardCornerRadius  = kCardCornerRadius;
 const CGFloat kLWStatusMenuCardPadding       = kCardPadding;
@@ -79,6 +80,11 @@ CGFloat LWStatusMenuSecondaryFontSize(void) {
 @interface LWStatusMenuCard ()
 @property (nonatomic, strong) NSStackView *contentStack;
 @property (nonatomic, strong) NSView *wash;
+
+// What the card is drawn in, behind everything else it holds. Glass from macOS 26, and the material a
+// popover carries before that. Kept as the plain type both share, because nothing here asks it
+// anything afterwards except to be the right size.
+@property (nonatomic, strong) NSView *backdrop;
 @property (nonatomic, strong) NSLayoutConstraint *topInsetConstraint;
 @property (nonatomic, strong) NSLayoutConstraint *bottomInsetConstraint;
 @property (nonatomic, strong) NSLayoutConstraint *leadingInsetConstraint;
@@ -91,23 +97,55 @@ CGFloat LWStatusMenuSecondaryFontSize(void) {
     let card = [[self alloc] initWithFrame:NSZeroRect];
     card.translatesAutoresizingMaskIntoConstraints = NO;
 
-    // The material a popover is drawn in, which is what this is: something hanging off the menu bar over
-    // whatever happens to be behind it. Blended behind the window, because the window itself is
+    [card setupBackdrop];
+    [card setupWash];
+    [card setupContentStack];
+
+    return card;
+}
+
+// Whatever the running system draws a floating thing in, pinned behind everything else the card holds.
+- (void)setupBackdrop {
+    let backdrop = [self.class makeBackdrop];
+    backdrop.translatesAutoresizingMaskIntoConstraints = NO;
+    self.backdrop = backdrop;
+    [self addSubview:backdrop];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [backdrop.topAnchor constraintEqualToAnchor:self.topAnchor],
+        [backdrop.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
+        [backdrop.leadingAnchor constraintEqualToAnchor:self.leadingAnchor],
+        [backdrop.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
+    ]];
+}
+
++ (NSView *)makeBackdrop {
+    // Glass is what the system draws its own floating things in from macOS 26, and it rounds itself, so
+    // nothing here shapes it.
+    if (@available(macOS 26.0, *)) {
+        let glass = NSGlassEffectView.new;
+        glass.cornerRadius = kLWStatusMenuCardCornerRadius;
+        glass.style = NSGlassEffectViewStyleRegular;
+
+        return glass;
+    }
+
+
+    // Before that, the material a popover carries, which is what this is: something hanging off the menu
+    // bar over whatever happens to be behind it. Blended behind the window, because the window itself is
     // transparent and the card is the only thing carrying material.
-    card.material = NSVisualEffectMaterialPopover;
-    card.blendingMode = NSVisualEffectBlendingModeBehindWindow;
-    card.state = NSVisualEffectStateActive;
+    let effect = NSVisualEffectView.new;
+    effect.material = NSVisualEffectMaterialPopover;
+    effect.blendingMode = NSVisualEffectBlendingModeBehindWindow;
+    effect.state = NSVisualEffectStateActive;
 
     // Shaped by a mask rather than by rounding its layer. A visual effect view draws its backdrop into
     // layers of its own and takes the shape from this image; rounding the layer by hand puts a corner on
     // what it composites into and leaves the backdrop flat, which is a grey rectangle rather than the
     // desktop showing through.
-    card.maskImage = [self roundedMaskOfRadius:kLWStatusMenuCardCornerRadius];
+    effect.maskImage = [self roundedMaskOfRadius:kLWStatusMenuCardCornerRadius];
 
-    [card setupWash];
-    [card setupContentStack];
-
-    return card;
+    return effect;
 }
 
 // A rounded rectangle one point wider and taller than its two corners, stretched from the middle. The
@@ -150,6 +188,17 @@ CGFloat LWStatusMenuSecondaryFontSize(void) {
 
 - (void)setWashColor:(NSColor *)washColor {
     _washColor = washColor;
+
+    // Glass takes a colour of its own and tints what shows through it, which is the thing a wash laid
+    // over the top can only imitate. Where the card is glass, the wash stays clear and the glass does it.
+    if (@available(macOS 26.0, *)) {
+        if ([self.backdrop isKindOfClass:NSGlassEffectView.class]) {
+            ((NSGlassEffectView *)self.backdrop).tintColor = washColor;
+            self.wash.layer.backgroundColor = NSColor.clearColor.CGColor;
+
+            return;
+        }
+    }
 
     self.wash.layer.backgroundColor = (washColor ?: NSColor.clearColor).CGColor;
 }

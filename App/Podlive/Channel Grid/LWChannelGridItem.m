@@ -139,6 +139,18 @@
     [self presentOverlay:NO];
 }
 
+// Where the pointer is now, rather than where an event said it was. Asked after the sharing menu has
+// closed, which can be long after the pointer left, so the event that took it away is no help.
+- (BOOL)isPointerOverItem {
+    let window = self.view.window;
+    if (!window) return NO;
+
+    let inWindow = [window convertPointFromScreen:NSEvent.mouseLocation];
+    let inView = [self.view convertPoint:inWindow fromView:nil];
+
+    return NSPointInRect(inView, self.view.bounds);
+}
+
 - (void)mouseUp:(NSEvent *)event {
     if (event.type == NSEventTypeLeftMouseUp && self.isSelected) {
         [self.collectionView deselectAll:self];
@@ -298,10 +310,28 @@
                 [self.delegate handleSubscribeActionForGridItem:self];
             }
         };
+
+        // The overlay outlives the pointer leaving whilst the sharing menu is open, so the menu closing
+        // is the moment to ask again where the pointer is. Coming back over the card in the meantime
+        // means it stays, which is what somebody who changed their mind expects.
+        controlView.shareMenuDidCloseHandler = ^{
+            @strongify(self);
+            if (!self.isPointerOverItem) {
+                [self presentOverlay:NO];
+            }
+        };
+
         self.contentView.controlView = controlView;
         [self.contentView.imageContainer addSubview:self.contentView.controlView];
     }
     else {
+        // Reaching the sharing menu means leaving the card it hangs off, and taking the overlay away
+        // takes the button the menu is anchored to with it, which closes the menu the moment somebody
+        // moves towards it. The menu closing asks to come back here.
+        if (self.contentView.controlView.isShowingShareMenu) {
+            return;
+        }
+
         [self.contentView.controlView removeFromSuperview];
         self.contentView.controlView = nil;
     }

@@ -301,10 +301,15 @@ const CGFloat kLWGridItemBadgeGap       = 4.0;
 const CGFloat kLWBadgeShapeHeight       = 26.0;
 const CGFloat kLWBadgeSymbolPointSize   = 16.0;
 
-// The button keeps the mark it always had: the circle the .circle.fill symbol drew at 32 points, which
-// measures 38. Its glyph sits on it in the same proportion the badge on the corner uses.
-const CGFloat kLWSubscribeButtonDiameter       = 38.0;
-const CGFloat kLWSubscribeButtonGlyphPointSize = 38.0 * (16.0 / 26.0);
+NSString *const kLWListenersSymbolName   = @"headphones.circle.fill";
+NSString *const kLWPlayingTimeSymbolName = @"deskclock.fill";
+
+// Smaller than the mark the follow button used to carry, which was as wide as the play button beside
+// it and read as another thing to press rather than as something laid on the cover. The glyph sits on
+// it in the same proportion the badge on the corner uses.
+const CGFloat kLWOverlayButtonDiameter       = 28.0;
+const CGFloat kLWOverlayButtonGlyphPointSize = 28.0 * (16.0 / 26.0);
+const CGFloat kLWOverlayButtonHitSlack       = 10.0;
 const CGFloat kLWStateBadgeFontSize          = 13.0;
 const CGFloat kLWStateBadgePaddingHorizontal = 8.0;
 

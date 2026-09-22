@@ -87,12 +87,12 @@ static const CGFloat kSymbolInset = 2.0;
             return nil;
 
         case LWPlayerImageTypeTimer:
-            symbolName = @"clock";
+            symbolName = kLWPlayingTimeSymbolName;
             description = NSLocalizedString(@"Playing time", @"Player symbol");
             break;
 
         case LWPlayerImageTypeListener:
-            symbolName = @"hifispeaker.2";
+            symbolName = kLWListenersSymbolName;
             description = NSLocalizedString(@"Listeners", @"Player symbol");
             break;
     }

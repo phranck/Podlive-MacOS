@@ -325,6 +325,9 @@
 /* Grid item overlay symbol */
 "Unsubscribe from this podcast" = "Aus den Favoriten entfernen";
 
+/* Grid item overlay symbol */
+"Share this podcast" = "Diesen Podcast teilen";
+
 /* Grid item badge */
 "Subscribed podcast" = "Favorit";
 

@@ -15,7 +15,7 @@
 }
 
 - (void)drawRect:(NSRect)dirtyRect {
-    [self drawSymbolNamed:@"stop.circle" description:NSLocalizedString(@"Stop", @"Player button")];
+    [self drawSymbolNamed:@"stop.circle.fill" description:NSLocalizedString(@"Stop", @"Player button")];
 }
 
 @end

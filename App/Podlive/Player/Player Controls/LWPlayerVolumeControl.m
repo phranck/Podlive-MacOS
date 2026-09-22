@@ -8,8 +8,8 @@
 
 // The button, and only the button. It does not say how loud anything is: the popover it opens does
 // that, with a knob and a number, and a third answer in the row would be one more thing to keep in
-// step for no gain. A circle symbol, like the stop and play buttons beside it.
-static NSString *const kLWPlayerVolumeSymbolName = @"speaker.wave.2.circle";
+// step for no gain. A filled circle symbol, like the stop and play buttons beside it.
+static NSString *const kLWPlayerVolumeSymbolName = @"speaker.wave.2.circle.fill";
 
 @interface LWPlayerVolumeControl ()
 // Built when it is first asked for. A popover that is never opened costs nothing.

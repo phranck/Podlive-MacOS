@@ -7,11 +7,13 @@
 #import "LWPlayerAirPlayPopoverController.h"
 #import "LWAirPlayReceiver.h"
 
-// A circle symbol, like the buttons beside it. Filled whilst the audio is at a speaker, so the row
-// says that it has gone somewhere without the popover being open. Which speaker is the popover's
-// business, and a name in the row would be a second answer to keep in step.
-static NSString *const kLWPlayerAirPlaySymbolName = @"airplay.audio.circle";
-static NSString *const kLWPlayerAirPlayPlayingSymbolName = @"airplay.audio.circle.fill";
+// A filled circle symbol, like the buttons beside it.
+//
+// One symbol for both states. The fill used to be what said the audio had gone to a speaker, and it
+// is now what every button in the row carries, so the row no longer says that on its own. Which
+// speaker has it is the popover's business, and a name in the row would be a second answer to keep
+// in step.
+static NSString *const kLWPlayerAirPlaySymbolName = @"airplay.audio.circle.fill";
 
 @interface LWPlayerAirPlayControl ()
 // Built when it is first asked for. A popover that is never opened costs nothing, and this one costs
@@ -88,9 +90,7 @@ static NSString *const kLWPlayerAirPlayPlayingSymbolName = @"airplay.audio.circl
 // MARK: - Drawing
 
 - (void)drawRect:(NSRect)dirtyRect {
-    let symbolName = self.chosenReceiver ? kLWPlayerAirPlayPlayingSymbolName : kLWPlayerAirPlaySymbolName;
-
-    [self drawSymbolNamed:symbolName description:NSLocalizedString(@"AirPlay", @"Player button")];
+    [self drawSymbolNamed:kLWPlayerAirPlaySymbolName description:NSLocalizedString(@"AirPlay", @"Player button")];
 }
 
 @end

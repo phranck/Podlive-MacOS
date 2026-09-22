@@ -11,8 +11,23 @@
  only visible with two panels open at once.
  */
 
-/// The gap between two cards, and what the panel keeps to its own edge.
+/// The gap between two cards.
 FOUNDATION_EXPORT const CGFloat kLWStatusMenuSpacing;
+
+/**
+ What the panel keeps between the cards and its own edge.
+
+ Wider than the gap between cards, and not for looks. Glass samples an area larger than the view that
+ carries it, and a window's backdrop stops at the window, so a card sitting near the edge has its
+ sampling clipped and its edge comes out as a hard step instead of a refracted one. Measured: a window
+ flush to the glass steps straight from the background to the body, and one with room around it
+ darkens over three rows into it.
+
+ How much room it actually takes was not measured, because every attempt put the test windows over
+ different parts of the desktop and measured the wallpaper instead. This is enough to be clear of the
+ edge and no more precise than that.
+ */
+FOUNDATION_EXPORT const CGFloat kLWStatusMenuPanelInset;
 
 /// How wide the panel stands.
 FOUNDATION_EXPORT const CGFloat kLWStatusMenuWidth;
@@ -47,8 +62,13 @@ FOUNDATION_EXPORT CGFloat LWStatusMenuSecondaryFontSize(void);
 
  The panel itself is transparent and only the cards carry material, which is what gives them the look
  of floating above whatever is behind the panel rather than sitting inside a window.
+
+ Which material that is follows the system. On macOS 26 and later it is glass, which is what the
+ system draws its own floating things in from that release on. Before that it is the material a
+ popover carries, which is what the system drew them in then. Neither is imitated: each is the one
+ AppKit offers on the release it runs on.
  */
-@interface LWStatusMenuCard : NSVisualEffectView
+@interface LWStatusMenuCard : NSView
 
 + (nonnull instancetype)card;
 

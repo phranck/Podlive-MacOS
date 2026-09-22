@@ -18,7 +18,7 @@
 - (void)drawRect:(NSRect)dirtyRect {
     let playing = (self.state == NSControlStateValueOn);
 
-    [self drawSymbolNamed:(playing ? @"pause.circle" : @"play.circle")
+    [self drawSymbolNamed:(playing ? @"pause.circle.fill" : @"play.circle.fill")
               description:(playing
                            ? NSLocalizedString(@"Pause", @"Player button")
                            : NSLocalizedString(@"Play", @"Player button"))];

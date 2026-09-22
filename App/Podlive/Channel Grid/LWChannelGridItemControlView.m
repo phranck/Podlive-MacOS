@@ -6,6 +6,7 @@
 #import "LWChannelGridItemControlView.h"
 #import "LWPlayerPlayPauseButton.h"
 #import "LWChannel.h"
+#import "LWShareLink.h"
 
 #import "NSButton+Tools.h"
 #import "NSColor+Podlive.h"
@@ -16,10 +17,27 @@
 
 static const CGFloat kOverlayHeight = 55.0;
 
-@interface LWChannelGridItemControlView ()
+/**
+ Whether a card offers sharing at all.
+
+ Off whilst playable.at is not serving the addresses Podlive would hand out. A button that produces a
+ link nobody can open promises something that does not exist yet, and a link like that is worse in
+ somebody else's hands than no button is in this one.
+
+ Nothing else has to change with it. The button is not built, and the follow button was centred on
+ the card rather than beside it, so the row closes up on its own.
+ */
+static const BOOL kGridItemOffersSharing = NO;
+
+@interface LWChannelGridItemControlView () <NSSharingServicePickerDelegate>
 @property (nonatomic, strong) LWPlayerPlayPauseButton *playPauseButton;
 @property (nonatomic, strong) NSButton *subscribeButton;
+@property (nonatomic, strong) NSButton *shareButton;
 @property (nonatomic, readonly) NSRect bottomOverlay;
+
+// Held for as long as the menu is open, because the picker is what carries the delegate that says
+// when it closed, and nothing else keeps it alive once the method that showed it has returned.
+@property (nonatomic, strong) NSSharingServicePicker *sharePicker;
 @end
 
 @implementation LWChannelGridItemControlView
@@ -53,8 +71,10 @@ static const CGFloat kOverlayHeight = 55.0;
     [self addSubview:_playPauseButton];
 
 
-    // Large enough to hold the symbol at its point size without clipping it.
-    let buttonSize = NSMakeSize(48.0, 48.0);
+    // Both buttons measure the same, so the mark decides it once and neither is a point off the other.
+    // Larger than the mark by the slack that keeps a small target comfortable.
+    let buttonEdge = kLWOverlayButtonDiameter + kLWOverlayButtonHitSlack;
+    let buttonSize = NSMakeSize(buttonEdge, buttonEdge);
 
     // The symbol goes on with the button rather than after it. NSButton rejects a nil image, and the
     // layout below sits the button by the height of what it shows.
@@ -65,6 +85,67 @@ static const CGFloat kOverlayHeight = 55.0;
     subscribeButton.frame = NSMakeRect(0, 0, buttonSize.width, buttonSize.height);
     self.subscribeButton = subscribeButton;
     [self addSubview:self.subscribeButton];
+
+
+    if (kGridItemOffersSharing) {
+        let shareButton = [NSButton buttonWithImage:self.shareSymbol actionHandler:^(NSButton *sender) {
+            [self shareChannelFrom:sender];
+        }];
+        shareButton.translatesAutoresizingMaskIntoConstraints = NO;
+        shareButton.toolTip  = self.shareActionDescription;
+        shareButton.bordered = NO;
+        shareButton.frame = NSMakeRect(0, 0, buttonSize.width, buttonSize.height);
+        self.shareButton = shareButton;
+        [self addSubview:self.shareButton];
+    }
+}
+
+// MARK: - Sharing
+
+- (NSString *)shareActionDescription {
+    return NSLocalizedString(@"Share this podcast", @"Grid item overlay symbol");
+}
+
+// The symbol carries its own circle, so it is drawn as it comes rather than laid on a shape of ours.
+// Hierarchical is what the player buttons use: one colour, with the symbol's own layers separating
+// themselves by weight, which is what keeps the arrow legible on the disc.
+- (NSImage *)shareSymbol {
+    return [NSImage hierarchicalSymbolNamed:@"square.and.arrow.up.circle.fill"
+                                  pointSize:kLWOverlayButtonDiameter
+                                      color:NSColor.whiteColor
+                                description:self.shareActionDescription];
+}
+
+- (BOOL)isShowingShareMenu {
+    return self.sharePicker != nil;
+}
+
+// Everything the system offers for a link, which is Mail, Messages, AirDrop and copying it, rather
+// than a menu of our own that would name fewer of them and age.
+- (void)shareChannelFrom:(NSButton *)sender {
+    let url = [LWShareLink urlForChannel:self.channel];
+    if (!url) return;
+
+    let picker = [[NSSharingServicePicker alloc] initWithItems:@[ url ]];
+    picker.delegate = self;
+
+    // Kept before the menu is shown rather than after, because showing it is what lets the pointer
+    // leave the card, and whatever tears this view down on that has to find the menu already open.
+    self.sharePicker = picker;
+
+    [picker showRelativeToRect:sender.bounds ofView:sender preferredEdge:NSRectEdgeMinY];
+}
+
+// MARK: - NSSharingServicePickerDelegate
+
+// Called with a service when something was chosen and with nil when the menu was dismissed, so this
+// is the one place that knows the menu is gone either way.
+- (void)sharingServicePicker:(NSSharingServicePicker *)picker didChooseSharingService:(NSSharingService *)service {
+    self.sharePicker = nil;
+
+    if (self.shareMenuDidCloseHandler) {
+        self.shareMenuDidCloseHandler();
+    }
 }
 
 - (void)setupNotifications {
@@ -89,7 +170,19 @@ static const CGFloat kOverlayHeight = 55.0;
         [self.subscribeButton.bottomAnchor constraintEqualToAnchor:self.subscribeButton.superview.bottomAnchor constant:-(self.bottomOverlay.size.height - self.subscribeButton.image.size.height)/3],
         [self.subscribeButton.widthAnchor constraintEqualToConstant:NSWidth(self.subscribeButton.frame)],
         [self.subscribeButton.heightAnchor constraintEqualToAnchor:self.subscribeButton.widthAnchor],
+
     ]];
+
+    // In the corner, at the height the follow button stands at, which keeps that one centred on the
+    // cover and puts this one where a second action belongs rather than beside the first.
+    if (self.shareButton) {
+        [NSLayoutConstraint activateConstraints:@[
+            [self.shareButton.centerYAnchor constraintEqualToAnchor:self.subscribeButton.centerYAnchor],
+            [self.shareButton.rightAnchor constraintEqualToAnchor:self.shareButton.superview.rightAnchor constant:-kInnerEdgeMargin],
+            [self.shareButton.widthAnchor constraintEqualToAnchor:self.subscribeButton.widthAnchor],
+            [self.shareButton.heightAnchor constraintEqualToAnchor:self.shareButton.widthAnchor],
+        ]];
+    }
 }
 
 // The button offers the action that is available rather than the state it is in: a thumb up whilst the
@@ -109,8 +202,8 @@ static const CGFloat kOverlayHeight = 55.0;
     // White whatever the appearance, and the width the badge on the corner carries, so the two marks on
     // one cover are plainly the same thing at two sizes.
     return [NSImage circledSymbolNamed:symbolName
-                              diameter:kLWSubscribeButtonDiameter
-                        glyphPointSize:kLWSubscribeButtonGlyphPointSize
+                              diameter:kLWOverlayButtonDiameter
+                        glyphPointSize:kLWOverlayButtonGlyphPointSize
                              fillColor:NSColor.subscriptionColor
                               rimColor:NSColor.whiteColor
                               rimWidth:kLWGridItemBadgeOutlineWidth

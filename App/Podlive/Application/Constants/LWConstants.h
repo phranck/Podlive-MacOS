@@ -132,10 +132,23 @@ FOUNDATION_EXPORT const CGFloat kLWBadgeShapeHeight;
 // The glyph on a symbol badge, small enough to leave the coloured shape visible around it.
 FOUNDATION_EXPORT const CGFloat kLWBadgeSymbolPointSize;
 
-// The follow button in the overlay: how wide its circle is, and the glyph on it. The same mark as the
-// badge on the corner at a larger size, so the two read as one thing.
-FOUNDATION_EXPORT const CGFloat kLWSubscribeButtonDiameter;
-FOUNDATION_EXPORT const CGFloat kLWSubscribeButtonGlyphPointSize;
+// The marks for what a podcast is doing, named once because the player and the menu both draw them
+// and one of them drawn differently would read as two different things.
+FOUNDATION_EXPORT NSString *const kLWListenersSymbolName;
+FOUNDATION_EXPORT NSString *const kLWPlayingTimeSymbolName;
+
+// The buttons in the overlay: how wide each mark is, and the glyph on the one that carries a glyph.
+// One figure for both, because the follow button and the share button stand at the same height and
+// a difference between them would read as a mistake rather than as a distinction.
+//
+// The follow mark is the same mark as the badge on the corner at a larger size, so the two read as
+// one thing.
+FOUNDATION_EXPORT const CGFloat kLWOverlayButtonDiameter;
+FOUNDATION_EXPORT const CGFloat kLWOverlayButtonGlyphPointSize;
+
+// What the button measures around that mark. The mark is what somebody sees and this is what they
+// can hit, so the difference is the room a small target needs to stay comfortable.
+FOUNDATION_EXPORT const CGFloat kLWOverlayButtonHitSlack;
 
 // The word on the state badge, which has to stay legible on artwork whilst leaving the cover readable.
 FOUNDATION_EXPORT const CGFloat kLWStateBadgeFontSize;

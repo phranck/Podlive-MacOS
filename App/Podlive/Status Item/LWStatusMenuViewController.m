@@ -77,10 +77,12 @@ static NSString *const kQuitSymbolName = @"power";
     [NSLayoutConstraint activateConstraints:@[
         [view.widthAnchor constraintEqualToConstant:kLWStatusMenuWidth],
 
-        [rootStack.topAnchor constraintEqualToAnchor:view.topAnchor constant:kLWStatusMenuSpacing],
-        [rootStack.bottomAnchor constraintEqualToAnchor:view.bottomAnchor constant:-kLWStatusMenuSpacing],
-        [rootStack.leadingAnchor constraintEqualToAnchor:view.leadingAnchor constant:kLWStatusMenuSpacing],
-        [rootStack.trailingAnchor constraintEqualToAnchor:view.trailingAnchor constant:-kLWStatusMenuSpacing],
+        // The panel keeps more room to its own edge than the cards keep to each other, because glass
+        // samples past its own edge and the window is where that sampling stops.
+        [rootStack.topAnchor constraintEqualToAnchor:view.topAnchor constant:kLWStatusMenuPanelInset],
+        [rootStack.bottomAnchor constraintEqualToAnchor:view.bottomAnchor constant:-kLWStatusMenuPanelInset],
+        [rootStack.leadingAnchor constraintEqualToAnchor:view.leadingAnchor constant:kLWStatusMenuPanelInset],
+        [rootStack.trailingAnchor constraintEqualToAnchor:view.trailingAnchor constant:-kLWStatusMenuPanelInset],
     ]];
 
     self.view = view;
