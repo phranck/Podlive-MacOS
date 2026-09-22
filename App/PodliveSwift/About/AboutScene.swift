@@ -41,7 +41,8 @@ struct AboutScene: View {
                     .padding(.vertical, AboutMetrics.verticalInset)
 
                 AboutPageContainer(page: page)
-                    .padding(AboutMetrics.platePadding)
+                    .padding(.horizontal, AboutMetrics.platePaddingHorizontal)
+                    .padding(.vertical, AboutMetrics.platePaddingVertical)
                     .background(AboutPalette.plate,
                                 in: RoundedRectangle(cornerRadius: plateCornerRadius,
                                                      style: .continuous))

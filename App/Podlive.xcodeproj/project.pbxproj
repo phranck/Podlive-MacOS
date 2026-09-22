@@ -43,9 +43,11 @@
 		CAA63E1888E6C1FC80E1589B /* LWSpectrumView.m in Sources */ = {isa = PBXBuildFile; fileRef = C3E801BE11B519A613746B22 /* LWSpectrumView.m */; };
 		CD7130E85C2DC5FB06BBB005 /* CPlayableAirplay in Frameworks */ = {isa = PBXBuildFile; productRef = A77A59562F5E242B625EBD33 /* CPlayableAirplay */; };
 		CE63070983AF35D1EE793261 /* WindowCorner.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6A051F4ECF914471036DABE /* WindowCorner.swift */; };
+		CF79864C2EADD31508C3534C /* WindowDrag.swift in Sources */ = {isa = PBXBuildFile; fileRef = E53CAF5AD2AD91E8F909BE5D /* WindowDrag.swift */; };
 		CFC12E07790DBA98C3875564 /* LWReceiverPicture.m in Sources */ = {isa = PBXBuildFile; fileRef = 008FFB5E95D5BE8BAAC034AB /* LWReceiverPicture.m */; };
 		D1933DE7F1FD8307DFC4EFBC /* LWStatusMenuViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 809A78578603EEDC3138DE9A /* LWStatusMenuViewController.m */; };
 		D1940E1E2390BF224B6FD20E /* AboutStoryPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C40F4AF2A1E0ACEA027B7DE /* AboutStoryPage.swift */; };
+		D29A8DB8A3F8EAB503A41FB7 /* ScrollFade.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB58F07859CFC187782B871 /* ScrollFade.swift */; };
 		D703F3B0552001C96FE71DE7 /* AboutAcknowledgementsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A7FDB7163A2401484B5A797 /* AboutAcknowledgementsPage.swift */; };
 		DF1DFF02562393CDBBD79FF0 /* LWStatusMenuPlayerRow.m in Sources */ = {isa = PBXBuildFile; fileRef = DC672B765E9CA34D02C241D5 /* LWStatusMenuPlayerRow.m */; };
 		E27271226B4D9898BA4777FB /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 139397E2ED8FFACEF8DF20EC /* AppIcon.icon */; };
@@ -203,9 +205,11 @@
 		D6254E5171AC4D31DD479254 /* AboutWindowController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AboutWindowController.swift; sourceTree = "<group>"; };
 		DC672B765E9CA34D02C241D5 /* LWStatusMenuPlayerRow.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LWStatusMenuPlayerRow.m; sourceTree = "<group>"; };
 		DDF89C41F8B909A63DFDAD8C /* en */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = net.daringfireball.markdown; name = en; path = en.lproj/AboutStory.md; sourceTree = "<group>"; };
+		E53CAF5AD2AD91E8F909BE5D /* WindowDrag.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WindowDrag.swift; sourceTree = "<group>"; };
 		E6A051F4ECF914471036DABE /* WindowCorner.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WindowCorner.swift; sourceTree = "<group>"; };
 		EA07BE590D667A176AC07F61 /* de */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = net.daringfireball.markdown; name = de; path = de.lproj/AboutStory.md; sourceTree = "<group>"; };
 		ECA6FA94ABD69D2BB4A2F6EE /* PodliveFont.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PodliveFont.swift; sourceTree = "<group>"; };
+		EFB58F07859CFC187782B871 /* ScrollFade.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollFade.swift; sourceTree = "<group>"; };
 		F3755656EB06A8F4ACEE441F /* LWSpectrumView.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = "Player Views/LWSpectrumView.h"; sourceTree = "<group>"; };
 		F4E15A47248D1899925B77EC /* LWNotificationSound.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LWNotificationSound.m; sourceTree = "<group>"; };
 		F90785B3F5B030F594C45272 /* LWScrollingLabel.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = "Player Views/LWScrollingLabel.h"; sourceTree = "<group>"; };
@@ -484,6 +488,8 @@
 			children = (
 				ECA6FA94ABD69D2BB4A2F6EE /* PodliveFont.swift */,
 				E6A051F4ECF914471036DABE /* WindowCorner.swift */,
+				E53CAF5AD2AD91E8F909BE5D /* WindowDrag.swift */,
+				EFB58F07859CFC187782B871 /* ScrollFade.swift */,
 			);
 			name = Design;
 			path = Design;
@@ -1084,6 +1090,8 @@
 				7ADBBF4951B829BC59991AF0 /* AboutSidebar.swift in Sources */,
 				D1940E1E2390BF224B6FD20E /* AboutStoryPage.swift in Sources */,
 				CE63070983AF35D1EE793261 /* WindowCorner.swift in Sources */,
+				CF79864C2EADD31508C3534C /* WindowDrag.swift in Sources */,
+				D29A8DB8A3F8EAB503A41FB7 /* ScrollFade.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

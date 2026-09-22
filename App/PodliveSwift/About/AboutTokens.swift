@@ -39,8 +39,17 @@ enum AboutMetrics {
     /// content held away from it.
     static let plateInset: CGFloat = 8
 
-    /// What keeps the text off the plate's own edge.
-    static let platePadding: CGFloat = 16
+    /// What keeps the text off the plate's own edge. Wider across than down, because a line of type
+    /// running up to a vertical edge reads as colliding with it whilst a paragraph ending short of the
+    /// bottom does not.
+    static let platePaddingHorizontal: CGFloat = 26
+    static let platePaddingVertical: CGFloat = 16
+
+    /// How far a scrolling view falls away at an edge that has more content beyond it.
+    static let scrollFadeLength: CGFloat = 24
+
+    /// Long enough that the fade appearing is not a flicker, short enough not to lag the scroll.
+    static let scrollFadeDuration: TimeInterval = 0.18
 
     // The plate's own corner is not a token, because it follows from the window's, which depends on
     // the version of macOS drawing it. `WindowCorner.nestedRadius(of:inset:)` works it out and
