@@ -1,0 +1,206 @@
+//
+//  Created by Frank Gregor on 22.09.26.
+//  Copyright © 2026 cocoa:naut. All rights reserved.
+//
+
+import Foundation
+
+/// Somebody who worked on Podlive itself.
+struct AboutPerson: Identifiable {
+    let name: String
+    let affiliation: String
+
+    var id: String { name }
+}
+
+/// One of phranck's other projects, as the panel offers it.
+struct AboutProject: Identifiable {
+    let name: String
+    let summary: String
+    let url: URL
+
+    var id: String { name }
+}
+
+/**
+ Something Podlive ships that somebody else wrote.
+
+ `licence` carries the licence's own name rather than a translation of it, because that is what the
+ licence is called wherever a reader goes looking for it.
+ */
+struct AboutComponent: Identifiable {
+    let name: String
+    let author: String
+    let licence: String
+    let url: URL?
+
+    /// Set where this component arrives inside another one, so the list can show it a step in.
+    let isNested: Bool
+
+    var id: String { name }
+
+    init(name: String, author: String, licence: String, url: URL?, isNested: Bool = false) {
+        self.name = name
+        self.author = author
+        self.licence = licence
+        self.url = url
+        self.isNested = isNested
+    }
+}
+
+/**
+ Everything the About panel puts on screen that is not a measurement.
+
+ The two open parts of issue #96 live here and nowhere else: `introduction` holds a placeholder until
+ phranck writes his own text, and `projects` is empty until he says which of his projects belong in it.
+ Filling either in is an edit to this file alone, and the views answer an empty list by saying so.
+ */
+enum AboutContent {
+
+    // MARK: - The app
+
+    /// What the app calls itself, as `CFBundleName` says.
+    static var applicationName: String {
+        bundleString(forKey: "CFBundleName")
+    }
+
+    /// The window carries a title nobody sees, because the title bar is hidden. It is still read out by
+    /// VoiceOver and listed in the Window menu, so it says what the window is.
+    static var windowTitle: String {
+        String(localized: "About \(applicationName)",
+               comment: "About panel: the window's title, which only VoiceOver and the Window menu show")
+    }
+
+    /// The copyright line, as `NSHumanReadableCopyright` states it. This is the one the standard About
+    /// panel used to show, so it is the same sentence in the same words.
+    static var copyright: String {
+        bundleString(forKey: "NSHumanReadableCopyright")
+    }
+
+    /// The marketing version and the build number, as `CFBundleShortVersionString` and
+    /// `CFBundleVersion` report them. Both resolve from `MARKETING_VERSION` and
+    /// `CURRENT_PROJECT_VERSION` at build time, so this is the one place either is read.
+    static var versionLine: String {
+        let version = bundleString(forKey: "CFBundleShortVersionString")
+        let build = bundleString(forKey: "CFBundleVersion")
+
+        return String(localized: "Version \(version) (\(build))",
+                      comment: "About panel: marketing version and build number")
+    }
+
+    /// A placeholder until phranck writes the text that belongs here.
+    static var introduction: String {
+        String(localized: "Podlive shows you the podcasts that are being recorded right now and lets you listen in whilst they happen. It sits in the menu bar, says when a show goes on air, and plays it without a browser in the way.",
+               comment: "About panel: placeholder description of the app")
+    }
+
+    // MARK: - The people
+
+    static let people: [AboutPerson] = [
+        AboutPerson(name: "Frank Gregor", affiliation: "cocoa:naut"),
+        AboutPerson(name: "Marvin Scholz", affiliation: "epir.at"),
+    ]
+
+    // MARK: - The other projects
+
+    /// Empty until phranck decides which of his projects the panel names. `AboutProjectsView` shows a
+    /// placeholder for as long as it is.
+    static let projects: [AboutProject] = []
+
+    // MARK: - What Podlive ships that somebody else wrote
+
+    /**
+     Every third-party component that ends up in the built app, with the author and the licence its own
+     files state.
+
+     The five entries under PlayableAirplay are a deliberate second copy. The first is that package's
+     `NOTICE` and `third_party/airplay2-sender-cpp/licenses/THIRD-PARTY-NOTICES.txt`, which is where the
+     licence texts themselves live and where a change to them happens. They are apart because the package
+     ships no notice file into the app bundle, and a listener reading an About panel cannot open a file
+     in a repository. Anything added to the package's own notices belongs here in the same step.
+     */
+    static let components: [AboutComponent] = [
+        AboutComponent(name: "libextobjc",
+                       author: "Justin Spahr-Summers",
+                       licence: "MIT",
+                       url: URL(string: "https://github.com/jspahrsummers/libextobjc")),
+        AboutComponent(name: "Bolts",
+                       author: "Facebook, Inc.",
+                       licence: "BSD",
+                       url: URL(string: "https://github.com/parse-community/Bolts-ObjC")),
+        AboutComponent(name: "Parse SDK for iOS and macOS",
+                       author: "Parse, LLC.",
+                       licence: "BSD",
+                       url: URL(string: "https://github.com/parse-community/Parse-SDK-iOS-OSX")),
+        AboutComponent(name: "PlayableAirplay",
+                       author: "phranck",
+                       licence: "MIT",
+                       url: URL(string: "https://github.com/phranck/PlayableAirplay")),
+        AboutComponent(name: "airplay2-sender-cpp",
+                       author: "Andreas Wendorf, Akustikrausch",
+                       licence: "Apache 2.0",
+                       url: URL(string: "https://github.com/akustikrausch/airplay2-sender-cpp"),
+                       isNested: true),
+        AboutComponent(name: "pyatv",
+                       author: "Pierre Ståhl and contributors",
+                       licence: "MIT",
+                       url: URL(string: "https://github.com/postlund/pyatv"),
+                       isNested: true),
+        AboutComponent(name: "pair_ap",
+                       author: "Espen Jürgensen and contributors",
+                       licence: "MIT",
+                       url: URL(string: "https://github.com/ejurgensen/pair_ap"),
+                       isNested: true),
+        AboutComponent(name: "Mbed TLS",
+                       author: "The Mbed TLS Contributors",
+                       licence: "Apache 2.0",
+                       url: URL(string: "https://github.com/Mbed-TLS/mbedtls"),
+                       isNested: true),
+        AboutComponent(name: "ed25519",
+                       author: "Orson Peters",
+                       licence: "zlib",
+                       url: URL(string: "https://github.com/orlp/ed25519"),
+                       isNested: true),
+    ]
+
+    /// The typeface the app draws its own text in, as the font files themselves name it. The licence is
+    /// a bought one rather than a public licence with a name, so it is said in words instead.
+    static var typeface: AboutComponent {
+        AboutComponent(name: "Proxima Nova Soft",
+                       author: "Mark Simonson",
+                       licence: String(localized: "Commercial font licence",
+                                       comment: "About panel: how the bundled typeface is licensed"),
+                       url: URL(string: "https://www.marksimonson.com"))
+    }
+
+    // MARK: - The background clip
+
+    /// The clip that plays behind the panel.
+    ///
+    /// `About/Resources/AboutBackground.mp4` is what ships. It carries its blur already, because a Core
+    /// Image filter on the layer costs processing for as long as the panel stands open and nobody can
+    /// tell the two apart. `Resources/README.md` beside it holds the command that made it. Where the
+    /// file is missing the panel falls back to a plain dark surface, which `AboutBackgroundView` draws.
+    static var backgroundClipURL: URL? {
+        for fileExtension in backgroundClipExtensions {
+            if let url = Bundle.main.url(forResource: backgroundClipName, withExtension: fileExtension) {
+                return url
+            }
+        }
+
+        return nil
+    }
+}
+
+// MARK: - Private
+
+private extension AboutContent {
+    static let backgroundClipName = "AboutBackground"
+
+    /// Whichever container the clip arrives in. All three are read by AVFoundation without further ado.
+    static let backgroundClipExtensions = ["mp4", "mov", "m4v"]
+
+    static func bundleString(forKey key: String) -> String {
+        Bundle.main.object(forInfoDictionaryKey: key) as? String ?? ""
+    }
+}
