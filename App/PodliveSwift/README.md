@@ -8,7 +8,9 @@ Both halves compile into the one `Podlive` target. The separation is in the sour
 
 This folder does not reach into the Objective-C side. The target has no bridging header, so nothing in `../Podlive` is visible from here at all. That is the point: a screen built here states what it needs and is handed it, instead of reaching across for a manager, a category or a singleton.
 
-The Objective-C side reaches this one through the header the Swift compiler generates for the target, `Podlive-Swift.h`. A type that has to be reachable from there is marked `@objc` and given the project's Objective-C prefix, so `AboutWindowController` arrives on that side as `LWAboutWindowController`. A type nobody over there needs carries no `@objc` and no prefix, because Swift already namespaces it by module.
+The Objective-C side reaches this one through the header the Swift compiler generates for the target, `Podlive-Swift.h`. A type that has to be reachable from there is `public` and `@objc`, and carries the project's Objective-C prefix, so `AboutWindowController` arrives on that side as `LWAboutWindowController`. `public` is what actually puts it into that header, which makes the keyword mean one thing in this folder: the other half reaches this. Everything else stays internal and carries no prefix, because Swift already namespaces it by module.
+
+There are two such types today, `LWPodliveFont` and `LWAboutWindowController`, and a third wants a reason.
 
 ## Where a shared value lives
 
