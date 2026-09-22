@@ -29,7 +29,6 @@ struct AboutBackgroundView: View {
 
             Color.black.opacity(AboutMetrics.backgroundDimming)
         }
-        .ignoresSafeArea()
         .accessibilityHidden(true)
     }
 }

@@ -39,6 +39,10 @@ struct AboutScene: View {
             .padding(.vertical, AboutMetrics.verticalInset)
         }
         .frame(width: AboutMetrics.windowSize.width, height: AboutMetrics.windowSize.height)
+        // The window is titled so that it keeps its close button, and SwiftUI answers that by holding
+        // the content clear of a title bar that is not drawn. Without this the top inset is the one
+        // below plus the height of that invisible bar, and the panel sits visibly low in its window.
+        .ignoresSafeArea()
     }
 }
 
