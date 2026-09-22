@@ -506,3 +506,33 @@
 
 /* Preferences toolbar symbol */
 "Audio settings" = "Audio-Einstellungen";
+
+/* Button Label */
+"OK" = "OK";
+
+/* About panel: marketing version and build number */
+"Version %@ (%@)" = "Version %@ (%@)";
+
+/* About panel: copyright holder, where the placeholder is a year or a range of years */
+"Copyright © %@ Frank Gregor." = "Copyright © %@ Frank Gregor.";
+
+/* About panel: the line under the copyright */
+"All rights reserved." = "Alle Rechte vorbehalten.";
+
+/* About panel: heading above the other projects */
+"Other Projects" = "Weitere Projekte";
+
+/* About panel: heading above the third-party software Podlive ships */
+"Software by Others" = "Software von anderen";
+
+/* About panel: heading above the bundled typeface */
+"Typeface" = "Schrift";
+
+/* About panel: how the bundled typeface is licensed */
+"Commercial font licence" = "Kommerzielle Schriftlizenz";
+
+/* About panel: button that brings the acknowledgements in */
+"Acknowledgements" = "Danksagungen";
+
+/* About panel: button that goes back from the acknowledgements */
+"Back" = "Zurück";

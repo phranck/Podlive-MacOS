@@ -4,6 +4,7 @@
 //
 
 #import "LWConstants.h"
+#import "Podlive-Swift.h"
 
 // A squircle keeps this share of its shorter edge as its corner, which is close to what macOS uses for
 // an application icon and reads the same whatever size it is drawn at.
@@ -44,38 +45,10 @@ const CGFloat kLWGridEdgePadding    = kGridEdgePadding;
 const CGFloat kLWGridClipInset      = kGridEdgePadding - kGridItemLeanOut;
 const CGFloat kLWCornerRadius       = kWindowCornerRadiusOnTwentySeven - kGridEdgePadding;
 
-// AppKit answers for itself from macOS 27. The two figures below are for the versions that cannot be
-// asked and have to be read off a machine running each of them.
-
-// Read on macOS 26.6.2 (build 25G83) through -[NSWindow _cornerRadius]. That version rounds a window
-// with a toolbar far harder than one without: 16 for a plain titled window, 26 for one carrying a
-// toolbar, unified or not. Podlive's window carries a unified toolbar, so 26 is the figure it takes.
-//
-// What is drawn reaches further than that, 31.5 against 26, because the curve is continuous rather than
-// a quarter circle. The radius is what the concentric arithmetic here is built on, so it is the radius
-// that is written down, the same reading the figure below and the public API on macOS 27 both give.
-static const CGFloat kWindowCornerRadiusOnTwentySix   = 26.0;
-
-// Read on macOS 15.7.7 (build 24G720) through -[NSWindow _cornerRadius], and the same for a plain
-// window, one with a toolbar and one with a unified toolbar. That private reading is what the public
-// API returns to the point on macOS 27, which is the one version where the two can be held against
-// each other, so it is taken as the figure here.
-static const CGFloat kWindowCornerRadiusOnFifteen     = 12.0;
-
+// The figures live in PodliveSwift/Design/WindowCorner.swift, because the About panel is built over
+// there and derives its own plate from the same numbers. One answer, read from both halves.
 CGFloat LWWindowCornerRadius(NSWindow *window) {
-    if (@available(macOS 27.0, *)) {
-        NSView *themeFrame = ((NSView *)window.contentView).superview;
-        NSViewCornerRadii *radii = themeFrame.effectiveCornerRadii;
-        if (radii) {
-            return radii.topLeft;
-        }
-    }
-
-    if (@available(macOS 26.0, *)) {
-        return kWindowCornerRadiusOnTwentySix;
-    }
-
-    return kWindowCornerRadiusOnFifteen;
+    return [LWWindowCorner radiusOf:window];
 }
 
 // A nested corner is the outer one less the distance to it. Clamped, because an element further in
