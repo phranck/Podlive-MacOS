@@ -200,12 +200,33 @@ enum AboutContent {
 
     // MARK: - The background clip
 
-    /// The clip that plays behind the panel.
-    ///
-    /// `About/Resources/AboutBackground.mp4` is what ships. It carries its blur already, because a Core
-    /// Image filter on the layer costs processing for as long as the panel stands open and nobody can
-    /// tell the two apart. `Resources/README.md` beside it holds the command that made it. Where the
-    /// file is missing the panel falls back to a plain dark surface, which `AboutBackgroundView` draws.
+    /**
+     The clip that plays behind the panel.
+
+     `About/Resources/AboutBackground.mp4` is what ships, and this is how it was made from the clip
+     phranck supplied:
+
+     ```
+     ffmpeg -i <source> -an -map_metadata -1 \
+       -vf "crop=1040:1080,hue=s=0,gblur=sigma=8" \
+       -c:v hevc_videotoolbox -q:v 55 -tag:v hvc1 -movflags +faststart \
+       AboutBackground.mp4
+     ```
+
+     The crop is twice the window size, which is what a Retina display draws, so no pixel ships that
+     `videoGravity = .resizeAspectFill` would throw away and none is invented either. Where the window
+     size changes, that number changes with it. The grey and the blur are baked in rather than applied
+     as filters, because a filter on the layer runs for as long as the panel stands open and produces a
+     picture nobody can tell apart from this one. The sound goes because the player is muted, and the
+     metadata because none of it belongs in an app bundle.
+
+     A new clip, or a different blur on this one, wants `AboutMetrics.backgroundDimming` measured again
+     rather than kept. Where the file is missing altogether the panel falls back to a plain dark
+     surface, which `AboutBackgroundView` draws.
+
+     Where the clip came from and what its licence says is not recorded anywhere. If it needs a credit,
+     that credit goes into `components` above and shows up on the Acknowledgements page.
+     */
     static var backgroundClipURL: URL? {
         for fileExtension in backgroundClipExtensions {
             if let url = Bundle.main.url(forResource: backgroundClipName, withExtension: fileExtension) {

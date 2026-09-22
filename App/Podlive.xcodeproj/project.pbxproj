@@ -142,7 +142,6 @@
 		18629F9444499AF643D70418 /* LWScrollingLabel.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = "Player Views/LWScrollingLabel.m"; sourceTree = "<group>"; };
 		190F42B69FD67F5A855BE0E7 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = text; name = README.md; path = Podlive/Vendor/libextobjc/README.md; sourceTree = SOURCE_ROOT; };
 		19EE3FF56F08D3F1D8B698A3 /* LWPlayerAirPlayPopoverController.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LWPlayerAirPlayPopoverController.m; sourceTree = "<group>"; };
-		26F66E7E62A81E5B5B8885F4 /* README.md */ = {isa = PBXFileReference; includeInIndex = 1; path = README.md; sourceTree = "<group>"; };
 		27749F07BD7C7061326E6822 /* LWStatusItemController.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LWStatusItemController.m; sourceTree = "<group>"; };
 		2BD51CBA3679069442658882 /* AboutSectionHeading.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AboutSectionHeading.swift; sourceTree = "<group>"; };
 		3194CFC47C54951F93D82B5E /* AboutBackground.mp4 */ = {isa = PBXFileReference; includeInIndex = 1; path = AboutBackground.mp4; sourceTree = "<group>"; };
@@ -416,7 +415,6 @@
 			isa = PBXGroup;
 			children = (
 				3194CFC47C54951F93D82B5E /* AboutBackground.mp4 */,
-				26F66E7E62A81E5B5B8885F4 /* README.md */,
 			);
 			name = Resources;
 			path = Resources;
