@@ -25,9 +25,9 @@ enum AboutPage {
 struct AboutScene: View {
     let player: AVQueuePlayer?
 
-    /// Worked out from the window this scene is put into, because a nested corner follows from the one
-    /// it sits inside and macOS rounds a window differently from one release to the next.
-    let plateCornerRadius: CGFloat
+    /// The window this scene is put into. Held so that a drag anywhere on the panel can move it, and
+    /// so the plate's corner can be worked out from the window's own.
+    let window: NSWindow
 
     @State private var page: AboutPage = .story
 
@@ -44,7 +44,8 @@ struct AboutScene: View {
                     .padding(.horizontal, AboutMetrics.platePaddingHorizontal)
                     .padding(.vertical, AboutMetrics.platePaddingVertical)
                     .background(AboutPalette.plate,
-                                in: RoundedRectangle(cornerRadius: plateCornerRadius,
+                                in: RoundedRectangle(cornerRadius: WindowCorner.nestedRadius(of: window,
+                                                                                            inset: AboutMetrics.plateInset),
                                                      style: .continuous))
                     .padding(.leading, AboutMetrics.columnGap)
                     .padding(.trailing, AboutMetrics.plateInset)
@@ -60,7 +61,7 @@ struct AboutScene: View {
         // visibly low in its own window.
         .ignoresSafeArea()
         // The panel has no title bar to take hold of, so the whole of it is the handle.
-        .movesWindowOnDrag()
+        .movesWindowOnDrag(window)
     }
 }
 

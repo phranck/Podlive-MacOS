@@ -12,10 +12,12 @@ extension View {
      Apply to the `ScrollView` itself rather than to its content, because what is faded is the window
      onto the content and not the content itself.
 
-     The fade grows with the scroll rather than being switched on by it. At the top of a list the edge
-     is hard, which is what says there is nothing above; one point in, the fade is one point deep, and
-     by the time the length below is reached it is at its full depth. Nothing is animated, so nothing
-     can arrive late, and there is no moment where a fade appears all at once.
+     At the top of a list the edge is hard, which is what says there is nothing above. It reaches its
+     full depth within the first few points of scroll, so it is there as soon as the list moves whilst
+     still arriving rather than appearing.
+
+     Nothing here is animated. An animation on this is what made it arrive after the scroll rather than
+     with it, and the ramp below does the softening an animation was there for.
      */
     func fadingScrollEdges(length: CGFloat = AboutMetrics.scrollFadeLength) -> some View {
         modifier(FadingScrollEdges(length: length))
@@ -36,14 +38,28 @@ private struct FadingScrollEdges: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onScrollGeometryChange(for: ScrollFadeDepth.self) { geometry in
-                ScrollFadeDepth(above: min(max(geometry.visibleRect.minY, 0), length),
-                                below: min(max(geometry.contentSize.height - geometry.visibleRect.maxY, 0), length))
+                ScrollFadeDepth(above: FadingScrollEdges.depth(beyond: geometry.visibleRect.minY, length: length),
+                                below: FadingScrollEdges.depth(beyond: geometry.contentSize.height - geometry.visibleRect.maxY,
+                                                               length: length))
             } action: { _, newDepth in
                 depth = newDepth
             }
             .mask {
                 ScrollFadeMask(depth: depth)
             }
+    }
+}
+
+private extension FadingScrollEdges {
+    /// How far a list has to move before its edge is fully soft. Short, because the fade saying there
+    /// is more beyond the edge is wanted the moment the list moves, and a ramp over the fade's own
+    /// depth leaves it invisible for the first dozen points.
+    static let ramp: CGFloat = 6
+
+    static func depth(beyond hidden: CGFloat, length: CGFloat) -> CGFloat {
+        guard hidden > 0 else { return 0 }
+
+        return min(hidden / ramp, 1) * length
     }
 }
 
