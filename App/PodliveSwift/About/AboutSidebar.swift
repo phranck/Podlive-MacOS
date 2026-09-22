@@ -55,7 +55,6 @@ private struct AboutIdentityView: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .allowsWindowDrag()
     }
 }
 
@@ -92,7 +91,6 @@ private struct AboutProjectsView: View {
             .padding(.trailing, AboutMetrics.gapSmall)
             .frame(maxWidth: .infinity, alignment: .leading)
             .aboutContentShadow()
-            .allowsWindowDrag()
         }
         .scrollContentBackground(.hidden)
         .fadingScrollEdges()

@@ -45,11 +45,8 @@ enum AboutMetrics {
     static let platePaddingHorizontal: CGFloat = 26
     static let platePaddingVertical: CGFloat = 16
 
-    /// How far a scrolling view falls away at an edge that has more content beyond it.
+    /// How deep a scrolling view falls away at an edge, once it has been scrolled at least that far.
     static let scrollFadeLength: CGFloat = 24
-
-    /// Long enough that the fade appearing is not a flicker, short enough not to lag the scroll.
-    static let scrollFadeDuration: TimeInterval = 0.18
 
     // The plate's own corner is not a token, because it follows from the window's, which depends on
     // the version of macOS drawing it. `WindowCorner.nestedRadius(of:inset:)` works it out and

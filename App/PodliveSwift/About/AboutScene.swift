@@ -59,6 +59,8 @@ struct AboutScene: View {
         // Without this the content is held clear of a title bar that is not drawn, and the panel sits
         // visibly low in its own window.
         .ignoresSafeArea()
+        // The panel has no title bar to take hold of, so the whole of it is the handle.
+        .movesWindowOnDrag()
     }
 }
 

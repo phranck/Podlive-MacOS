@@ -17,7 +17,6 @@ struct AboutAcknowledgementsPage: View {
             .padding(.trailing, AboutMetrics.gapSmall)
             .frame(maxWidth: .infinity, alignment: .leading)
             .aboutContentShadow()
-            .allowsWindowDrag()
         }
         .scrollContentBackground(.hidden)
         .fadingScrollEdges()

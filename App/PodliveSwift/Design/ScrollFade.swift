@@ -12,70 +12,54 @@ extension View {
      Apply to the `ScrollView` itself rather than to its content, because what is faded is the window
      onto the content and not the content itself.
 
-     The fade appears only where there is something to scroll to. At the top of a list the top edge is
-     hard, which is what says there is nothing above; the moment it moves, the edge softens. A fade at
-     both ends at all times would say the opposite and would dim the first line for no reason.
+     The fade grows with the scroll rather than being switched on by it. At the top of a list the edge
+     is hard, which is what says there is nothing above; one point in, the fade is one point deep, and
+     by the time the length below is reached it is at its full depth. Nothing is animated, so nothing
+     can arrive late, and there is no moment where a fade appears all at once.
      */
     func fadingScrollEdges(length: CGFloat = AboutMetrics.scrollFadeLength) -> some View {
         modifier(FadingScrollEdges(length: length))
     }
 }
 
-/// Which edges of a scrolling view have content beyond them.
-private struct ScrollOverflow: Equatable {
-    let above: Bool
-    let below: Bool
-
-    init(_ geometry: ScrollGeometry) {
-        // A hair of slack, because a view scrolled to its end lands on the boundary rather than
-        // exactly at it and would otherwise flicker its fade on and off.
-        let slack: CGFloat = 1
-
-        above = geometry.visibleRect.minY > slack
-        below = geometry.visibleRect.maxY < geometry.contentSize.height - slack
-    }
+/// How deep the fade is at each edge, in points.
+private struct ScrollFadeDepth: Equatable {
+    var above: CGFloat = 0
+    var below: CGFloat = 0
 }
 
 private struct FadingScrollEdges: ViewModifier {
     let length: CGFloat
 
-    @State private var overflow = ScrollOverflow(above: false, below: false)
+    @State private var depth = ScrollFadeDepth()
 
     func body(content: Content) -> some View {
         content
-            .onScrollGeometryChange(for: ScrollOverflow.self) { geometry in
-                ScrollOverflow(geometry)
-            } action: { _, newOverflow in
-                overflow = newOverflow
+            .onScrollGeometryChange(for: ScrollFadeDepth.self) { geometry in
+                ScrollFadeDepth(above: min(max(geometry.visibleRect.minY, 0), length),
+                                below: min(max(geometry.contentSize.height - geometry.visibleRect.maxY, 0), length))
+            } action: { _, newDepth in
+                depth = newDepth
             }
             .mask {
-                ScrollFadeMask(length: length, overflow: overflow)
+                ScrollFadeMask(depth: depth)
             }
-            .animation(.easeOut(duration: AboutMetrics.scrollFadeDuration), value: overflow)
     }
 }
 
-/// Opaque through the middle and falling away at whichever end has more to show.
+/// Opaque through the middle and falling away at each end by however deep that end's fade has grown.
 private struct ScrollFadeMask: View {
-    let length: CGFloat
-    let overflow: ScrollOverflow
+    let depth: ScrollFadeDepth
 
     var body: some View {
         VStack(spacing: 0) {
             LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
-                .frame(height: overflow.above ? length : 0)
+                .frame(height: depth.above)
 
             Color.black
 
             LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
-                .frame(height: overflow.below ? length : 0)
+                .frame(height: depth.below)
         }
-    }
-}
-
-private extension ScrollOverflow {
-    init(above: Bool, below: Bool) {
-        self.above = above
-        self.below = below
     }
 }
