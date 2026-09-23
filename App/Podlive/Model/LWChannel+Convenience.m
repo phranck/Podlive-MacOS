@@ -1,6 +1,6 @@
 //
 //  Created by Frank Gregor on 21/04/2017.
-//  Copyright © 2017 cocoa:naut. All rights reserved.
+//  Copyright © 2017 LAYERED. All rights reserved.
 //
 
 #import "LWChannel+Convenience.h"

@@ -1,6 +1,6 @@
 //
 //  Created by Frank Gregor on 25.11.15.
-//  Copyright © 2015 cocoa:naut. All rights reserved.
+//  Copyright © 2015 LAYERED. All rights reserved.
 //
 
 @interface NSUserDefaults (Podlive)

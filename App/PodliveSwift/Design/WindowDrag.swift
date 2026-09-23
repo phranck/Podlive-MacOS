@@ -1,6 +1,6 @@
 //
 //  Created by Frank Gregor on 23.09.26.
-//  Copyright © 2026 cocoa:naut. All rights reserved.
+//  Copyright © 2026 LAYERED. All rights reserved.
 //
 
 import AppKit

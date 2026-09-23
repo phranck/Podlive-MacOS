@@ -1,6 +1,6 @@
 //
 //  Created by Frank Gregor on 25.12.14.
-//  Copyright (c) 2014 cocoa:naut. All rights reserved.
+//  Copyright (c) 2014 LAYERED. All rights reserved.
 //
 
 // MARK: - Tools

@@ -1,6 +1,6 @@
 //
 //  Created by Frank Gregor on 21/02/2017.
-//  Copyright © 2017 cocoa:naut. All rights reserved.
+//  Copyright © 2017 LAYERED. All rights reserved.
 //
 
 // How many podcasts may stand in a row at the very most. The window's greatest width follows from this

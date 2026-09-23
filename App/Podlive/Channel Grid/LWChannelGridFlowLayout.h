@@ -1,6 +1,6 @@
 //
 //  Created by Frank Gregor on 06/03/2017.
-//  Copyright © 2017 cocoa:naut. All rights reserved.
+//  Copyright © 2017 LAYERED. All rights reserved.
 //
 
 NS_ASSUME_NONNULL_BEGIN

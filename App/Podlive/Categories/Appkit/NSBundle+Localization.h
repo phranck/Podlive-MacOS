@@ -1,6 +1,6 @@
 //
 //  Created by Frank Gregor on 07.03.19.
-//  Copyright © 2019 cocoa:naut. All rights reserved.
+//  Copyright © 2019 LAYERED. All rights reserved.
 //
 
 #import <Foundation/Foundation.h>
