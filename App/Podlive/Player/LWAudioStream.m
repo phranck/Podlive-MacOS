@@ -61,9 +61,16 @@ static const float kSpectrumFloorInDecibels = -45.0;
 @property (nonatomic, assign) NSUInteger scheduledPackets;
 @property (nonatomic, assign) BOOL running;
 
-// A node carries one tap per bus, so installing a second one would replace the first rather than
-// join it. This is what says whether the one tap is standing.
+// A node carries one tap per bus, and installing a second one throws rather than replacing the
+// first. This is what says whether the one tap is standing.
 @property (nonatomic, assign) BOOL tapInstalled;
+
+// The tap is decided from two threads. The engine is built on the URL session's own queue, because
+// the session is made with a nil delegate queue and the stream's format is not known until the first
+// bytes arrive, and both handlers are set from the main thread whenever a window opens or a speaker
+// is chosen. Without this, both threads read the flag as clear, both install, and the second throws
+// an exception that AVFAudio does not catch.
+@property (nonatomic, strong) NSLock *tapLock;
 
 @property (nonatomic, assign) LWAudioStreamStatus status;
 @property (nonatomic, strong) NSMutableArray<NSNumber *> *bands;
@@ -83,6 +90,7 @@ static const float kSpectrumFloorInDecibels = -45.0;
     _url = url;
     _volume = 1.0;
     _status = LWAudioStreamStatusIdle;
+    _tapLock = NSLock.new;
     _bands = [NSMutableArray arrayWithCapacity:kSpectrumBandCount];
     for (NSUInteger index = 0; index < kSpectrumBandCount; index++) {
         [_bands addObject:@(0.0)];
@@ -159,13 +167,22 @@ static const float kSpectrumFloorInDecibels = -45.0;
     self.engine.mainMixerNode.outputVolume = (self.localOutputSilenced ? 0.0f : _volume);
 }
 
+// Both are stored under the tap's lock, because -updatePlaybackTap reads them to decide whether the
+// tap is wanted and runs on a different thread from whoever sets them.
+
 - (void)setSpectrumHandler:(void (^)(NSArray<NSNumber *> *))spectrumHandler {
+    [self.tapLock lock];
     _spectrumHandler = [spectrumHandler copy];
+    [self.tapLock unlock];
+
     [self updatePlaybackTap];
 }
 
 - (void)setAudioHandler:(void (^)(AVAudioPCMBuffer *))audioHandler {
+    [self.tapLock lock];
     _audioHandler = [audioHandler copy];
+    [self.tapLock unlock];
+
     [self updatePlaybackTap];
 }
 
@@ -437,6 +454,11 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
         self.streamID = NULL;
     }
 
+    // Under the same lock as the tap, because invalidating the session stops new delegate calls but
+    // not one already in flight, and that one may be building the engine and installing a tap on the
+    // node about to be released here.
+    [self.tapLock lock];
+
     if (self.playerNode.isPlaying) {
         [self.playerNode stop];
     }
@@ -446,6 +468,9 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
     [self.engine stop];
     self.engine = nil;
     self.playerNode = nil;
+
+    [self.tapLock unlock];
+
     self.converter = nil;
     self.streamFormat = nil;
     self.playbackFormat = nil;
@@ -464,20 +489,29 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
  Called whenever a handler is set as well as when the engine is built, because both handlers are set
  from outside at any moment: somebody opens the window whilst a podcast is running, or picks a
  speaker whilst it plays.
+
+ Under the lock from end to end, because the engine is built on the URL session's queue and the
+ handlers are set on the main thread. Deciding and acting have to be one step: two threads that each
+ read the flag as clear both install, and the second throws.
  */
 - (void)updatePlaybackTap {
+    [self.tapLock lock];
+
     if (!self.playerNode) {
+        [self.tapLock unlock];
         return;
     }
 
     let wanted = (self.spectrumHandler != nil || self.audioHandler != nil);
     if (wanted == self.tapInstalled) {
+        [self.tapLock unlock];
         return;
     }
 
     if (!wanted) {
         [self.playerNode removeTapOnBus:0];
         self.tapInstalled = NO;
+        [self.tapLock unlock];
         return;
     }
 
@@ -505,6 +539,7 @@ static void LWAudioStreamPacketsListener(void *clientData, UInt32 numberBytes, U
     }];
 
     self.tapInstalled = YES;
+    [self.tapLock unlock];
 }
 
 // MARK: - The spectrum

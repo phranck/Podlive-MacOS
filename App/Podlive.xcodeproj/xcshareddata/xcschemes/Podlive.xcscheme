@@ -37,6 +37,16 @@
          </BuildableReference>
       </MacroExpansion>
       <Testables>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "B6AA36690EB69A87BFDC9FF1"
+               BuildableName = "PodliveTests.xctest"
+               BlueprintName = "PodliveTests"
+               ReferencedContainer = "container:Podlive.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction
