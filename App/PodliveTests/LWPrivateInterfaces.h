@@ -1,0 +1,55 @@
+//
+//  LWPrivateInterfaces.h
+//  What the tests reach that the headers do not offer.
+//
+//  Copyright © 2026 LAYERED. All rights reserved.
+//
+
+#import <AVFoundation/AVFoundation.h>
+
+// The application reads these through its prefix header. The tests have none of
+// their own, so what they use is named here: `let` and `var` come from Macros.h.
+#import "Macros.h"
+
+#import "LWAudioStream.h"
+#import "LWAirPlayOutput.h"
+
+/**
+ Methods declared in the implementation files rather than in the headers.
+
+ Declaring them here rather than widening the real headers keeps the
+ application's interface the one its own code uses. Objective-C dispatches by
+ name, so the tests reach the methods that are there; nothing is exported and
+ nothing in the application changes to make a test possible.
+
+ Anything named here is also something a test can therefore break silently when
+ it is renamed, so each one says where it lives.
+ */
+
+/// `LWAudioStream.m`
+@interface LWAudioStream (Testing)
+
+/// Builds the engine, the player node and the converter from the stream's format.
+- (void)adoptStreamDescription:(AudioStreamBasicDescription)description;
+
+/// Installs or removes the one tap, according to whether a handler wants it.
+- (void)updatePlaybackTap;
+
+/// Whether the tap is standing.
+@property (nonatomic, assign) BOOL tapInstalled;
+
+/// The node the tap sits on, which is nil until the format is known.
+@property (nonatomic, strong) AVAudioPlayerNode *playerNode;
+
+@end
+
+/// `LWAirPlayOutput.m`
+@interface LWAirPlayOutput (Testing)
+
+/// Turns whatever the tap produced into what goes over the wire.
+- (nullable AVAudioPCMBuffer *)convertBuffer:(AVAudioPCMBuffer *)buffer;
+
+/// The loudest sample in a buffer, as a fraction of full scale.
++ (float)peakOfBuffer:(nullable AVAudioPCMBuffer *)buffer;
+
+@end
