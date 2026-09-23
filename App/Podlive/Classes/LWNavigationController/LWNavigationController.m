@@ -1,6 +1,6 @@
 //
 //  Created by Frank Gregor on 10.01.15.
-//  Copyright (c) 2015 cocoa:naut. All rights reserved.
+//  Copyright (c) 2015 LAYERED. All rights reserved.
 //
 //  Initial idea has been adapted from BFNavigationController, but with some improvements.
 //  @see: https://github.com/bfolder/BFNavigationController/blob/master/BFNavigationController/BFNavigationController.m

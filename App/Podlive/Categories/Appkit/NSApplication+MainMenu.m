@@ -1,6 +1,6 @@
 //
 //  Created by Frank Gregor on 04.12.17.
-//  Copyright © 2017 cocoa:naut. All rights reserved.
+//  Copyright © 2017 LAYERED. All rights reserved.
 //
 
 #import "NSApplication+MainMenu.h"
