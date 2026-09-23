@@ -34,13 +34,17 @@ static NSString *const kServerUrlKey     = @"ParseServerUrl";
 /**
  Which backend this build talks to.
 
- The build configuration decides, and nothing else does. A build somebody is developing against must
- not be able to reach the podcasts, the accounts and the installation records that people actually
- use, and a setting that can say otherwise is a setting that will, quietly, on the one machine where
+ The compiler decides, and nothing at runtime does. A build somebody is developing against must not
+ be able to reach the podcasts, the accounts and the installation records that people actually use,
+ and a setting that can say otherwise is a setting that will, quietly, on the one machine where
  nobody looks.
+
+ `PODLIVE_STAGING` is what lets an optimised build talk to staging, and `Scripts/install-staging-build.sh`
+ is the only thing that defines it. It is deliberately absent from the Xcode project, so a build made
+ from Xcode or from a release workflow cannot carry it however the configuration is chosen.
  */
 + (BOOL)isStaging {
-#if DEBUG
+#if DEBUG || PODLIVE_STAGING
     return YES;
 #else
     return NO;

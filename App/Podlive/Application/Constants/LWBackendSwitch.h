@@ -8,8 +8,11 @@ NS_ASSUME_NONNULL_BEGIN
 /**
  Everything that decides which backend the app talks to, and what it needs to talk to it.
 
- The build configuration decides which of the two it is. A Debug build talks to staging and anything
- that ships talks to production, and there is no setting anywhere that changes either.
+ The compiler decides which of the two it is, and there is no setting anywhere that changes either. A
+ Debug build talks to staging and anything that ships talks to production. An optimised build meant
+ for trying the app out is the third case, and `Scripts/install-staging-build.sh` makes it: it builds
+ the Release configuration with `PODLIVE_STAGING` defined, which points that one build at staging and
+ leaves everything else as it was.
 
  `Parse.plist` carries the credentials for both:
 

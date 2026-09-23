@@ -6,6 +6,8 @@
 #import "LWAirPlayBrowser.h"
 #import "LWAirPlayReceiver.h"
 
+#import <SystemConfiguration/SystemConfiguration.h>
+
 #import "PlayableAirplay.h"
 
 // Everything to do with the C library stops in this file. The rest of Podlive sees
@@ -27,20 +29,43 @@
 @end
 
 
-// Every name this machine answers to, lowercased. Read once: the lookup behind it asks the network
-// and this is consulted on every browse, of which there are several in the first seconds.
-static NSSet<NSString *> *LWNamesOfThisMachine(void) {
-    static NSSet *names;
-    static dispatch_once_t onceToken;
-    dispatch_once(&onceToken, ^{
-        let found = NSMutableSet.new;
-        for (NSString *name in NSHost.currentHost.names) {
-            [found addObject:name.lowercaseString];
-        }
-        names = [found copy];
-    });
+/**
+ The Bonjour name this machine publishes itself under, lowercased, or nil where the system has none.
 
-    return names;
+ Read from the configuration store, which answers from what the machine already knows about itself.
+ `NSHost.currentHost.names` answers the same question by resolving, and a resolve that goes
+ unanswered blocks for the full DNS timeout: measured at 30 seconds on a network here, on the main
+ thread, with the receiver list waiting behind it.
+
+ One name rather than a set, because a Bonjour browse reports Bonjour names and this is the one the
+ machine publishes to that same responder. The addresses a resolver would add cannot appear in a
+ browse result and so have nothing to be compared against.
+ */
+static NSString *LWBonjourNameOfThisMachine(void) {
+    let name = (NSString *)CFBridgingRelease(SCDynamicStoreCopyLocalHostName(NULL));
+
+    return name.lowercaseString;
+}
+
+
+/**
+ The bare Bonjour name inside a host a browse reported, lowercased.
+
+ A browse reports a fully qualified name with the root label on the end, so `kapella.local.` rather
+ than `kapella`, and the configuration store holds the bare name. Both ends are brought to the same
+ shape here so the comparison is between like and like.
+
+ @param host The host as the browse reported it.
+ @return Its first label, lowercased. A host carrying no dot is its own first label.
+ */
+static NSString *LWBonjourNameFromHost(NSString *host) {
+    let withoutRootLabel = ([host hasSuffix:@"."]
+                            ? [host substringToIndex:host.length - 1]
+                            : host);
+
+    let firstLabel = [withoutRootLabel componentsSeparatedByString:@"."].firstObject;
+
+    return ((NSString *)firstLabel).lowercaseString;
 }
 
 
@@ -175,20 +200,20 @@ static void LWAirPlayBrowserFoundReceivers(void *context, const PAReceiver *foun
  its own browse. Sending a podcast from here to here is not something anybody wants, and the list
  already carries this Mac as its first row, so it would be there twice under two different names.
 
- Matched on the host name, because that is what the machine publishes about itself and what the
+ Matched on the Bonjour name, because that is what the machine publishes about itself and what the
  browse reports back. The identifier would work too and is a hardware address, which is harder to
  compare and no more certain.
+
+ Where the system has no Bonjour name, nothing is taken out. This Mac cannot be advertising itself
+ under a name it does not have, so there is nothing in the browse to remove.
  */
 - (NSArray<LWAirPlayReceiver *> *)withoutThisMachine:(NSArray<LWAirPlayReceiver *> *)receivers {
-    let mine = LWNamesOfThisMachine();
+    let mine = LWBonjourNameOfThisMachine();
+    if (!mine) return receivers;
 
     return [receivers filteredArrayUsingPredicate:
             [NSPredicate predicateWithBlock:^BOOL(LWAirPlayReceiver *receiver, NSDictionary *bindings) {
-        let host = ([receiver.host hasSuffix:@"."]
-                    ? [receiver.host substringToIndex:receiver.host.length - 1]
-                    : receiver.host);
-
-        return ![mine containsObject:host.lowercaseString];
+        return ![LWBonjourNameFromHost(receiver.host) isEqualToString:mine];
     }]];
 }
 

@@ -11,9 +11,13 @@
 #import "NSFont+Podlive.h"
 #import "NSImage+Podlive.h"
 
-static const CGFloat kContentPadding = 10.0;
+static const CGFloat kContentPadding = 6.0;
 static const CGFloat kContentWidth = 340.0;
-static const CGFloat kRowHeight = 56.0;
+
+// Taller than the device picture it holds, so a row has room above and below the largest thing in
+// it. Below about 46 the picture meets the row's edge and the list reads as one block rather than as
+// a set of rows.
+static const CGFloat kRowHeight = 48.0;
 static const CGFloat kRowInset = 8.0;
 static const CGFloat kRowSpacing = 12.0;
 

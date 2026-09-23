@@ -32,6 +32,13 @@ static const AVAudioChannelCount kAirPlayChannelCount = PA_CHANNELS;
 // The session is opened and closed on one queue and written from the audio thread, so the pointer
 // itself needs guarding even though what it points at does not.
 @property (nonatomic, strong) NSLock *sessionLock;
+
+// What the last stretch of writing looked like, summed up rather than said per buffer, because there
+// are dozens of those a second and a line each would bury everything else.
+@property (nonatomic, assign) NSUInteger framesTaken;
+@property (nonatomic, assign) NSUInteger framesRefused;
+@property (nonatomic, assign) float peakSinceReport;
+@property (nonatomic, assign) NSTimeInterval lastReportedAt;
 @end
 
 @implementation LWAirPlayOutput
@@ -131,13 +138,25 @@ static const AVAudioChannelCount kAirPlayChannelCount = PA_CHANNELS;
     if (!session) return;
 
     let converted = [self convertBuffer:buffer];
-    if (!converted || converted.frameLength == 0) return;
+    if (!converted || converted.frameLength == 0) {
+        [self noteWriteOfFrames:0 taken:NO peak:0.0f];
+        return;
+    }
 
     let frames = converted.int16ChannelData;
-    if (!frames) return;
+    if (!frames) {
+        [self noteWriteOfFrames:0 taken:NO peak:0.0f];
+        return;
+    }
 
     // Interleaved, so every sample sits in the first channel's block.
-    if (!pa_session_write(session, frames[0], converted.frameLength) && !pa_session_is_running(session)) {
+    let taken = pa_session_write(session, frames[0], converted.frameLength);
+
+    [self noteWriteOfFrames:converted.frameLength
+                      taken:taken
+                       peak:[LWAirPlayOutput peakOfBuffer:converted]];
+
+    if (!taken && !pa_session_is_running(session)) {
         [self reportEnded];
     }
 }
@@ -172,6 +191,84 @@ static const AVAudioChannelCount kAirPlayChannelCount = PA_CHANNELS;
 }
 
 // MARK: - Private
+
+/**
+ Counts one write, and says every few seconds what the stretch since the last line looked like.
+
+ A speaker plays what it has been sent and reports PLAYING either way, so what a single line cannot
+ answer is whether the audio kept arriving. Seconds of frames against seconds of wall clock says
+ that: a sender fed in real time takes about as many seconds of audio as pass.
+
+ @param frameCount How many frames the write offered, or zero where the conversion produced none.
+ @param taken      Whether the sender took them.
+ @param peak       The loudest sample in them, as a fraction of full scale.
+ */
+- (void)noteWriteOfFrames:(AVAudioFrameCount)frameCount taken:(BOOL)taken peak:(float)peak {
+    // Often enough to see a stream dry up, seldom enough to stay readable.
+    static const NSTimeInterval kReportInterval = 5.0;
+
+    if (taken) {
+        self.framesTaken += frameCount;
+    }
+    else {
+        self.framesRefused += frameCount;
+    }
+
+    self.peakSinceReport = MAX(self.peakSinceReport, peak);
+
+    let now = NSDate.timeIntervalSinceReferenceDate;
+    if (self.lastReportedAt == 0.0) {
+        self.lastReportedAt = now;
+        return;
+    }
+
+    let elapsed = now - self.lastReportedAt;
+    if (elapsed < kReportInterval) return;
+
+    LWLogInfo(@"AirPlay '%@': %.1f s taken, %.1f s refused, over %.1f s, peak %.4f, session %@",
+              self.receiver.name,
+              (double)self.framesTaken / kAirPlaySampleRate,
+              (double)self.framesRefused / kAirPlaySampleRate,
+              elapsed,
+              self.peakSinceReport,
+              (self.isRunning ? @"running" : @"not running"));
+
+    self.framesTaken = 0;
+    self.framesRefused = 0;
+    self.peakSinceReport = 0.0f;
+    self.lastReportedAt = now;
+}
+
+/// The loudest sample in a buffer, as a fraction of full scale, whatever format it is carried in.
++ (float)peakOfBuffer:(nullable AVAudioPCMBuffer *)buffer {
+    if (!buffer || buffer.frameLength == 0) return 0.0f;
+
+    let channels = buffer.format.channelCount;
+    let frames = buffer.frameLength;
+    let blocks = (buffer.format.isInterleaved ? 1 : channels);
+    let samplesPerBlock = (buffer.format.isInterleaved ? frames * channels : frames);
+
+    float peak = 0.0f;
+
+    if (buffer.floatChannelData) {
+        for (AVAudioChannelCount block = 0; block < blocks; block++) {
+            let samples = buffer.floatChannelData[block];
+            for (AVAudioFrameCount index = 0; index < samplesPerBlock; index++) {
+                peak = MAX(peak, fabsf(samples[index]));
+            }
+        }
+    }
+    else if (buffer.int16ChannelData) {
+        for (AVAudioChannelCount block = 0; block < blocks; block++) {
+            let samples = buffer.int16ChannelData[block];
+            for (AVAudioFrameCount index = 0; index < samplesPerBlock; index++) {
+                peak = MAX(peak, fabsf((float)samples[index]) / (float)INT16_MAX);
+            }
+        }
+    }
+
+    return peak;
+}
 
 - (void)reportEnded {
     @weakify(self);

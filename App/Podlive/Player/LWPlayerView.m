@@ -36,22 +36,17 @@ static const CGFloat kSpectrumHeight = 30.0;
 /**
  Whether the player offers AirPlay at all.
 
- Off whilst the sender underneath still plays to one speaker at a time. A button that lists every
- speaker in the house and then holds none of them in step with the others promises something the
- audio cannot do yet, and a promise like that is worse than an absent button.
+ The button needs `com.apple.security.network.server` in `Podlive.entitlements` whilst this is YES,
+ and without it AirPlay cannot start at all: the sender binds its own timing and control sockets
+ before it sends the RTSP SETUP, the sandbox refuses that bind with EPERM, and `raop_sender.cpp`
+ gives up on a port of zero. The two belong together in both directions, because App Review reads an
+ entitlement with no matching functionality as a breach of guideline 2.4.5(i).
 
- Nothing else has to change with it. The button is not built, the row closes up behind it, and the
- list that would ask for local network access is never opened, so no permission is requested for a
- feature nobody can see.
-
- One thing does have to change with it. Switching this on again means putting
- `com.apple.security.network.server` back into `Podlive.entitlements`, and without it AirPlay cannot
- start at all: the sender binds its own timing and control sockets before it sends the RTSP SETUP, the
- sandbox refuses that bind with EPERM, and `raop_sender.cpp` gives up on a port of zero. The
- entitlement came out for build 213, because App Review reads an entitlement with no matching
- functionality as a breach of guideline 2.4.5(i), and in this build there is none.
+ Set to NO, the button is not built, the row closes up behind it, and the list that would ask for
+ local network access is never opened, so no permission is requested for a feature nobody can see.
+ Nothing else has to change with it.
  */
-static const BOOL kPlayerOffersAirPlay = NO;
+static const BOOL kPlayerOffersAirPlay = YES;
 
 
 @interface LWPlayerView ()
