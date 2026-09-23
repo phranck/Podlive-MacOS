@@ -336,6 +336,12 @@ LW_SINGLETON(sharedInstance)
 - (void)startChannel:(LWChannel *)channel {
     [self.stream stop];
 
+    // The speaker is holding a couple of seconds of the podcast that just stopped, and it would send
+    // that out whilst the new one is still connecting. Worse than the delay, a source that has
+    // stopped leaves the sender's buffer repeatedly almost empty, so it alternates between the
+    // little that is left and silence, which is heard as crackle rather than as an ending.
+    [self.airPlayOutput discardHeldAudio];
+
     self.currentChannel = channel;
     self.status = LWPlayerStatusWaiting;
 

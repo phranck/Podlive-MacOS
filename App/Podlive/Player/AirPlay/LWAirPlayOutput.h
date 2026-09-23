@@ -75,6 +75,21 @@ typedef NS_ERROR_ENUM(LWAirPlayOutputErrorDomain, LWAirPlayOutputError) {
  */
 - (void)writeBuffer:(AVAudioPCMBuffer *)buffer;
 
+/**
+ Throws away the audio the speaker has been handed and has not played.
+
+ For a change of podcast, where the previous one is holding a couple of seconds that would otherwise
+ go out whilst the new one is still connecting. It also stops the crackle that a source trickling to
+ a stop produces, because the session then sends silence rather than alternating between the last
+ few frames and nothing.
+
+ The session stays up, so the speaker is not paired again. What it cannot take back is what already
+ reached the speaker, so the cut is heard a second or two later.
+
+ @return How many frames were thrown away, which is nought when no speaker is chosen.
+ */
+- (NSUInteger)discardHeldAudio;
+
 /// Ends the session. Calling it twice changes nothing, and releasing the output does it anyway.
 - (void)close;
 
