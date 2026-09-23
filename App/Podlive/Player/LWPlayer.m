@@ -268,6 +268,12 @@ LW_SINGLETON(sharedInstance)
         self.stream.audioHandler = nil;
         self.stream.localOutputSilenced = NO;
     }
+
+    // Whether there is a stream to route at all is the thing that is easy to miss: the destination
+    // is chosen against the player, and the stream is made afresh for each podcast.
+    LWLogInfo(@"the audio now goes to %@, with %@",
+              (output ? self.airPlayReceiver.name : @"this Mac"),
+              (self.stream ? @"a stream to route" : @"no stream yet"));
 }
 
 - (void)adoptAirPlayDestination {
