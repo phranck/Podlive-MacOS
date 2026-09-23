@@ -161,6 +161,25 @@ static const AVAudioChannelCount kAirPlayChannelCount = PA_CHANNELS;
     }
 }
 
+- (NSUInteger)discardHeldAudio {
+    [self.sessionLock lock];
+    let session = self.session;
+    [self.sessionLock unlock];
+
+    if (!session) return 0;
+
+    // The converter is left alone. It keeps what it has not emitted yet between calls, which after a
+    // change of podcast is about seven milliseconds belonging to the one that stopped, and clearing
+    // it from here would mean writing a pointer the audio thread reads. It replaces itself anyway as
+    // soon as the new stream arrives in a different format.
+    let frames = pa_session_discard_held_audio(session);
+
+    LWLogInfo(@"AirPlay '%@': dropped %.2f s the speaker had not played yet",
+              self.receiver.name, (double)frames / kAirPlaySampleRate);
+
+    return frames;
+}
+
 - (nullable AVAudioPCMBuffer *)convertBuffer:(AVAudioPCMBuffer *)buffer {
     if (!self.converter || ![self.converter.inputFormat isEqual:buffer.format]) {
         self.converter = [[AVAudioConverter alloc] initFromFormat:buffer.format toFormat:self.airPlayFormat];
