@@ -39,6 +39,10 @@ static const AVAudioChannelCount kAirPlayChannelCount = PA_CHANNELS;
 @property (nonatomic, assign) NSUInteger framesRefused;
 @property (nonatomic, assign) float peakSinceReport;
 @property (nonatomic, assign) NSTimeInterval lastReportedAt;
+
+// The session counts the silence it has invented from when it opened, so what happened in the last
+// stretch is the difference between two readings.
+@property (nonatomic, assign) double inventedAtLastReport;
 @end
 
 @implementation LWAirPlayOutput
@@ -244,10 +248,23 @@ static const AVAudioChannelCount kAirPlayChannelCount = PA_CHANNELS;
     let elapsed = now - self.lastReportedAt;
     if (elapsed < kReportInterval) return;
 
-    LWLogInfo(@"AirPlay '%@': %.1f s taken, %.1f s refused, over %.1f s, peak %.4f, session %@",
+    // What the speaker had to be given because nothing arrived in time. Taken as
+    // a difference, because the session counts from when it opened and what
+    // matters is this stretch. A hole in the audio is heard as crackle and gets
+    // blamed on the speaker, so it belongs on the same line as the rest.
+    [self.sessionLock lock];
+    let session = self.session;
+    [self.sessionLock unlock];
+
+    let invented = pa_session_invented_seconds(session);
+    let inventedHere = invented - self.inventedAtLastReport;
+    self.inventedAtLastReport = invented;
+
+    LWLogInfo(@"AirPlay '%@': %.1f s taken, %.1f s refused, %.2f s invented, over %.1f s, peak %.4f, session %@",
               self.receiver.name,
               (double)self.framesTaken / kAirPlaySampleRate,
               (double)self.framesRefused / kAirPlaySampleRate,
+              inventedHere,
               elapsed,
               self.peakSinceReport,
               (self.isRunning ? @"running" : @"not running"));
