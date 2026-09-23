@@ -43,6 +43,13 @@ static const CGFloat kSpectrumHeight = 30.0;
  Nothing else has to change with it. The button is not built, the row closes up behind it, and the
  list that would ask for local network access is never opened, so no permission is requested for a
  feature nobody can see.
+
+ One thing does have to change with it. Switching this on again means putting
+ `com.apple.security.network.server` back into `Podlive.entitlements`, and without it AirPlay cannot
+ start at all: the sender binds its own timing and control sockets before it sends the RTSP SETUP, the
+ sandbox refuses that bind with EPERM, and `raop_sender.cpp` gives up on a port of zero. The
+ entitlement came out for build 213, because App Review reads an entitlement with no matching
+ functionality as a breach of guideline 2.4.5(i), and in this build there is none.
  */
 static const BOOL kPlayerOffersAirPlay = NO;
 
