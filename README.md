@@ -57,6 +57,8 @@ The Parse SDK arrives as a Swift package, which Xcode resolves on its own the fi
 ## License
 This software is published under the [MIT License](http://woodbytes.mit-license.org).
 
+Podlive ships other people's code as well, and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) names every piece of it with its holder and its licence. The app ships that same file and reads it for the Acknowledgements page of its About panel, so the two cannot disagree.
+
 ## Documentations
 
 * [Parse macOS Guide](http://parseplatform.github.io/docs/macos/guide/)
