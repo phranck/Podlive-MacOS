@@ -260,31 +260,39 @@ static const AVAudioChannelCount kAirPlayChannelCount = PA_CHANNELS;
     let elapsed = now - self.lastReportedAt;
     if (elapsed < kReportInterval) return;
 
-    // What the speaker had to be given because nothing arrived in time. Taken as
-    // a difference, because the session counts from when it opened and what
-    // matters is this stretch. A hole in the audio is heard as crackle and gets
-    // blamed on the speaker, so it belongs on the same line as the rest.
-    [self.sessionLock lock];
-    let session = self.session;
-    [self.sessionLock unlock];
-
-    let invented = pa_session_invented_seconds(session);
-    let inventedHere = invented - self.inventedAtLastReport;
-    self.inventedAtLastReport = invented;
-
-    LWLogInfo(@"AirPlay '%@': %.1f s taken, %.1f s refused, %.2f s invented, over %.1f s, peak %.4f, session %@",
-              self.receiver.name,
-              (double)self.framesTaken / kAirPlaySampleRate,
-              (double)self.framesRefused / kAirPlaySampleRate,
-              inventedHere,
-              elapsed,
-              self.peakSinceReport,
-              (self.isRunning ? @"running" : @"not running"));
+    let secondsTaken = (double)self.framesTaken / kAirPlaySampleRate;
+    let secondsRefused = (double)self.framesRefused / kAirPlaySampleRate;
+    let loudest = self.peakSinceReport;
+    let name = self.receiver.name;
 
     self.framesTaken = 0;
     self.framesRefused = 0;
     self.peakSinceReport = 0.0f;
     self.lastReportedAt = now;
+
+    // On the session's own queue, which is where closing runs. Taking the pointer under the lock
+    // and then calling through it once the lock is released protects nothing: closing nils the
+    // property under that same lock and releases the session afterwards, so a pointer that was
+    // alive when it was read can be dead by the time it is used. The queue is serial, so a read
+    // placed on it either happens before the close or does not happen at all.
+    @weakify(self);
+    dispatch_async(self.sessionQueue, ^{
+        @strongify(self);
+        if (!self) return;
+
+        // What the speaker had to be given because nothing arrived in time. Taken as a difference,
+        // because the session counts from when it opened and what matters is this stretch. A hole
+        // in the audio is heard as crackle and gets blamed on the speaker, so it belongs on the
+        // same line as the rest.
+        let invented = pa_session_invented_seconds(self.session);
+        let inventedHere = invented - self.inventedAtLastReport;
+        self.inventedAtLastReport = invented;
+
+        LWLogInfo(@"AirPlay '%@': %.1f s taken, %.1f s refused, %.2f s invented, over %.1f s, "
+                   "peak %.4f, session %@",
+                  name, secondsTaken, secondsRefused, inventedHere, elapsed, loudest,
+                  (self.session ? @"running" : @"not running"));
+    });
 }
 
 /// The loudest sample in a buffer, as a fraction of full scale, whatever format it is carried in.
