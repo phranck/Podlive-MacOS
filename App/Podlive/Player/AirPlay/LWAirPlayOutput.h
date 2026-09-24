@@ -51,7 +51,13 @@ typedef NS_ERROR_ENUM(LWAirPlayOutputErrorDomain, LWAirPlayOutputError) {
 /// Whether the speaker is still taking audio.
 @property (nonatomic, readonly, getter=isRunning) BOOL running;
 
-/// The speaker's own volume, from 0 to 1. It moves the speaker's control rather than the samples.
+/**
+ The speaker's own volume, from 0 to 1. It moves the speaker's control rather than the samples.
+
+ Read as an amplitude, which is how the local mixer reads it, so a position means the same
+ attenuation whichever way the audio goes. Below -30 dB, which is a volume of about 0.03, the
+ protocol carries nothing but silence and the speaker is muted.
+ */
 @property (nonatomic, assign) float volume;
 
 /// Called on the main thread when the speaker ends the session by itself, so the player can come home.

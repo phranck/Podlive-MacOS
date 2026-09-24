@@ -15,6 +15,11 @@ NSErrorDomain const LWAirPlayOutputErrorDomain = @"com.cocoanaut.Podlive.AirPlay
 static const double kAirPlaySampleRate = PA_SAMPLE_RATE;
 static const AVAudioChannelCount kAirPlayChannelCount = PA_CHANNELS;
 
+// The quietest attenuation the session carries. Its fraction runs linearly from this to nothing at
+// all, and nought means muted rather than one step quieter, so there is nothing below this but
+// silence.
+static const float kAirPlayQuietestDecibels = -30.0f;
+
 @interface LWAirPlayOutput ()
 @property (nonatomic, readwrite) LWAirPlayReceiver *receiver;
 @property (nonatomic, copy) NSString *senderName;
@@ -82,8 +87,30 @@ static const AVAudioChannelCount kAirPlayChannelCount = PA_CHANNELS;
     _volume = MIN(MAX(volume, 0.0f), 1.0f);
 
     [self.sessionLock lock];
-    pa_session_set_volume(self.session, _volume);
+    pa_session_set_volume(self.session, [LWAirPlayOutput sessionVolumeForVolume:_volume]);
     [self.sessionLock unlock];
+}
+
+/**
+ What the session is handed for a volume, so one slider position means one attenuation everywhere.
+
+ The local mixer takes the volume as an amplitude, where 0.3 is an attenuation of 10.5 dB. The
+ session takes a fraction of its own range, which runs linearly in decibels from -30 to 0, so the
+ same 0.3 passed on unchanged would be 21 dB and the level would jump whenever the destination
+ changed. Reading the volume as an amplitude and handing over the fraction that carries those same
+ decibels settles it. The two destinations are still not equally loud, because the speakers differ.
+
+ @param volume The volume, from 0 for silence to 1 for full, already in range.
+ @return The fraction `pa_session_set_volume` takes. Nought is silence, which the session sends as
+         muted, and so is anything quieter than -30 dB, which the protocol has no room for.
+ */
++ (float)sessionVolumeForVolume:(float)volume {
+    if (volume <= 0.0f) return 0.0f;
+
+    let decibels = 20.0f * log10f(MIN(volume, 1.0f));
+    if (decibels <= kAirPlayQuietestDecibels) return 0.0f;
+
+    return (decibels - kAirPlayQuietestDecibels) / fabsf(kAirPlayQuietestDecibels);
 }
 
 // MARK: - The session
@@ -105,7 +132,7 @@ static const AVAudioChannelCount kAirPlayChannelCount = PA_CHANNELS;
             self.session = session;
             [self.sessionLock unlock];
 
-            pa_session_set_volume(session, self.volume);
+            pa_session_set_volume(session, [LWAirPlayOutput sessionVolumeForVolume:self.volume]);
         }
 
         let error = session ? nil : [LWAirPlayOutput errorForResult:result];

@@ -198,6 +198,49 @@
 
 // MARK: - The volume a caller sets
 
+/**
+ What the speaker is attenuated by for a fraction handed to the session.
+
+ The session's own mapping, read from `Session.setVolume` in PlayableAirplay: the
+ fraction runs linearly over the decibels RAOP carries, and nought is muted rather
+ than the quietest step. Repeated here because the test asks what the speaker
+ hears, and the sender is the only thing that knows it.
+ */
+- (double)decibelsAtTheSpeakerForSessionVolume:(float)sessionVolume {
+    return sessionVolume <= 0 ? -144.0 : sessionVolume * 30.0 - 30.0;
+}
+
+- (void)testOneVolumeMeansOneAttenuationWhicheverWayTheAudioGoes {
+    // The local mixer takes the volume as an amplitude, so what the speaker is
+    // attenuated by has to be what that amplitude is worth in decibels. Passed on
+    // unchanged, 0.3 was 21 dB over AirPlay against 10.5 dB locally, and the level
+    // moved whenever somebody switched destination.
+    for (NSNumber *position in @[ @1.0f, @0.7f, @0.5f, @0.3f, @0.1f, @0.05f ]) {
+        let volume = position.floatValue;
+        let sessionVolume = [LWAirPlayOutput sessionVolumeForVolume:volume];
+
+        XCTAssertEqualWithAccuracy([self decibelsAtTheSpeakerForSessionVolume:sessionVolume],
+                                   20.0 * log10(volume),
+                                   0.01,
+                                   @"the volume %.2f does not carry its own attenuation", volume);
+    }
+}
+
+- (void)testFullVolumeIsNotAttenuatedAtAll {
+    XCTAssertEqualWithAccuracy([LWAirPlayOutput sessionVolumeForVolume:1.0f], 1.0f, 0.0001f);
+}
+
+- (void)testAVolumeOfNoughtAsksForSilence {
+    XCTAssertEqual([LWAirPlayOutput sessionVolumeForVolume:0.0f], 0.0f);
+}
+
+- (void)testAnythingQuieterThanTheProtocolCarriesArrivesAsSilence {
+    // -30 dB is the bottom of the session's range, which is a volume of about
+    // 0.0316. Below that there is nothing to send but silence.
+    XCTAssertEqual([LWAirPlayOutput sessionVolumeForVolume:0.02f], 0.0f);
+    XCTAssertGreaterThan([LWAirPlayOutput sessionVolumeForVolume:0.04f], 0.0f);
+}
+
 - (void)testTheVolumeIsBroughtIntoRangeRatherThanPassedOn {
     self.output.volume = 2.5f;
     XCTAssertEqual(self.output.volume, 1.0f);
