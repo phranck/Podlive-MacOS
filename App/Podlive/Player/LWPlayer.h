@@ -1,9 +1,10 @@
 //
 //  Created by Frank Gregor on 24/03/2017.
-//  Copyright © 2017 cocoa:naut. All rights reserved.
+//  Copyright © 2017 LAYERED. All rights reserved.
 //
 
 
+@class LWAirPlayReceiver;
 @class LWChannel;
 
 typedef NS_ENUM(NSInteger, LWPlayerStatus) {
@@ -53,6 +54,27 @@ typedef NS_ENUM(NSInteger, LWPlayerStatus) {
  @param token What -addSpectrumWatcher: handed back.
  */
 - (void)removeSpectrumWatcher:(nonnull id)token;
+
+/**
+ The AirPlay speaker the audio is going to, or nil whilst it stays on this Mac.
+
+ It survives a pause and a change of podcast, because it is where somebody is listening rather than
+ something about the podcast. It is given up only when they choose the Mac again or the speaker ends
+ the session itself.
+ */
+@property (nullable, nonatomic, readonly) LWAirPlayReceiver *airPlayReceiver;
+
+/**
+ Sends the audio to an AirPlay speaker, or brings it back to this Mac.
+
+ Pairing with a speaker takes a couple of seconds, so the handler is what says whether it worked. A
+ speaker that refuses leaves everything as it was, sounding on the Mac.
+
+ @param receiver The speaker to play to, or nil for this Mac.
+ @param handler  Called on the main thread with nil once the audio has moved, or with what went wrong.
+ */
+- (void)playToAirPlayReceiver:(nullable LWAirPlayReceiver *)receiver
+            completionHandler:(nullable void (^)(NSError *_Nullable error))handler;
 
 - (void)play;
 - (void)resume;

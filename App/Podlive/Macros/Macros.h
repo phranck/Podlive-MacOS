@@ -1,6 +1,6 @@
 //
 //  Created by Frank Gregor on 25.12.14.
-//  Copyright (c) 2014 cocoa:naut. All rights reserved.
+//  Copyright (c) 2014 LAYERED. All rights reserved.
 //
 
 #ifndef Podlive_Macros_h
@@ -8,24 +8,56 @@
 
 #import <Foundation/Foundation.h>
 #import <Availability.h>
+#import <os/log.h>
 
 // MARK: - Console Logging
 
-// paste this: CONFIGURATION_$(CONFIGURATION)
-// over      : "Apple LLVM - Preprocessing" section on project "Build Settings"
+/**
+ Where Podlive's own lines go, in every configuration.
+
+     log stream --predicate 'subsystem == "com.cocoanaut.Podlive"'
+
+ A release build says nothing under `NSLog`, so looking into a fault on a running installation meant
+ building a second copy and asking somebody to swap to it. `os_log` stays in the build, costs nothing
+ until somebody asks for it, and can be filtered by subsystem instead of printing everything the
+ process ever said.
+ */
+#define LWLogSubsystem "com.cocoanaut.Podlive"
+
+/// The file name alone, because a full path pushes the message off the side of the line.
+#define LWLogFileName ((strrchr(__FILE__, '/') ? : __FILE__ - 1) + 1)
+
+NS_INLINE os_log_t LWLogHandle(void) {
+    static os_log_t handle;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        handle = os_log_create(LWLogSubsystem, "app");
+    });
+
+    return handle;
+}
+
+// Marked public, because os_log redacts a dynamic string as <private> by default and a log of
+// <private> answers nothing. Nothing that identifies a person or carries a credential is written
+// through these, which is what makes that safe.
+#define LWLog(aParam, ...) \
+    os_log(LWLogHandle(), "%{public}s(%d): %{public}@", LWLogFileName, __LINE__, [NSString stringWithFormat:aParam, ##__VA_ARGS__])
+
+#define LWLogInfo(aParam, ...) \
+    os_log_info(LWLogHandle(), "%{public}s(%d): %{public}@", LWLogFileName, __LINE__, [NSString stringWithFormat:aParam, ##__VA_ARGS__])
+
+#define LWLogError(aParam, ...) \
+    os_log_error(LWLogHandle(), "%{public}s(%d): %{public}@", LWLogFileName, __LINE__, [NSString stringWithFormat:aParam, ##__VA_ARGS__])
+
+// Probes for reading a layout whilst working on one, which is a thing done in Xcode and nowhere
+// else. They stay out of anything that ships.
 #if defined (CONFIGURATION_Debug)
-    #define LWLog(aParam, ...)         NSLog(@"%s(%d): " aParam, ((strrchr(__FILE__, '/') ? : __FILE__- 1) + 1), __LINE__, ##__VA_ARGS__)
-    #define LWLogInfo(aParam, ...)     LWLog(@"[INFO] %@", [NSString stringWithFormat:aParam, ##__VA_ARGS__])
-    #define LWLogError(aParam, ...)    LWLog(@"[ERROR] %@", [NSString stringWithFormat:aParam, ##__VA_ARGS__])
     #define LWLogRect(aRect)           LWLog(@"[%s] x: %f, y: %f, width: %f, height: %f", #aRect, aRect.origin.x, aRect.origin.y, aRect.size.width, aRect.size.height)
     #define LWLogSize(aSize)           LWLog(@"[%s] width: %f, height: %f", #aSize, aSize.width, aSize.height)
     #define LWLogRange(aRange)         LWLog(@"[%s] location: %lu; length: %lu", #aRange, aRange.location, aRange.length)
     #define LWLogPoint(aPoint)         LWLog(@"[%s] x: %fu; y: %fu", #aPoint, aPoint.x, aPoint.y)
     #define LWBoolToString(boolValue)  LWLog(@"[%s] %@", #boolValue, (boolValue ? @"YES" : @"NO"))
 #else
-    #define LWLog(xx, ...)             ((void)0)
-    #define LWLogInfo(aParam, ...)     ((void)0)
-    #define LWLogError(aParam, ...)    ((void)0)
     #define LWLogRect(aRect)           ((void)0)
     #define LWLogSize(aSize)           ((void)0)
     #define LWLogRange(aRange)         ((void)0)

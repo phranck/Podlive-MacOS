@@ -1,6 +1,6 @@
 //
 //  Created by Frank Gregor on 18/09/2026.
-//  Copyright © 2026 cocoa:naut. All rights reserved.
+//  Copyright © 2026 LAYERED. All rights reserved.
 //
 
 #import "LWStatusMenuRow.h"
@@ -194,7 +194,7 @@ static const CGFloat kSecondaryOnSelectionAlpha = 0.8;
 
     // A template image tinted by the view rather than a symbol drawn in a colour, so the mark follows
     // the appearance the panel is drawn in without being built again.
-    let listenerSymbol = [NSImage imageWithSystemSymbolName:@"hifispeaker.2"
+    let listenerSymbol = [NSImage imageWithSystemSymbolName:kLWListenersSymbolName
                                    accessibilityDescription:NSLocalizedString(@"Listeners", @"Player symbol")];
     let symbolView = NSImageView.new;
     symbolView.translatesAutoresizingMaskIntoConstraints = NO;

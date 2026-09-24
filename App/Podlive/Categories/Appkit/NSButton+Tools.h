@@ -1,6 +1,6 @@
 //
 //  Created by Frank Gregor on 26/02/2017.
-//  Copyright © 2017 cocoa:naut. All rights reserved.
+//  Copyright © 2017 LAYERED. All rights reserved.
 //
 
 typedef void (^LWButtonActionhandler)(NSButton *actionButton);

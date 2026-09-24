@@ -1,6 +1,6 @@
 //
 //  Created by Frank Gregor on 13/06/2017.
-//  Copyright © 2017 cocoa:naut. All rights reserved.
+//  Copyright © 2017 LAYERED. All rights reserved.
 //
 
 #import "LWPlayerImageView.h"
@@ -87,12 +87,12 @@ static const CGFloat kSymbolInset = 2.0;
             return nil;
 
         case LWPlayerImageTypeTimer:
-            symbolName = @"clock";
+            symbolName = kLWPlayingTimeSymbolName;
             description = NSLocalizedString(@"Playing time", @"Player symbol");
             break;
 
         case LWPlayerImageTypeListener:
-            symbolName = @"hifispeaker.2";
+            symbolName = kLWListenersSymbolName;
             description = NSLocalizedString(@"Listeners", @"Player symbol");
             break;
     }

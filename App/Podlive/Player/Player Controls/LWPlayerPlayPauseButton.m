@@ -1,6 +1,6 @@
 //
 //  Created by Frank Gregor on 28/03/2017.
-//  Copyright © 2017 cocoa:naut. All rights reserved.
+//  Copyright © 2017 LAYERED. All rights reserved.
 //
 
 #import "LWPlayerPlayPauseButton.h"
@@ -18,7 +18,7 @@
 - (void)drawRect:(NSRect)dirtyRect {
     let playing = (self.state == NSControlStateValueOn);
 
-    [self drawSymbolNamed:(playing ? @"pause.circle" : @"play.circle")
+    [self drawSymbolNamed:(playing ? @"pause.circle.fill" : @"play.circle.fill")
               description:(playing
                            ? NSLocalizedString(@"Pause", @"Player button")
                            : NSLocalizedString(@"Play", @"Player button"))];

@@ -1,6 +1,6 @@
 //
 //  Created by Frank Gregor on 15/03/2017.
-//  Copyright © 2017 cocoa:naut. All rights reserved.
+//  Copyright © 2017 LAYERED. All rights reserved.
 //
 
 #import "LWPlayerView.h"
@@ -10,6 +10,7 @@
 #import "LWPlayerPlayPauseButton.h"
 #import "LWPlayerStopButton.h"
 #import "LWPlayerVolumeControl.h"
+#import "LWPlayerAirPlayControl.h"
 #import "LWPlayerImageView.h"
 #import "LWPlayerTint.h"
 #import "LWScrollingLabel.h"
@@ -32,6 +33,21 @@ static const CGFloat kTintWashOpacity = 0.44;
 // edge it used to fill, and no longer tied to either, so the row of bars reads as a thing of its own.
 static const CGFloat kSpectrumHeight = 30.0;
 
+/**
+ Whether the player offers AirPlay at all.
+
+ The button needs `com.apple.security.network.server` in `Podlive.entitlements` whilst this is YES,
+ and without it AirPlay cannot start at all: the sender binds its own timing and control sockets
+ before it sends the RTSP SETUP, the sandbox refuses that bind with EPERM, and `raop_sender.cpp`
+ gives up on a port of zero. The two belong together in both directions, because App Review reads an
+ entitlement with no matching functionality as a breach of guideline 2.4.5(i).
+
+ Set to NO, the button is not built, the row closes up behind it, and the list that would ask for
+ local network access is never opened, so no permission is requested for a feature nobody can see.
+ Nothing else has to change with it.
+ */
+static const BOOL kPlayerOffersAirPlay = YES;
+
 
 @interface LWPlayerView ()
 @property (nonatomic) NSView *contentContainer;
@@ -43,6 +59,7 @@ static const CGFloat kSpectrumHeight = 30.0;
 @property (nonatomic) NSTextField *timeTextField;
 @property (nonatomic) LWPlayerPlayPauseButton *playPauseButton;
 @property (nonatomic) LWPlayerVolumeControl *volumeControl;
+@property (nonatomic) LWPlayerAirPlayControl *airPlayControl;
 @property (nonatomic) NSView *tintWash;
 
 // One of the two is in force at any moment: the title ends at the analyser whilst it is shown, and at
@@ -231,6 +248,12 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
     _volumeControl.borderWidth = 2.0;
     [self.contentContainer addSubview:_volumeControl];
 
+    if (kPlayerOffersAirPlay) {
+        _airPlayControl = [LWPlayerAirPlayControl buttonWithSize:NSMakeSize(32.0, 32.0) actionHandler:nil];
+        _airPlayControl.borderWidth = 2.0;
+        [self.contentContainer addSubview:_airPlayControl];
+    }
+
 
     _titleLabel = LWScrollingLabel.new;
     _titleLabel.font = [NSFont fontWithName:NSFont.podliveMediumFontName size:18.0];
@@ -278,7 +301,15 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
 }
 
 - (void)setupConstraints {
-    [NSLayoutConstraint activateConstraints:@[
+    // The row ends at the AirPlay button where there is one, and at the volume control where there is
+    // not, so nothing is left standing in a gap the button used to fill.
+    let volumeEndsTheRow = (self.airPlayControl
+                            ? [self.volumeControl.rightAnchor constraintEqualToAnchor:self.airPlayControl.leftAnchor
+                                                                             constant:-kInnerEdgeMargin]
+                            : [self.volumeControl.rightAnchor constraintEqualToAnchor:self.volumeControl.superview.rightAnchor
+                                                                             constant:-kOuterEdgeMargin]);
+
+    let constraints = [NSMutableArray<NSLayoutConstraint *> arrayWithArray:@[
         // Inset by the same amount on three sides, which leaves the round cover art concentric with
         // the rounded end of the bar and an even gap between the two.
         [self.coverart.topAnchor constraintEqualToAnchor:self.coverart.superview.topAnchor constant:kPlayerCoverartMargin],
@@ -287,7 +318,7 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
         [self.coverart.widthAnchor constraintEqualToAnchor:self.coverart.heightAnchor],
 
         [self.volumeControl.centerYAnchor constraintEqualToAnchor:self.stopButton.superview.centerYAnchor],
-        [self.volumeControl.rightAnchor constraintEqualToAnchor:self.volumeControl.superview.rightAnchor constant:-kOuterEdgeMargin],
+        volumeEndsTheRow,
         [self.volumeControl.widthAnchor constraintEqualToConstant:self.volumeControl.buttonSize.width],
         [self.volumeControl.heightAnchor constraintEqualToAnchor:self.volumeControl.widthAnchor],
 
@@ -328,6 +359,17 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
         [self.spectrumView.centerYAnchor constraintEqualToAnchor:self.spectrumView.superview.centerYAnchor],
         [self.spectrumView.heightAnchor constraintEqualToConstant:kSpectrumHeight],
     ]];
+
+    if (self.airPlayControl) {
+        [constraints addObjectsFromArray:@[
+            [self.airPlayControl.centerYAnchor constraintEqualToAnchor:self.airPlayControl.superview.centerYAnchor],
+            [self.airPlayControl.rightAnchor constraintEqualToAnchor:self.airPlayControl.superview.rightAnchor constant:-kOuterEdgeMargin],
+            [self.airPlayControl.widthAnchor constraintEqualToConstant:self.airPlayControl.buttonSize.width],
+            [self.airPlayControl.heightAnchor constraintEqualToAnchor:self.airPlayControl.widthAnchor],
+        ]];
+    }
+
+    [NSLayoutConstraint activateConstraints:constraints];
 
     // Held apart from the rest, because which of the two is in force changes whilst the bar is standing.
     self.titleEndsAtSpectrum = [self.titleLabel.rightAnchor constraintEqualToAnchor:self.spectrumView.leftAnchor constant:-kInnerEdgeMargin];
@@ -383,8 +425,8 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
 }
 
 // Everything in the bar draws from one place, so telling that place to draw again is the whole of it.
-// The two controls that hold colours of their own are told as well, because neither is redrawn by the
-// bar being redrawn.
+// The controls that hold colours of their own are told as well, because none of them is redrawn by
+// the bar being redrawn.
 - (void)handleDidChangeSpectrumStyleNotification:(NSNotification *)note {
     self.spectrumView.style = NSUserDefaults.standardUserDefaults.spectrumStyle;
 }
@@ -394,6 +436,7 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
 
     [self setNeedsDisplay:YES];
     [self.volumeControl setNeedsDisplay:YES];
+    [self.airPlayControl setNeedsDisplay:YES];
 }
 
 // MARK: - Push Notifications
@@ -479,6 +522,9 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
 
     self.volumeControl.tintColor            = foregroundColor;
     self.volumeControl.tintHighlightColor   = hoverColor;
+
+    self.airPlayControl.tintColor           = foregroundColor;
+    self.airPlayControl.tintHighlightColor  = hoverColor;
 
     self.spectrumView.tintColor             = foregroundColor;
 }

@@ -1,6 +1,6 @@
 //
 //  Created by Frank Gregor on 04/04/2017.
-//  Copyright © 2017 cocoa:naut. All rights reserved.
+//  Copyright © 2017 LAYERED. All rights reserved.
 //
 
 #import "LWPlayerStopButton.h"
@@ -15,7 +15,7 @@
 }
 
 - (void)drawRect:(NSRect)dirtyRect {
-    [self drawSymbolNamed:@"stop.circle" description:NSLocalizedString(@"Stop", @"Player button")];
+    [self drawSymbolNamed:@"stop.circle.fill" description:NSLocalizedString(@"Stop", @"Player button")];
 }
 
 @end

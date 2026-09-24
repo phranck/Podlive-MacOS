@@ -1,0 +1,2 @@
+/* The reason macOS gives when it asks whether Podlive may reach devices on the local network. */
+"NSLocalNetworkUsageDescription" = "Podlive looks for AirPlay speakers on your network so you can send a podcast to one of them.";

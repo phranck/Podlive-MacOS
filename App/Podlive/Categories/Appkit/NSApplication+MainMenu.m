@@ -1,12 +1,16 @@
 //
 //  Created by Frank Gregor on 04.12.17.
-//  Copyright © 2017 cocoa:naut. All rights reserved.
+//  Copyright © 2017 LAYERED. All rights reserved.
 //
 
 #import "NSApplication+MainMenu.h"
 #import "NSApplication+Tools.h"
 #import "LWApplicationDelegate.h"
 #import "NSBundle+Localization.h"
+
+// The About panel is built in PodliveSwift. This is the header the Swift compiler writes for the
+// target, and it is how the Objective-C half reaches the Swift one.
+#import "Podlive-Swift.h"
 
 
 #pragma clang diagnostic push
@@ -47,7 +51,9 @@
     let applicationName = NSApplication.applicationName;
     let appDelegate = (LWApplicationDelegate *)NSApp.delegate;
 
-    let aboutMenuItem = [self _menuItemWithTitle:[NSString stringWithFormat:NSLocalizedString(@"About %@", @"Main Menu Item Title"), applicationName] action:@selector(orderFrontStandardAboutPanel:) target:NSApp];
+    // Podlive's own panel rather than the one AppKit puts up. It is built in PodliveSwift and owns
+    // itself, so the menu points straight at it instead of through the app delegate.
+    let aboutMenuItem = [self _menuItemWithTitle:[NSString stringWithFormat:NSLocalizedString(@"About %@", @"Main Menu Item Title"), applicationName] action:@selector(showAboutWindow) target:LWAboutWindowController.shared];
     let prefsMenuItem = [self _menuItemWithTitle:NSLocalizedString(@"Preferences…", @"Main Menu Item Title") action:@selector(populatePreferencesWindow:) target:appDelegate];
     prefsMenuItem.keyEquivalent = @",";
     prefsMenuItem.keyEquivalentModifierMask = NSEventModifierFlagCommand;

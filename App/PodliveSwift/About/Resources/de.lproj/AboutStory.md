@@ -1,0 +1,11 @@
+Gedanklich entstand Podlive schon viel früher, zu einer Zeit, als es eigentlich noch gar keine Podcasts gab. Damals hörte ich Chaosradio auf [Radio Fritz](https://www.fritz.de), moderiert von [Holgi](https://chaos.social/@holgi#.) und [Tim Pritlove](https://mastodon.social/@timpritlove#.) als Gast. Die Sendungen wurden aufgezeichnet und erschienen wenig später als Audiodateien zum Herunterladen auf der Website. Ich speicherte sie auf meinem HomePod mini und hörte sie mir an, wenn ich Zeit dazu hatte.
+
+Der Gedanke, die Sendungen auf meinem HomePod zuvor auch live hören zu können, ließ mich danach nicht mehr los. Einige Jahre später erlebten Podcasts gerade ihre erste Blütezeit. In dieser Zeit erfuhr ich von einem Dienst namens Xenim (Hallo, Cato!). Xenim bot über eine Schnittstelle Zugang zu Podcast-Livestreams an. Das war der Moment, in dem die Idee zu Podlive zu reifen begann. Den Namen „Podlive“ gab es allerdings erst viel später.
+
+Damals machte ich gerade meine ersten Gehversuche mit Objective-C am Mac. Und was eignet sich besser zum Erlernen einer Programmiersprache als ein konkretes Projekt? Die Entwicklung zog sich über viele Jahre hin und blieb zwischendurch immer wieder liegen.
+
+Einige Jahre später lernte ich [Stefan Trauth](https://stefantrauth.de) kennen. Er hatte seine erste Version einer iOS-App veröffentlicht, die genau dasselbe machte wie das Programm, das ich gerade für den Mac entwickelte. Also taten wir uns zusammen. Auch Stefan nutzte Xenim.
+
+Xenim wurde im Laufe der Zeit leider immer unzuverlässiger und hatte regelmäßig Ausfälle. Außerdem fand Cato immer weniger Zeit, sich um das Projekt zu kümmern. Prioritäten verschieben sich nunmal. Und wie es der Zufall wollte, stießen wir schließlich auf [Studio Link](https://studio-link.de). Sebastian, der Entwickler des Studio-Link-Universums, bot uns eine Zusammenarbeit an. Wir legten Xenim zu den Akten und wandten uns dem Neuen zu.
+
+So ungefähr verlief die Geschichte von Podlive für den Mac. In diesem Projekt stecken unzählige Stunden Entwicklungsarbeit und viele gesammelte Erfahrungen. Ich verbrachte viele kurze Nächte damit, trank etliche Liter Club-Mate und aß zahlreiche Pizzen, während das Projekt langsam wuchs (Hallo [Heiko](https://www.wurst-wasser.net)!).

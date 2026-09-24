@@ -1,6 +1,6 @@
 //
 //  Created by Frank Gregor on 15/03/2017.
-//  Copyright © 2017 cocoa:naut. All rights reserved.
+//  Copyright © 2017 LAYERED. All rights reserved.
 //
 
 #import "LWPlayerViewController.h"
@@ -11,6 +11,8 @@
 #import "LWPlayerPlayPauseButton.h"
 #import "LWPlayerStopButton.h"
 #import "LWPlayerVolumeControl.h"
+#import "LWPlayerAirPlayControl.h"
+#import "LWAirPlayReceiver.h"
 #import "LWChannel.h"
 
 #import "NSAppearance+Podlive.h"
@@ -90,6 +92,25 @@
         self.player.volume = defaults.playerVolume;
     }
 
+    // A speaker chosen before this bar existed is already in force, so the button takes its state from
+    // the player rather than starting at the Mac and waiting to be told.
+    self.contentView.airPlayControl.chosenReceiver = self.player.airPlayReceiver;
+    self.contentView.airPlayControl.receiverChangeHandler = ^(LWAirPlayReceiver *receiver) {
+        @strongify(self);
+        [self.player playToAirPlayReceiver:receiver completionHandler:^(NSError *error) {
+            @strongify(self);
+            if (!error) {
+                return;
+            }
+
+            LWLogError(@"the AirPlay speaker '%@' would not take the audio: %@",
+                       receiver.name, error.userInfo[NSDebugDescriptionErrorKey]);
+
+            // The audio never left the Mac, so the button goes back to saying where it actually is.
+            self.contentView.airPlayControl.chosenReceiver = self.player.airPlayReceiver;
+        }];
+    };
+
     self.contentView.volumeControl.volume = self.player.volume;
     self.contentView.volumeControl.volumeChangeHandler = ^(float volume) {
         @strongify(self);
@@ -161,10 +182,18 @@
         [self installSpectrumHandler];
     };
 
+    // A speaker that ends the session moves the audio home without anybody having asked, so the button
+    // follows the player rather than only the other way round.
+    let airPlayDestinationHandler = ^(NSNotification *note) {
+        @strongify(self);
+        self.contentView.airPlayControl.chosenReceiver = self.player.airPlayReceiver;
+    };
+
     self.notificationObservers = @[
         [notificationCenter addObserverForName:LWPlayerDidStartPlayingNotification object:nil queue:mainQueue usingBlock:notificationHandler],
         [notificationCenter addObserverForName:LWPlayerDidChangedChannelNotification object:nil queue:mainQueue usingBlock:notificationHandler],
         [notificationCenter addObserverForName:LWDidChangeSpectrumSettingNotification object:nil queue:mainQueue usingBlock:spectrumSettingHandler],
+        [notificationCenter addObserverForName:LWPlayerDidChangeAirPlayDestinationNotification object:nil queue:mainQueue usingBlock:airPlayDestinationHandler],
     ];
 }
 

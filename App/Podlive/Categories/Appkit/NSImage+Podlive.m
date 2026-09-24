@@ -1,7 +1,8 @@
 //
 //  Created by Frank Gregor on 11/03/2017.
-//  Copyright © 2017 cocoa:naut. All rights reserved.
+//  Copyright © 2017 LAYERED. All rights reserved.
 //
+
 
 #import "NSImage+Podlive.h"
 #import "NSImage+Tools.h"
