@@ -133,6 +133,7 @@
 		FDD41EB921D641FC007F4C8D /* NSImage+Tools.m in Sources */ = {isa = PBXBuildFile; fileRef = FDD41EB721D641FB007F4C8D /* NSImage+Tools.m */; };
 		FDD41EBC21D64256007F4C8D /* NSAppearance+Podlive.m in Sources */ = {isa = PBXBuildFile; fileRef = FDD41EBA21D64256007F4C8D /* NSAppearance+Podlive.m */; };
 		FDE262AB22308A4D000AE0CB /* NSBundle+Localization.m in Sources */ = {isa = PBXBuildFile; fileRef = FDE262AA22308A4D000AE0CB /* NSBundle+Localization.m */; };
+		FEA483E3B8EABA53401CF1F7 /* LWAirPlayOutputTimingTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 6FD05D396056EC3E922E30AF /* LWAirPlayOutputTimingTests.m */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -186,6 +187,7 @@
 		66A66CF8A44B149CC629D4B8 /* LWAudioStream.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = LWAudioStream.h; sourceTree = "<group>"; };
 		6D22B1EE8D7A1949A7919584 /* LWAirPlayOutputConversionTests.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LWAirPlayOutputConversionTests.m; sourceTree = "<group>"; };
 		6FCECF091964DB731930BD2A /* LWPrivateInterfaces.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = LWPrivateInterfaces.h; sourceTree = "<group>"; };
+		6FD05D396056EC3E922E30AF /* LWAirPlayOutputTimingTests.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LWAirPlayOutputTimingTests.m; sourceTree = "<group>"; };
 		74D011133EEBE8BF742D72E3 /* AboutContent.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AboutContent.swift; sourceTree = "<group>"; };
 		7A3E7E53F38D8299F57B9A79 /* PFApplication+MainThreadDockTile.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = "PFApplication+MainThreadDockTile.m"; sourceTree = "<group>"; };
 		7A7FDB7163A2401484B5A797 /* AboutAcknowledgementsPage.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AboutAcknowledgementsPage.swift; sourceTree = "<group>"; };
@@ -476,6 +478,7 @@
 				6D22B1EE8D7A1949A7919584 /* LWAirPlayOutputConversionTests.m */,
 				9FD5AA084CBF6B5C4720F7C4 /* LWAudioStreamTapTests.m */,
 				6FCECF091964DB731930BD2A /* LWPrivateInterfaces.h */,
+				6FD05D396056EC3E922E30AF /* LWAirPlayOutputTimingTests.m */,
 			);
 			name = PodliveTests;
 			path = PodliveTests;
@@ -1054,6 +1057,7 @@
 			files = (
 				77473B7D8E0243FCC23F4E6B /* LWAirPlayOutputConversionTests.m in Sources */,
 				BA0F5C760DFFE3A283E61A61 /* LWAudioStreamTapTests.m in Sources */,
+				FEA483E3B8EABA53401CF1F7 /* LWAirPlayOutputTimingTests.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
