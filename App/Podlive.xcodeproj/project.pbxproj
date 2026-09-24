@@ -111,8 +111,6 @@
 		FD7E632B1EDF57D20011BE89 /* NSFont+Podlive.m in Sources */ = {isa = PBXBuildFile; fileRef = FD7E63291EDF57D20011BE89 /* NSFont+Podlive.m */; };
 		FD88D1411EE80CCF00875AD5 /* LWApplicationDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = FD88D1401EE80CCF00875AD5 /* LWApplicationDelegate.m */; };
 		FD88DB3D1F02A4B300B0215A /* LWChannelGridItemView.m in Sources */ = {isa = PBXBuildFile; fileRef = FD88DB3C1F02A4B300B0215A /* LWChannelGridItemView.m */; };
-		FD9A90772058636A00B9A5BE /* README.md in Resources */ = {isa = PBXBuildFile; fileRef = FD9A90762058636A00B9A5BE /* README.md */; };
-		FD9A90792058637700B9A5BE /* .gitignore in Resources */ = {isa = PBXBuildFile; fileRef = FD9A90782058637700B9A5BE /* .gitignore */; };
 		FDA1B0031EDC1E9B00BC15E9 /* LWPlayerVolumePopoverController.m in Sources */ = {isa = PBXBuildFile; fileRef = FDA1B0021EDC1E9B00BC15E9 /* LWPlayerVolumePopoverController.m */; };
 		FDAE070D1EDF0DDE009E5A2D /* NSDictionary+Podlive.m in Sources */ = {isa = PBXBuildFile; fileRef = FDAE07071EDF0DDE009E5A2D /* NSDictionary+Podlive.m */; };
 		FDAE070F1EDF0DDE009E5A2D /* NSString+Podlive.m in Sources */ = {isa = PBXBuildFile; fileRef = FDAE07091EDF0DDE009E5A2D /* NSString+Podlive.m */; };
@@ -1036,8 +1034,6 @@
 				FD634D091EF1FAAD006243A4 /* ProximaNovaSoft-SemiBold.ttf in Resources */,
 				E27271226B4D9898BA4777FB /* AppIcon.icon in Resources */,
 				FD4BF8151EDC1E9B00BC15E9 /* Assets.xcassets in Resources */,
-				FD9A90792058637700B9A5BE /* .gitignore in Resources */,
-				FD9A90772058636A00B9A5BE /* README.md in Resources */,
 				FD634D031EF1F76B006243A4 /* ProximaNova-Thin.otf in Resources */,
 				FD634D011EF1F76B006243A4 /* ProximaNova-ExtraBold.otf in Resources */,
 				5A6AE5E9938944F5BD299E88 /* Notification Sounds in Resources */,
