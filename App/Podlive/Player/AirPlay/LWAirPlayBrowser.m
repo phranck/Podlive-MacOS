@@ -109,7 +109,8 @@ static void LWAirPlayBrowserFoundReceivers(void *context, const PAReceiver *foun
                                                                 name:[NSString stringWithUTF8String:found[index].name]
                                                                 host:[NSString stringWithUTF8String:found[index].host]
                                                                 port:found[index].port
-                                                               model:[NSString stringWithUTF8String:found[index].model]];
+                                                               model:[NSString stringWithUTF8String:found[index].model]
+                                                        manufacturer:[NSString stringWithUTF8String:found[index].manufacturer]];
         [receivers addObject:receiver];
     }
 

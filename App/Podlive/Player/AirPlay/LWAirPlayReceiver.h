@@ -12,7 +12,8 @@ NS_ASSUME_NONNULL_BEGIN
                               name:(NSString *)name
                               host:(NSString *)host
                               port:(uint16_t)port
-                             model:(NSString *)model NS_DESIGNATED_INITIALIZER;
+                             model:(NSString *)model
+                      manufacturer:(NSString *)manufacturer NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 
 /// Stays the same across sightings, so a receiver that went away and came back is recognised.
@@ -36,6 +37,15 @@ NS_ASSUME_NONNULL_BEGIN
  `Arc` or `One`. So it is worth using where it is recognised and worth ignoring where it is not.
  */
 @property (nonatomic, readonly) NSString *model;
+
+/**
+ Who built it, such as `Sonos`, or an empty string where it said nothing.
+
+ The other half of a product name: with `model` it reads as "Sonos One". Empty for Apple's
+ receivers, which publish no such field, and that absence is what tells the two cases apart without
+ a table of identifiers.
+ */
+@property (nonatomic, readonly) NSString *manufacturer;
 
 @end
 
