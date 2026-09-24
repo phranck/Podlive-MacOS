@@ -125,8 +125,20 @@ static const AVAudioChannelCount kAirPlayChannelCount = PA_CHANNELS;
     if (!session) return;
 
     // Waits for the sender's own thread, which is why it is not done on the caller's.
+    let name = self.receiver.name;
     dispatch_async(self.sessionQueue, ^{
-        pa_session_close(session);
+        // The figures come back from closing rather than being fetched afterwards, because closing
+        // releases what the pointer names. This is the only chance to read how the session went, and
+        // it is the moment somebody wants to know.
+        PASessionReport report = {0};
+        pa_session_close(session, &report);
+
+        if (report.inventedPackets > 0 || report.fellBehind > 0) {
+            LWLogInfo(@"AirPlay '%@' ended: %.2f s invented over %zu packet(s), %.1f s waited, "
+                       "%zu time(s) behind the anchor",
+                      name, report.inventedSeconds, report.inventedPackets,
+                      report.waitedSeconds, report.fellBehind);
+        }
     });
 }
 
