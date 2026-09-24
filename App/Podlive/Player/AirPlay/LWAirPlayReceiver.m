@@ -11,7 +11,8 @@
                               name:(NSString *)name
                               host:(NSString *)host
                               port:(uint16_t)port
-                             model:(NSString *)model {
+                             model:(NSString *)model
+                      manufacturer:(NSString *)manufacturer {
     self = [super init];
     if (!self) return nil;
 
@@ -20,6 +21,7 @@
     _host = [host copy];
     _port = port;
     _model = [model copy];
+    _manufacturer = [manufacturer copy];
 
     return self;
 }

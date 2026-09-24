@@ -6,7 +6,10 @@
 #import "LWPlayerAirPlayPopoverController.h"
 #import "LWAirPlayBrowser.h"
 #import "LWAirPlayReceiver.h"
-#import "LWReceiverPicture.h"
+
+#import <sys/sysctl.h>
+
+#import "PlayableAirplay.h"
 
 #import "NSFont+Podlive.h"
 #import "NSImage+Podlive.h"
@@ -14,22 +17,27 @@
 static const CGFloat kContentPadding = 6.0;
 static const CGFloat kContentWidth = 340.0;
 
-// Taller than the device picture it holds, so a row has room above and below the largest thing in
-// it. Below about 46 the picture meets the row's edge and the list reads as one block rather than as
-// a set of rows.
+// Taller than the symbol it holds, so a row has room above and below it. Below about 46 the symbol
+// meets the row's edge and the list reads as one block rather than as a set of rows.
 static const CGFloat kRowHeight = 48.0;
 static const CGFloat kRowInset = 8.0;
 static const CGFloat kRowSpacing = 12.0;
 
-// How much room the device gets. A photograph of a speaker is a picture of a thing rather than a
-// glyph, so it needs to be read as one.
-static const CGFloat kRowSymbolWidth = 44.0;
+// How much room the device gets. Wide enough that a speaker and a HomePod are told apart at a
+// glance rather than squinted at.
+static const CGFloat kRowSymbolWidth = 30.0;
 
-// What a drawn symbol is set at, to stand as tall in the row as a photograph beside it does.
-static const CGFloat kRowSymbolPointSize = 34.0;
+// What the symbol is set at, which is what decides how much of that room it actually fills.
+static const CGFloat kRowSymbolPointSize = 23.0;
 
 /// The name of the destination, large enough to read across a room from the player bar.
 static const CGFloat kRowFontSize = 17.0;
+
+/// What the thing is, under the name somebody gave it. Quiet enough not to compete with the name.
+static const CGFloat kRowSubtitleFontSize = 12.5;
+
+/// The gap between the two lines.
+static const CGFloat kRowSubtitleGap = 1.0;
 
 /// The switch on the right of every row, sized to be hit rather than aimed at.
 static const CGFloat kRowToggleSize = 24.0;
@@ -330,23 +338,10 @@ static const NSInteger kFirstReceiverRow = 2;
     symbol.translatesAutoresizingMaskIntoConstraints = NO;
     symbol.imageScaling = NSImageScaleProportionallyUpOrDown;
 
-    // A drawn symbol takes the row's colour, which is how it says whether this is where the audio is
-    // going. A photograph carries its own and is left alone.
-    if (![self isPictureForRow:row]) {
-        symbol.contentTintColor = chosen ? NSColor.controlAccentColor : NSColor.secondaryLabelColor;
-    }
-
-    // A speaker may have a picture of itself, and asking it takes a moment. The symbol stands until
-    // then, and a speaker that has none keeps it.
-    if (receiver) {
-        [LWReceiverPicture pictureForReceiver:receiver completionHandler:^(NSImage *picture) {
-            if (!picture) return;
-
-            symbol.image = picture;
-            symbol.contentTintColor = nil;
-        }];
-    }
-
+    // Every row is a drawn symbol, so every row takes the row's colour and the list reads as one set
+    // of things. The devices serve pictures of themselves and those are not usable side by side: a
+    // Sonos Arc answers with a dark photograph and a Sonos One with a pale line drawing.
+    symbol.contentTintColor = chosen ? NSColor.controlAccentColor : NSColor.secondaryLabelColor;
     [cell addSubview:symbol];
 
     let name = receiver ? receiver.name : NSLocalizedString(@"This Mac", @"AirPlay destination");
@@ -356,6 +351,20 @@ static const NSInteger kFirstReceiverRow = 2;
     label.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:kRowFontSize] ?: [NSFont systemFontOfSize:kRowFontSize];
     label.textColor = chosen ? NSColor.labelColor : NSColor.secondaryLabelColor;
     [cell addSubview:label];
+
+    // What the thing actually is, under the name somebody gave it. "Büro" says where the sound goes
+    // and nothing about what is standing there.
+    let product = [self productNameForRow:row];
+    NSTextField *subtitle = nil;
+    if (product) {
+        subtitle = [NSTextField labelWithString:product];
+        subtitle.translatesAutoresizingMaskIntoConstraints = NO;
+        subtitle.lineBreakMode = NSLineBreakByTruncatingTail;
+        subtitle.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:kRowSubtitleFontSize]
+                        ?: [NSFont systemFontOfSize:kRowSubtitleFontSize];
+        subtitle.textColor = NSColor.secondaryLabelColor;
+        [cell addSubview:subtitle];
+    }
 
     // A circle rather than a square box, because this switches a destination on rather than filling
     // in a form. Filled and ticked whilst the audio goes there, an empty outline whilst it does not,
@@ -375,23 +384,45 @@ static const NSInteger kFirstReceiverRow = 2;
     cell.textField = label;
     cell.imageView = symbol;
 
-    [NSLayoutConstraint activateConstraints:@[
+    // The two lines as one block, so the pair is centred on the row rather than each line on its
+    // own. Without it a row with a subtitle and one without do not line up, because the name would
+    // sit wherever what is under it left room.
+    let text = NSLayoutGuide.new;
+    [cell addLayoutGuide:text];
+
+    NSMutableArray<NSLayoutConstraint *> *layout = [@[
         [symbol.leftAnchor constraintEqualToAnchor:cell.leftAnchor constant:kRowInset],
         [symbol.centerYAnchor constraintEqualToAnchor:cell.centerYAnchor],
         [symbol.widthAnchor constraintEqualToConstant:kRowSymbolWidth],
-        // Held to a square as well, because a photograph of a machine arrives at whatever size the
-        // system keeps it at and would otherwise decide how tall the row is.
+        // Held to a square, so the row's height is decided here rather than by whichever symbol
+        // happens to be the tallest.
         [symbol.heightAnchor constraintEqualToConstant:kRowSymbolWidth],
 
         [label.leftAnchor constraintEqualToAnchor:symbol.rightAnchor constant:kRowSpacing],
-        [label.centerYAnchor constraintEqualToAnchor:cell.centerYAnchor],
+
+        [text.topAnchor constraintEqualToAnchor:label.topAnchor],
+        [text.centerYAnchor constraintEqualToAnchor:cell.centerYAnchor],
 
         [toggle.leftAnchor constraintGreaterThanOrEqualToAnchor:label.rightAnchor constant:kRowSpacing],
         [toggle.rightAnchor constraintEqualToAnchor:cell.rightAnchor constant:-kRowInset],
         [toggle.centerYAnchor constraintEqualToAnchor:cell.centerYAnchor],
         [toggle.widthAnchor constraintEqualToConstant:kRowToggleSize],
         [toggle.heightAnchor constraintEqualToConstant:kRowToggleSize],
-    ]];
+    ] mutableCopy];
+
+    if (subtitle) {
+        [layout addObjectsFromArray:@[
+            [subtitle.leftAnchor constraintEqualToAnchor:label.leftAnchor],
+            [subtitle.topAnchor constraintEqualToAnchor:label.bottomAnchor constant:kRowSubtitleGap],
+            [subtitle.rightAnchor constraintLessThanOrEqualToAnchor:toggle.leftAnchor constant:-kRowSpacing],
+            [text.bottomAnchor constraintEqualToAnchor:subtitle.bottomAnchor],
+        ]];
+    }
+    else {
+        [layout addObject:[text.bottomAnchor constraintEqualToAnchor:label.bottomAnchor]];
+    }
+
+    [NSLayoutConstraint activateConstraints:layout];
 
     return cell;
 }
@@ -436,23 +467,55 @@ static const NSInteger kFirstReceiverRow = 2;
     return [[self receiverForRow:row] isEqual:self.chosenReceiver];
 }
 
-/// Whether the row starts out showing a photograph rather than a drawn symbol.
-- (BOOL)isPictureForRow:(NSInteger)row {
-    return (row == LWAirPlayRowThisMac && NSImage.currentDeviceImage != nil);
-}
+/**
+ This machine's model identifier, such as `Mac16,11`.
 
-- (NSImage *)symbolForRow:(NSInteger)row {
-    if (row == LWAirPlayRowThisMac) {
-        let picture = NSImage.currentDeviceImage;
-        if (picture) return picture;
+ The one thing in this list that is not a receiver, so it does not arrive with a
+ service record and has to be asked for here. The library turns it into a name
+ and a symbol exactly as it does for a receiver.
+ */
++ (NSString *)modelIdentifierOfThisMac {
+    size_t length = 0;
+    if (sysctlbyname("hw.model", NULL, &length, NULL, 0) != 0 || length == 0) {
+        return @"";
     }
 
-    let name = (row == LWAirPlayRowThisMac ? @"desktopcomputer" : @"hifispeaker");
-    let symbol = [NSImage imageWithSystemSymbolName:name accessibilityDescription:nil];
+    char model[length];
+    if (sysctlbyname("hw.model", model, &length, NULL, 0) != 0) {
+        return @"";
+    }
+
+    return @(model);
+}
+
+/// What the library says to draw for a row, as a symbol set to the row's size.
+- (NSImage *)symbolForRow:(NSInteger)row {
+    let receiver = [self receiverForRow:row];
+    let manufacturer = receiver.manufacturer ?: @"";
+    let model = (receiver ? receiver.model : [self.class modelIdentifierOfThisMac]);
+
+    char name[64];
+    pa_symbol_name(manufacturer.UTF8String, model.UTF8String, name, sizeof(name));
+
+    let symbol = [NSImage imageWithSystemSymbolName:@(name) accessibilityDescription:nil];
     let size = [NSImageSymbolConfiguration configurationWithPointSize:kRowSymbolPointSize
                                                               weight:NSFontWeightRegular];
 
     return [symbol imageWithSymbolConfiguration:size];
+}
+
+/// What the row says under the name: the product, such as "Sonos One".
+- (nullable NSString *)productNameForRow:(NSInteger)row {
+    let receiver = [self receiverForRow:row];
+    let manufacturer = receiver.manufacturer ?: @"";
+    let model = (receiver ? receiver.model : [self.class modelIdentifierOfThisMac]);
+
+    char product[128];
+    pa_product_name(manufacturer.UTF8String, model.UTF8String, product, sizeof(product));
+
+    let name = @(product);
+
+    return (name.length > 0 ? name : nil);
 }
 
 // A rule the width of the list, with room either side of it, drawn in the colour AppKit uses for a

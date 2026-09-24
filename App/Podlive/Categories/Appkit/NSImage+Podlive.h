@@ -171,23 +171,6 @@ NS_ASSUME_NONNULL_BEGIN
                                     pointSize:(CGFloat)pointSize
                                   description:(NSString *)description;
 
-/**
- The picture macOS keeps of one model of machine.
-
- These are the photographs AirDrop shows, the housing of the actual model rather than a drawn outline
- of a computer. macOS registers every model it knows as a content type tagged with that model's
- identifier, so the picture comes out of the system and nothing is fetched from anywhere.
-
- @param modelIdentifier What a machine calls itself, such as `Mac16,11` for a Mac mini or
-                        `AudioAccessory5,1` for a HomePod mini.
- @return The picture, or nil where this macOS has never heard of that model. A speaker that is not
-         Apple's is the ordinary way that happens, and so is a machine newer than the macOS asking.
- */
-+ (nullable NSImage *)deviceImageForModelIdentifier:(NSString *)modelIdentifier;
-
-/// The picture of the machine this is running on, or nil where it cannot be worked out.
-@property (class, nullable, nonatomic, readonly) NSImage *currentDeviceImage;
-
 @end
 
 NS_ASSUME_NONNULL_END

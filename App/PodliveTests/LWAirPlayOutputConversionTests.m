@@ -34,7 +34,8 @@
                                                             name:@"Test"
                                                             host:@"test.invalid"
                                                             port:7000
-                                                           model:@"Test"];
+                                                           model:@"Test"
+                                                    manufacturer:@"Test"];
     self.output = [[LWAirPlayOutput alloc] initWithReceiver:receiver senderName:@"Tests"];
 }
 
