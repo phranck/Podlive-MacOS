@@ -56,6 +56,14 @@ let defaults = NSUserDefaults.standardUserDefaults;
 
 The project uses `4 spaces`.
 
-#### 4. No Interface-Builder
+#### 4. One build setting that is not about Podlive
+
+`GCC_PREPROCESSOR_DEFINITIONS` defines `PF_OSX_UNAVAILABLE_WARNING` as nothing, in both configurations and at the project level, where the Parse package's own targets inherit it.
+
+The Parse SDK builds its whole source tree on every platform, so the three files it marks as iOS-only are compiled on macOS as well, and each of them says so through a `GCC warning` pragma on every build. That macro is the SDK's own and is declared with `#ifndef`, so defining it empty is what the SDK offers to anybody who already knows. Nothing else reads the name, which is why this is not `-Wno-deprecated-declarations`: that one would silence Podlive's own deprecations too.
+
+`PF_OSX_UNAVAILABLE`, the availability attribute on those classes, is untouched, so using one of them on macOS still fails to compile.
+
+#### 5. No Interface-Builder
 
 This project uses absolutely no (ok, nearly) XIB’s and no Storyboards. The entire UI is prototyped in code. This gives you clarity on what is happening behind the scenes, you avoid mind boggling merge conflicts and last but not least it results in a better sleep at night. It’s that simple! 😉
