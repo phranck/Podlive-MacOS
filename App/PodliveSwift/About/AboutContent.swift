@@ -134,67 +134,35 @@ enum AboutContent {
     // MARK: - What Podlive ships that somebody else wrote
 
     /**
-     Every third-party component that ends up in the built app, with the author and the licence its own
+     Every third-party component that ends up in the built app, with the holder and the licence its own
      files state.
 
-     The five entries under PlayableAirplay are a deliberate second copy. The first is that package's
-     `NOTICE` and `third_party/airplay2-sender-cpp/licenses/THIRD-PARTY-NOTICES.txt`, which is where the
-     licence texts themselves live and where a change to them happens. They are apart because the package
-     ships no notice file into the app bundle, and a listener reading an About panel cannot open a file
-     in a repository. Anything added to the package's own notices belongs here in the same step.
-     */
-    static let components: [AboutComponent] = [
-        AboutComponent(name: "libextobjc",
-                       author: "Justin Spahr-Summers",
-                       licence: "MIT",
-                       url: URL(string: "https://github.com/jspahrsummers/libextobjc")),
-        AboutComponent(name: "Bolts",
-                       author: "Facebook, Inc.",
-                       licence: "BSD",
-                       url: URL(string: "https://github.com/parse-community/Bolts-ObjC")),
-        AboutComponent(name: "Parse SDK for iOS and macOS",
-                       author: "Parse, LLC.",
-                       licence: "BSD",
-                       url: URL(string: "https://github.com/parse-community/Parse-SDK-iOS-OSX")),
-        AboutComponent(name: "PlayableAirplay",
-                       author: "phranck",
-                       licence: "MIT",
-                       url: URL(string: "https://github.com/phranck/PlayableAirplay")),
-        AboutComponent(name: "airplay2-sender-cpp",
-                       author: "Andreas Wendorf, Akustikrausch",
-                       licence: "Apache 2.0",
-                       url: URL(string: "https://github.com/akustikrausch/airplay2-sender-cpp"),
-                       isNested: true),
-        AboutComponent(name: "pyatv",
-                       author: "Pierre Ståhl and contributors",
-                       licence: "MIT",
-                       url: URL(string: "https://github.com/postlund/pyatv"),
-                       isNested: true),
-        AboutComponent(name: "pair_ap",
-                       author: "Espen Jürgensen and contributors",
-                       licence: "MIT",
-                       url: URL(string: "https://github.com/ejurgensen/pair_ap"),
-                       isNested: true),
-        AboutComponent(name: "Mbed TLS",
-                       author: "The Mbed TLS Contributors",
-                       licence: "Apache 2.0",
-                       url: URL(string: "https://github.com/Mbed-TLS/mbedtls"),
-                       isNested: true),
-        AboutComponent(name: "ed25519",
-                       author: "Orson Peters",
-                       licence: "zlib",
-                       url: URL(string: "https://github.com/orlp/ed25519"),
-                       isNested: true),
-    ]
+     Read from `THIRD-PARTY-NOTICES.md`, which is the repository's notices file and ships in the bundle.
+     One file answers both readers: a listener looking at the Acknowledgements page, and anybody reading
+     the repository to find out what is in the binary. Crediting something is therefore an edit to that
+     file and to nothing else.
 
-    /// The typeface the app draws its own text in, as the font files themselves name it. The licence is
-    /// a bought one rather than a public licence with a name, so it is said in words instead.
+     Read once, like the story and the projects. The file cannot change whilst the app runs.
+     */
+    static let components: [AboutComponent] = makeNotices(section: softwareSection)
+
+    /**
+     The typeface the app draws its own text in.
+
+     The name, the holder and the link come from the notices file like everything else. The licence does
+     not: it is a bought one with no public name, so what stands there is a sentence, and a sentence on
+     screen is translated. The file states it in English for a reader of the repository, and the panel
+     shows whichever language the app is running in.
+     */
     static var typeface: AboutComponent {
-        AboutComponent(name: "Proxima Nova Soft",
-                       author: "Mark Simonson",
-                       licence: String(localized: "Commercial font licence",
-                                       comment: "About panel: how the bundled typeface is licensed"),
-                       url: URL(string: "https://www.marksimonson.com"))
+        let licence = String(localized: "Commercial font licence",
+                             comment: "About panel: how the bundled typeface is licensed")
+
+        guard let entry = typefaceEntry else {
+            return AboutComponent(name: "", author: "", licence: licence, url: nil)
+        }
+
+        return AboutComponent(name: entry.name, author: entry.author, licence: licence, url: entry.url)
     }
 
     // MARK: - The background clip
@@ -331,6 +299,81 @@ private extension AboutContent {
 
                 return AboutProject(name: String(match.1), summary: summary, url: url)
             }
+    }
+
+    static let noticesName = "THIRD-PARTY-NOTICES"
+
+    /// The typeface's entry, read once. Its licence is replaced on the way out, which is why this is not
+    /// what the panel shows.
+    static let typefaceEntry: AboutComponent? = makeNotices(section: typefaceSection).first
+
+    /// The heading above the software entries, and the one above the typeface.
+    static let softwareSection = "Software"
+    static let typefaceSection = "Typeface"
+
+    /// An entry starts with its name as a Markdown link on a line of its own, and the line under it
+    /// carries the holder and the licence: `[BigInt](https://…)`, then `Károly Lőrentey · MIT`.
+    static let noticeHeadingPattern = /^\[(.+)\]\((.+)\)$/
+
+    /// What separates the holder from the licence on the second line.
+    static let noticeSeparator = " · "
+
+    /**
+     Reads the notices file and makes one entry per block under the given heading.
+
+     The file is Markdown a person reads, so this takes it the way it is written rather than asking for
+     a format of its own. A blank line separates one entry from the next, `## ` starts a section, and an
+     entry indented by a couple of spaces arrives inside the one above it, which is how the panel knows
+     to set it a step in.
+
+     A block that does not start with a Markdown link is left out rather than guessed at. The file's own
+     prose is made of such blocks, so this is what keeps the sentences at the top of it off the screen.
+     */
+    static func makeNotices(section: String) -> [AboutComponent] {
+        guard let url = Bundle.main.url(forResource: noticesName, withExtension: "md"),
+              let markdown = try? String(contentsOf: url, encoding: .utf8) else {
+            return []
+        }
+
+        let heading = "## \(section)"
+        let blocks = markdown.components(separatedBy: "\n\n")
+
+        guard let start = blocks.firstIndex(where: { $0.trimmingCharacters(in: .whitespacesAndNewlines) == heading }) else {
+            return []
+        }
+
+        return blocks
+            .dropFirst(start + 1)
+            .prefix { !$0.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("## ") }
+            .compactMap { makeNotice(block: $0) }
+    }
+
+    /// One entry, or nothing where the block is prose rather than a credit.
+    static func makeNotice(block: String) -> AboutComponent? {
+        let lines = block
+            .components(separatedBy: "\n")
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+
+        guard lines.count >= 2,
+              let match = lines[0].wholeMatch(of: noticeHeadingPattern) else {
+            return nil
+        }
+
+        let holderAndLicence = lines[1].components(separatedBy: noticeSeparator)
+        guard holderAndLicence.count == 2 else {
+            return nil
+        }
+
+        // The indentation the file carries is what says an entry belongs to the one above it, so it is
+        // read before the lines are trimmed.
+        let isNested = block.hasPrefix(" ")
+
+        return AboutComponent(name: String(match.1),
+                              author: holderAndLicence[0],
+                              licence: holderAndLicence[1],
+                              url: URL(string: String(match.2)),
+                              isNested: isNested)
     }
 
     static let backgroundClipName = "AboutBackground"
