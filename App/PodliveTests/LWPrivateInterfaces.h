@@ -52,4 +52,7 @@
 /// The loudest sample in a buffer, as a fraction of full scale.
 + (float)peakOfBuffer:(nullable AVAudioPCMBuffer *)buffer;
 
+/// The fraction the session is handed for a volume, which reads the volume as an amplitude.
++ (float)sessionVolumeForVolume:(float)volume;
+
 @end
