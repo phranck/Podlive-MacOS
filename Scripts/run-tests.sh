@@ -13,6 +13,10 @@
 #      Scripts/run-tests.sh LWAudioStreamTapTests
 #      Scripts/run-tests.sh LWAudioStreamTapTests/testTheTapSurvivesTwoThreadsDecidingAtOnce
 #
+#  The notices check runs first. It answers a question no test can, because what
+#  it reads is a file in another repository, and this script is the gate every
+#  change here goes through.
+#
 #  Copyright © 2026 LAYERED. All rights reserved.
 #
 
@@ -20,6 +24,8 @@ set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
+
+Scripts/check-notices.sh
 
 # Its own derived data, so a test run never disturbs the staging build that sits
 # in ~/Applications and is what gets listened to.
