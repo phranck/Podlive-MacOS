@@ -28,6 +28,7 @@ static NSString *const kSpectrumStyleKey                   = @"SpectrumStyle";
 // version below decides and then carries its number.
 static NSString *const kDecidedInVersionKey                = @"DecidedInVersion";
 static NSString *const kTintsPlayerDecorationsKey           = @"TintsPlayerDecorations";
+static NSString *const kRememberAirPlaySpeakerVolumeKey      = @"RememberAirPlaySpeakerVolume";
 
 const float kDefaultPlayerVolume = 0.75;
 
@@ -300,6 +301,14 @@ static NSString *LWPlayerVolumeKeyForChannelId(NSString *channelId) {
 - (void)setVolumeLevelPersistenceBehaviour:(LWPlayerVolumeLevelPersistenceBehaviour)volumeLevelPersistenceBehaviour {
     [self setInteger:volumeLevelPersistenceBehaviour forKey:LWPrefVolumePersistanceBehaviour];
     [self synchronize];
+}
+
+- (BOOL)remembersAirPlaySpeakerVolume {
+    return [self boolForKey:kRememberAirPlaySpeakerVolumeKey];
+}
+
+- (void)setRemembersAirPlaySpeakerVolume:(BOOL)enabled {
+    [self setBool:enabled forKey:kRememberAirPlaySpeakerVolumeKey];
 }
 
 - (void)setPlayerVolume:(float)playerVolume forChannelId:(NSString *)channelId {

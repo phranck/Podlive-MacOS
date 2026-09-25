@@ -13,6 +13,7 @@
 #import "LWPlayerVolumeControl.h"
 #import "LWPlayerAirPlayControl.h"
 #import "LWAirPlayReceiver.h"
+#import "LWAirPlayOutput.h"
 #import "LWChannel.h"
 
 #import "NSAppearance+Podlive.h"
@@ -89,25 +90,39 @@
     // is a window being opened rather than a podcast being started. Only a player with nothing on takes
     // the stored level.
     if (!self.player.currentChannel) {
-        self.player.volume = defaults.playerVolume;
+        self.player.localVolume = defaults.playerVolume;
     }
 
     // A speaker chosen before this bar existed is already in force, so the button takes its state from
     // the player rather than starting at the Mac and waiting to be told.
-    self.contentView.airPlayControl.chosenReceiver = self.player.airPlayReceiver;
-    self.contentView.airPlayControl.receiverChangeHandler = ^(LWAirPlayReceiver *receiver) {
+    self.contentView.airPlayControl.chosenReceivers = self.player.airPlayReceivers;
+    self.contentView.airPlayControl.speakerVolumes = self.player.airPlaySpeakerVolumes;
+    self.contentView.airPlayControl.groupVolume = self.player.airPlayGroupVolume;
+    self.contentView.airPlayControl.receiversChangeHandler = ^(NSArray<LWAirPlayReceiver *> *receivers) {
         @strongify(self);
-        [self.player playToAirPlayReceiver:receiver completionHandler:^(NSError *error) {
+        [self.player setAirPlayReceivers:receivers completionHandler:^(NSError *error) {
             @strongify(self);
-            if (!error) {
-                return;
+            self.contentView.airPlayControl.chosenReceivers = self.player.airPlayReceivers;
+            if (!error) return;
+
+            LWLogError(@"the AirPlay group would not take the audio: %@",
+                       error.userInfo[NSDebugDescriptionErrorKey]);
+
+            if (error.code == LWAirPlayOutputErrorPairingRefused && self.view.window) {
+                let alert = NSAlert.new;
+                alert.messageText = NSLocalizedString(@"AirPlay speaker refused the connection", @"AirPlay error");
+                alert.informativeText = error.userInfo[NSDebugDescriptionErrorKey] ?: @"";
+                [alert beginSheetModalForWindow:self.view.window completionHandler:nil];
             }
-
-            LWLogError(@"the AirPlay speaker '%@' would not take the audio: %@",
-                       receiver.name, error.userInfo[NSDebugDescriptionErrorKey]);
-
-            // The audio never left the Mac, so the button goes back to saying where it actually is.
-            self.contentView.airPlayControl.chosenReceiver = self.player.airPlayReceiver;
+        }];
+    };
+    self.contentView.airPlayControl.volumeChangeHandler = ^(NSString *identifier, float volume, void (^completion)(NSError *)) {
+        @strongify(self);
+        [self.player setAirPlayVolume:volume forReceiverIdentifier:identifier completionHandler:^(NSError *error) {
+            if (error) {
+                LWLogError(@"the AirPlay volume could not be changed: %@", error.localizedDescription);
+            }
+            completion(error);
         }];
     };
 
@@ -115,6 +130,8 @@
     self.contentView.volumeControl.volumeChangeHandler = ^(float volume) {
         @strongify(self);
         self.player.volume = volume;
+
+        if (self.player.airPlayReceivers.count > 0) return;
 
         switch (defaults.volumeLevelPersistenceBehaviour) {
             case LWPlayerVolumeLevelPersistenceBehaviourGlobal:
@@ -165,13 +182,15 @@
 
                 let newPlayerVolume = [defaults playerVolumeForChannelId:newChannel.channelId];
                 let previousPlayerVolume = (previousChannel ? [defaults playerVolumeForChannelId:previousChannel.channelId] : kDefaultPlayerVolume);
-                self.player.volume = previousPlayerVolume;
-                self.contentView.volumeControl.volume = previousPlayerVolume;
+                if (self.player.airPlayReceivers.count == 0) {
+                    self.player.localVolume = previousPlayerVolume;
+                    self.contentView.volumeControl.volume = previousPlayerVolume;
 
-                // The control travels to the new level itself, because the speaker changes in four
-                // steps rather than continuously and an animator cannot interpolate that.
-                [self.contentView.volumeControl setVolume:newPlayerVolume animated:YES];
-                self.player.volume = newPlayerVolume;
+                    // The control travels to the new level itself, because the speaker changes in four
+                    // steps rather than continuously and an animator cannot interpolate that.
+                    [self.contentView.volumeControl setVolume:newPlayerVolume animated:YES];
+                }
+                self.player.localVolume = newPlayerVolume;
                 break;
             }
         }
@@ -186,7 +205,14 @@
     // follows the player rather than only the other way round.
     let airPlayDestinationHandler = ^(NSNotification *note) {
         @strongify(self);
-        self.contentView.airPlayControl.chosenReceiver = self.player.airPlayReceiver;
+        self.contentView.airPlayControl.chosenReceivers = self.player.airPlayReceivers;
+    };
+
+    let airPlayVolumeHandler = ^(NSNotification *note) {
+        @strongify(self);
+        self.contentView.airPlayControl.speakerVolumes = self.player.airPlaySpeakerVolumes;
+        self.contentView.airPlayControl.groupVolume = self.player.airPlayGroupVolume;
+        self.contentView.volumeControl.volume = self.player.volume;
     };
 
     self.notificationObservers = @[
@@ -194,6 +220,7 @@
         [notificationCenter addObserverForName:LWPlayerDidChangedChannelNotification object:nil queue:mainQueue usingBlock:notificationHandler],
         [notificationCenter addObserverForName:LWDidChangeSpectrumSettingNotification object:nil queue:mainQueue usingBlock:spectrumSettingHandler],
         [notificationCenter addObserverForName:LWPlayerDidChangeAirPlayDestinationNotification object:nil queue:mainQueue usingBlock:airPlayDestinationHandler],
+        [notificationCenter addObserverForName:LWPlayerDidChangeAirPlayVolumeNotification object:nil queue:mainQueue usingBlock:airPlayVolumeHandler],
     ];
 }
 

@@ -279,6 +279,11 @@
 /* Volume Level Selector Label */
 "Save Volume Level" = "Speichere die Lautstärke";
 
+/* Prefs: AirPlay Volume */
+"AirPlay Speakers" = "AirPlay-Lautsprecher";
+"Remember AirPlay speaker volumes" = "Lautstärke der AirPlay-Lautsprecher merken";
+"Restore each speaker's last volume when reconnecting. Changes made while disconnected may be overwritten." = "Beim erneuten Verbinden die zuletzt gespeicherte Lautstärke jedes Lautsprechers wiederherstellen. Änderungen während der Trennung können dabei überschrieben werden.";
+
 /* Application Theme Selector Label */
 "Set Application Theme to" = "Setze das User-Interface auf";
 

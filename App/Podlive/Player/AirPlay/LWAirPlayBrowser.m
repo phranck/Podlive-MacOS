@@ -10,8 +10,8 @@
 
 #import "PlayableAirplay.h"
 
-// Everything to do with the C library stops in this file. The rest of Podlive sees
-// LWAirPlayReceiver and the two methods in the header, which is what keeps the library swappable.
+// Discovery's C API stays here. The player receives LWAirPlayReceiver objects rather than raw
+// discovery records; audio transport and grouping use the same package through LWAirPlayOutput.
 
 /**
  What the C discovery is given as its context.
@@ -26,6 +26,15 @@
 @end
 
 @implementation LWAirPlayBrowserChannel
+@end
+
+@interface LWAirPlayProductNameRequest : NSObject
+@property (nonatomic, weak) LWAirPlayBrowser *browser;
+@property (nonatomic, copy) NSString *identifier;
+@property (nonatomic, copy) NSString *publishedName;
+@end
+
+@implementation LWAirPlayProductNameRequest
 @end
 
 
@@ -92,7 +101,10 @@ static NSString *LWAirPlayBrowserDescribeProblem(PADiscoveryProblem problem) {
 @property (nonatomic, assign) PADiscovery *discovery;
 @property (nonatomic, assign) void *channelContext;
 @property (nonatomic, strong) NSArray<LWAirPlayReceiver *> *receivers;
+@property (nonatomic, strong) NSDictionary<NSString *, NSString *> *productNames;
+@property (nonatomic, strong) NSMutableSet<NSString *> *requestedProductNames;
 - (void)adoptReceivers:(NSArray<LWAirPlayReceiver *> *)receivers;
+- (void)adoptProductName:(NSString *)name fromRequest:(LWAirPlayProductNameRequest *)request;
 @end
 
 
@@ -110,12 +122,21 @@ static void LWAirPlayBrowserFoundReceivers(void *context, const PAReceiver *foun
                                                                 host:[NSString stringWithUTF8String:found[index].host]
                                                                 port:found[index].port
                                                                model:[NSString stringWithUTF8String:found[index].model]
-                                                        manufacturer:[NSString stringWithUTF8String:found[index].manufacturer]];
+                                                        manufacturer:[NSString stringWithUTF8String:found[index].manufacturer]
+                                                      fullyDescribed:found[index].isFullyDescribed];
         [receivers addObject:receiver];
     }
 
     dispatch_async(dispatch_get_main_queue(), ^{
         [channel.browser adoptReceivers:receivers];
+    });
+}
+
+static void LWAirPlayBrowserResolvedProductName(void *context, const char *name) {
+    let request = (__bridge_transfer LWAirPlayProductNameRequest *)context;
+    let productName = name ? [NSString stringWithUTF8String:name] : nil;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [request.browser adoptProductName:productName fromRequest:request];
     });
 }
 
@@ -127,6 +148,8 @@ static void LWAirPlayBrowserFoundReceivers(void *context, const PAReceiver *foun
     if (!self) return nil;
 
     _receivers = @[];
+    _productNames = @{};
+    _requestedProductNames = NSMutableSet.new;
 
     return self;
 }
@@ -190,6 +213,33 @@ static void LWAirPlayBrowserFoundReceivers(void *context, const PAReceiver *foun
     self.receivers = [self withoutThisMachine:receivers];
 
     if (self.receiversChangedHandler) {
+        self.receiversChangedHandler(self.receivers);
+    }
+
+
+    for (LWAirPlayReceiver *receiver in self.receivers) {
+        if ([self.requestedProductNames containsObject:receiver.identifier]) continue;
+        [self.requestedProductNames addObject:receiver.identifier];
+
+        char published[PA_MAX_NAME];
+        pa_product_name(receiver.manufacturer.UTF8String, receiver.model.UTF8String,
+                        published, sizeof(published));
+        let request = LWAirPlayProductNameRequest.new;
+        request.browser = self;
+        request.identifier = receiver.identifier;
+        request.publishedName = @(published);
+        pa_resolve_product_name(receiver.host.UTF8String, receiver.manufacturer.UTF8String,
+                                receiver.model.UTF8String, LWAirPlayBrowserResolvedProductName,
+                                (__bridge_retained void *)request);
+    }
+}
+
+- (void)adoptProductName:(NSString *)name fromRequest:(LWAirPlayProductNameRequest *)request {
+    if (!name.length || [name isEqualToString:request.publishedName]) return;
+    NSMutableDictionary<NSString *, NSString *> *names = [self.productNames mutableCopy];
+    names[request.identifier] = name;
+    self.productNames = names;
+    if (self.discovery && self.receiversChangedHandler) {
         self.receiversChangedHandler(self.receivers);
     }
 }

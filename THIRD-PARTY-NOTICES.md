@@ -4,7 +4,7 @@ Podlive ships other people's code, and this file says whose. Every entry names t
 
 The app reads this file for the Acknowledgements page of its About panel, so what a listener sees and what the repository says are one thing. `App/PodliveSwift/About/AboutContent.swift` parses it, and the Resources build phase copies it into the bundle.
 
-An entry set a step in arrives inside the one above it. Those entries answer to PlayableAirplay's own `NOTICE`, which is where a change to them happens, and `Scripts/check-notices.sh` compares this repository's copy of that notice against the package on every test run. A difference stops the run and says what moved, so the file is read again rather than going quietly out of date.
+An entry set a step in arrives inside the one above it. Those entries answer to PlayableAirplay's own `NOTICE`, which is where a change to them happens. `Scripts/check-notices.sh` binds the reviewed copy of that notice to the exact PlayableAirplay version and revision in `Package.resolved` on every test run. A package update stops the run until its notice and these credits have been reviewed again.
 
 ## Software
 

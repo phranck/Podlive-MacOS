@@ -52,7 +52,10 @@
 /// The loudest sample in a buffer, as a fraction of full scale.
 + (float)peakOfBuffer:(nullable AVAudioPCMBuffer *)buffer;
 
-/// The fraction the session is handed for a volume, which reads the volume as an amplitude.
+/// The fraction the group is handed for a volume, which reads the volume as an amplitude.
 + (float)sessionVolumeForVolume:(float)volume;
+
+/// Converts an observed AirPlay speaker level back to the player slider's amplitude scale.
++ (float)volumeForSessionVolume:(float)sessionVolume;
 
 @end

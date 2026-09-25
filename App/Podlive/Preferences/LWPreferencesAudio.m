@@ -8,6 +8,7 @@
 #import "NSImage+Podlive.h"
 
 #import "NSUserDefaults+Podlive.h"
+#import "LWPlayer.h"
 
 // What the play button beside the sound list shows. Drawn at the size a push button of this height
 // carries a symbol at, so the button reads as one of the system's own.
@@ -16,6 +17,7 @@ static const CGFloat kPreviewSymbolPointSize = 12.0;
 @interface LWPreferencesAudio ()
 @property (nonatomic, strong) NSPopUpButton *volumePopup;
 @property (nonatomic, strong) NSTextField *volumeDescriptionLabel;
+@property (nonatomic, strong) NSButton *rememberAirPlayVolumeCheckbox;
 
 // One pair per scope: how much is said, and what it sounds like.
 @property (nonatomic, strong) NSPopUpButton *followedAnnouncementPopup;
@@ -64,6 +66,18 @@ static const CGFloat kPreviewSymbolPointSize = 12.0;
     self.volumeDescriptionLabel = volumeDescriptionLabel;
 
     [self.settingsGrid addRowWithViews:@[ NSGridCell.emptyContentView, volumeDescriptionLabel ]];
+
+    let remember = [NSButton checkboxWithTitle:NSLocalizedString(@"Remember AirPlay speaker volumes", @"Prefs: AirPlay Volume")
+                                      target:self action:@selector(rememberAirPlayVolumeAction:)];
+    self.rememberAirPlayVolumeCheckbox = remember;
+    [self.settingsGrid addRowWithViews:@[
+        [LWPreferencesBase settingsLabelWithString:NSLocalizedString(@"AirPlay Speakers", @"Prefs: AirPlay Volume")],
+        remember
+    ]];
+    [self.settingsGrid addRowWithViews:@[
+        NSGridCell.emptyContentView,
+        [LWPreferencesBase settingsDescriptionWithString:NSLocalizedString(@"Restore each speaker's last volume when reconnecting. Changes made while disconnected may be overwritten.", @"Prefs: AirPlay Volume")]
+    ]];
 
     // What is chosen here is played by Podlive itself, because macOS plays one alert sound for every
     // notification on the machine and ignores the sound that is asked for. That leaves the choice
@@ -163,6 +177,7 @@ static const CGFloat kPreviewSymbolPointSize = 12.0;
 
     [self.volumePopup selectItemAtIndex:defaults.volumeLevelPersistenceBehaviour];
     self.volumeDescriptionLabel.stringValue = [self descriptionForVolumeLevelPersistenceBehaviour:defaults.volumeLevelPersistenceBehaviour];
+    self.rememberAirPlayVolumeCheckbox.state = defaults.remembersAirPlaySpeakerVolume ? NSControlStateValueOn : NSControlStateValueOff;
 
     let followedAnnouncement = defaults.followedLiveAnnouncement;
     let otherAnnouncement = defaults.otherLiveAnnouncement;
@@ -189,6 +204,12 @@ static const CGFloat kPreviewSymbolPointSize = 12.0;
     NSUserDefaults.standardUserDefaults.volumeLevelPersistenceBehaviour = sender.indexOfSelectedItem;
 
     [self updateUI];
+}
+
+- (IBAction)rememberAirPlayVolumeAction:(NSButton *)sender {
+    let enabled = sender.state == NSControlStateValueOn;
+    NSUserDefaults.standardUserDefaults.remembersAirPlaySpeakerVolume = enabled;
+    [LWPlayer.sharedInstance setRemembersAirPlaySpeakerVolume:enabled];
 }
 
 // Choosing one stores it straight away. There is no other moment at which this pane is finished with.

@@ -13,7 +13,14 @@ NS_ASSUME_NONNULL_BEGIN
                               host:(NSString *)host
                               port:(uint16_t)port
                              model:(NSString *)model
-                      manufacturer:(NSString *)manufacturer NS_DESIGNATED_INITIALIZER;
+                      manufacturer:(NSString *)manufacturer;
+- (instancetype)initWithIdentifier:(NSString *)identifier
+                              name:(NSString *)name
+                              host:(NSString *)host
+                              port:(uint16_t)port
+                             model:(NSString *)model
+                      manufacturer:(NSString *)manufacturer
+                    fullyDescribed:(BOOL)fullyDescribed NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 
 /// Stays the same across sightings, so a receiver that went away and came back is recognised.
@@ -46,6 +53,9 @@ NS_ASSUME_NONNULL_BEGIN
  a table of identifiers.
  */
 @property (nonatomic, readonly) NSString *manufacturer;
+
+/// Whether the AirPlay service carrying the manufacturer has been resolved.
+@property (nonatomic, readonly, getter=isFullyDescribed) BOOL fullyDescribed;
 
 @end
 

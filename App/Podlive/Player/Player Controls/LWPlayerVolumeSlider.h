@@ -18,6 +18,9 @@ typedef void (^LWPlayerVolumeSliderAction)(LWPlayerVolumeSlider *slider);
 @interface LWPlayerVolumeSlider : NSSlider
 
 @property (nonatomic, copy) LWPlayerVolumeSliderAction actionHandler;
+/// Delivers each tracking value before AppKit sends the next one. The usual player slider keeps
+/// its deferred behavior; AirPlay uses this so fast drags do not collapse into the final value.
+@property (nonatomic, assign) BOOL deliversActionsImmediately;
 
 @end
 

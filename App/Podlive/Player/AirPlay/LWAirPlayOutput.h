@@ -4,6 +4,7 @@
 //
 
 @import AVFoundation;
+#import "PlayableAirplay.h"
 
 @class LWAirPlayReceiver;
 
@@ -27,14 +28,13 @@ typedef NS_ERROR_ENUM(LWAirPlayOutputErrorDomain, LWAirPlayOutputError) {
 };
 
 /**
- Sends the player's audio to one AirPlay speaker.
+ Sends the player's audio to one or more AirPlay speakers on a shared timeline.
 
  Samples come in as the engine produces them, in whatever format the stream turned out to be, and go
  out as the 16 bit stereo at 44100 hertz that AirPlay carries. The conversion is set up from the
  first buffer that arrives, because the stream's own format is not known until then.
 
- One output reaches one speaker. Two of them would each start a timeline against their own clock, so
- the speakers would drift apart within a minute.
+ Membership changes keep the existing stream running through PlayableAirplay's group API.
  */
 @interface LWAirPlayOutput : NSObject
 
@@ -43,16 +43,21 @@ typedef NS_ERROR_ENUM(LWAirPlayOutputErrorDomain, LWAirPlayOutputError) {
  @param senderName What the speaker shows as the source, such as "Podlive".
  */
 - (instancetype)initWithReceiver:(LWAirPlayReceiver *)receiver
-                      senderName:(NSString *)senderName NS_DESIGNATED_INITIALIZER;
+                      senderName:(NSString *)senderName;
+- (instancetype)initWithReceivers:(NSArray<LWAirPlayReceiver *> *)receivers
+                       senderName:(NSString *)senderName NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 
-@property (nonatomic, readonly) LWAirPlayReceiver *receiver;
+@property (nonatomic, readonly) NSArray<LWAirPlayReceiver *> *receivers;
 
-/// Whether the speaker is still taking audio.
+/// Optional application-owned store retained by an open PlayableAirplay group.
+@property (nonatomic, assign, nullable) PAVolumeMemory *volumeMemory;
+
+/// Whether the group is still taking audio.
 @property (nonatomic, readonly, getter=isRunning) BOOL running;
 
 /**
- The speaker's own volume, from 0 to 1. It moves the speaker's control rather than the samples.
+ The selected speakers' volume, from 0 to 1. It moves each speaker's control rather than the samples.
 
  Read as an amplitude, which is how the local mixer reads it, so a position means the same
  attenuation whichever way the audio goes. Below -30 dB, which is a volume of about 0.03, the
@@ -60,11 +65,24 @@ typedef NS_ERROR_ENUM(LWAirPlayOutputErrorDomain, LWAirPlayOutputError) {
  */
 @property (nonatomic, assign) float volume;
 
-/// Called on the main thread when the speaker ends the session by itself, so the player can come home.
+/// Last known member levels and their mean, on the same amplitude scale as `volume`.
+@property (nonatomic, readonly) NSDictionary<NSString *, NSNumber *> *speakerVolumes;
+@property (nonatomic, readonly, nullable) NSNumber *groupVolume;
+/// Called on the main thread when PlayableAirplay reports changed levels.
+@property (nonatomic, copy, nullable) void (^volumeChangedHandler)(NSDictionary<NSString *, NSNumber *> *volumes,
+                                                                   NSNumber *_Nullable groupVolume);
+
+/// Changes one member, or the group mean when `identifier` is nil.
+- (void)setVolume:(float)volume forReceiverIdentifier:(nullable NSString *)identifier
+ completionHandler:(nullable void (^)(NSError *_Nullable error))handler;
+
+/// Called on the main thread when the group ends, so the player can come home.
 @property (nonatomic, copy, nullable) void (^endedHandler)(void);
+/// Called on the main thread when one receiver leaves unexpectedly.
+@property (nonatomic, copy, nullable) void (^receiverLostHandler)(NSString *identifier);
 
 /**
- Pairs with the speaker.
+ Pairs with the selected speakers and opens their shared group.
 
  Pairing is several round trips and a speaker that was asleep takes a moment, so the work happens off
  the calling thread and the handler arrives on the main thread once it is settled.
@@ -73,8 +91,14 @@ typedef NS_ERROR_ENUM(LWAirPlayOutputErrorDomain, LWAirPlayOutputError) {
  */
 - (void)openWithCompletionHandler:(void (^)(NSError *_Nullable error))handler;
 
+/// Changes membership while the existing speakers continue playing.
+- (void)addReceiver:(LWAirPlayReceiver *)receiver
+ completionHandler:(void (^)(NSError *_Nullable error))handler;
+- (void)removeReceiver:(LWAirPlayReceiver *)receiver
+    completionHandler:(void (^)(NSError *_Nullable error))handler;
+
 /**
- Hands the speaker the next audio.
+ Hands the group the next audio.
 
  Safe to call from the audio thread: it converts and hands over without waiting, and a speaker that
  has not caught up simply loses those frames, which for a live stream is the right answer.
@@ -82,21 +106,21 @@ typedef NS_ERROR_ENUM(LWAirPlayOutputErrorDomain, LWAirPlayOutputError) {
 - (void)writeBuffer:(AVAudioPCMBuffer *)buffer;
 
 /**
- Throws away the audio the speaker has been handed and has not played.
+ Throws away audio buffered locally for the group but not yet sent.
 
  For a change of podcast, where the previous one is holding a couple of seconds that would otherwise
  go out whilst the new one is still connecting. It also stops the crackle that a source trickling to
  a stop produces, because the session then sends silence rather than alternating between the last
  few frames and nothing.
 
- The session stays up, so the speaker is not paired again. What it cannot take back is what already
- reached the speaker, so the cut is heard a second or two later.
+ The group stays up, so the speakers are not paired again. Audio already sent to a speaker cannot
+ be taken back.
 
- @return How many frames were thrown away, which is nought when no speaker is chosen.
+ @return How many frames were thrown away, which is nought when no group is open.
  */
 - (NSUInteger)discardHeldAudio;
 
-/// Ends the session. Calling it twice changes nothing, and releasing the output does it anyway.
+/// Ends the group. Calling it twice changes nothing, and releasing the output does it anyway.
 - (void)close;
 
 @end
