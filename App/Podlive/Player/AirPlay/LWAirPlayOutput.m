@@ -21,10 +21,10 @@ static const AVAudioChannelCount kAirPlayChannelCount = PA_CHANNELS;
 static const float kAirPlayQuietestDecibels = -30.0f;
 
 @interface LWAirPlayOutput ()
-@property (nonatomic, readwrite) LWAirPlayReceiver *receiver;
+@property (nonatomic, readwrite) NSArray<LWAirPlayReceiver *> *receivers;
 @property (nonatomic, copy) NSString *senderName;
 
-@property (nonatomic, assign) PASession *session;
+@property (nonatomic, assign) PAGroup *group;
 
 // Built from the first buffer that arrives, because the stream's format is not known before then.
 @property (nonatomic, strong, nullable) AVAudioConverter *converter;
@@ -33,10 +33,15 @@ static const float kAirPlayQuietestDecibels = -30.0f;
 // Opening blocks for as long as the pairing takes, and closing waits for the sender's thread, so
 // both happen here rather than on whichever thread asked.
 @property (nonatomic, strong) dispatch_queue_t sessionQueue;
+@property (nonatomic, strong, nullable) dispatch_source_t membershipTimer;
 
-// The session is opened and closed on one queue and written from the audio thread, so the pointer
+// The group is opened and closed on one queue and written from the audio thread, so the pointer
 // itself needs guarding even though what it points at does not.
 @property (nonatomic, strong) NSLock *sessionLock;
+@property (nonatomic, assign) BOOL closed;
+@property (nonatomic, assign) BOOL volumeUpdateQueued;
+@property (nonatomic, readwrite) NSDictionary<NSString *, NSNumber *> *speakerVolumes;
+@property (nonatomic, readwrite, nullable) NSNumber *groupVolume;
 
 // What the last stretch of writing looked like, summed up rather than said per buffer, because there
 // are dozens of those a second and a line each would bury everything else.
@@ -45,20 +50,25 @@ static const float kAirPlayQuietestDecibels = -30.0f;
 @property (nonatomic, assign) float peakSinceReport;
 @property (nonatomic, assign) NSTimeInterval lastReportedAt;
 
-// The session counts the silence it has invented from when it opened, so what happened in the last
-// stretch is the difference between two readings.
-@property (nonatomic, assign) double inventedAtLastReport;
 @end
 
 @implementation LWAirPlayOutput
 
+@synthesize volume = _volume;
+
 - (instancetype)initWithReceiver:(LWAirPlayReceiver *)receiver senderName:(NSString *)senderName {
+    return [self initWithReceivers:@[receiver] senderName:senderName];
+}
+
+- (instancetype)initWithReceivers:(NSArray<LWAirPlayReceiver *> *)receivers senderName:(NSString *)senderName {
     self = [super init];
     if (!self) return nil;
 
-    _receiver = receiver;
+    NSParameterAssert(receivers.count > 0);
+    _receivers = [receivers copy];
     _senderName = [senderName copy];
     _volume = 1.0f;
+    _speakerVolumes = @{};
     _sessionQueue = dispatch_queue_create("com.cocoanaut.Podlive.airplay", DISPATCH_QUEUE_SERIAL);
     _sessionLock = NSLock.new;
     _airPlayFormat = [[AVAudioFormat alloc] initWithCommonFormat:AVAudioPCMFormatInt16
@@ -70,38 +80,79 @@ static const float kAirPlayQuietestDecibels = -30.0f;
 }
 
 - (void)dealloc {
-    [self close];
+    // The ordinary close runs on the control queue. Deallocation cannot queue a block retaining
+    // an object whose deallocation has already begun.
+    if (_membershipTimer) dispatch_source_cancel(_membershipTimer);
+    pa_group_close(_group);
 }
 
 // MARK: - Custom Accessors
 
 - (BOOL)isRunning {
     [self.sessionLock lock];
-    let running = pa_session_is_running(self.session);
+    let running = !self.closed && pa_group_is_running(self.group);
     [self.sessionLock unlock];
 
     return running;
 }
 
-- (void)setVolume:(float)volume {
-    _volume = MIN(MAX(volume, 0.0f), 1.0f);
-
+- (float)volume {
     [self.sessionLock lock];
-    pa_session_set_volume(self.session, [LWAirPlayOutput sessionVolumeForVolume:_volume]);
+    let level = _volume;
     [self.sessionLock unlock];
+    return level;
+}
+
+- (void)setVolume:(float)volume {
+    [self.sessionLock lock];
+    _volume = MIN(MAX(volume, 0.0f), 1.0f);
+    let schedule = !self.volumeUpdateQueued;
+    self.volumeUpdateQueued = YES;
+    [self.sessionLock unlock];
+
+    if (!schedule) return;
+    dispatch_async(self.sessionQueue, ^{
+        [self.sessionLock lock];
+        let group = self.closed ? NULL : self.group;
+        let level = [LWAirPlayOutput sessionVolumeForVolume:self->_volume];
+        self.volumeUpdateQueued = NO;
+        [self.sessionLock unlock];
+        if (group) {
+            let result = pa_group_set_volume_all(group, level);
+            if (result != PAResultOK) LWLogError(@"AirPlay group volume: %@", @(pa_result_description(result)));
+            [self refreshVolumesFromGroup:group];
+        }
+    });
+}
+
+- (void)setVolume:(float)volume forReceiverIdentifier:(NSString *)identifier
+ completionHandler:(void (^)(NSError *_Nullable))handler {
+    let level = [LWAirPlayOutput sessionVolumeForVolume:MIN(MAX(volume, 0.0f), 1.0f)];
+    dispatch_async(self.sessionQueue, ^{
+        [self.sessionLock lock];
+        let group = self.closed ? NULL : self.group;
+        [self.sessionLock unlock];
+        let result = !group ? PAResultSessionEnded
+                   : identifier ? pa_group_set_volume(group, identifier.UTF8String, level)
+                                : pa_group_set_average_volume(group, level);
+        if (group) [self refreshVolumesFromGroup:group];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (handler) handler(result == PAResultOK ? nil : [LWAirPlayOutput errorForResult:result]);
+        });
+    });
 }
 
 /**
- What the session is handed for a volume, so one slider position means one attenuation everywhere.
+ What the group is handed for a volume, so one slider position means one attenuation everywhere.
 
  The local mixer takes the volume as an amplitude, where 0.3 is an attenuation of 10.5 dB. The
- session takes a fraction of its own range, which runs linearly in decibels from -30 to 0, so the
+ group takes a fraction of its own range, which runs linearly in decibels from -30 to 0, so the
  same 0.3 passed on unchanged would be 21 dB and the level would jump whenever the destination
  changed. Reading the volume as an amplitude and handing over the fraction that carries those same
  decibels settles it. The two destinations are still not equally loud, because the speakers differ.
 
  @param volume The volume, from 0 for silence to 1 for full, already in range.
- @return The fraction `pa_session_set_volume` takes. Nought is silence, which the session sends as
+ @return The fraction `pa_group_set_volume_all` takes. Nought is silence, which the group sends as
          muted, and so is anything quieter than -30 dB, which the protocol has no room for.
  */
 + (float)sessionVolumeForVolume:(float)volume {
@@ -113,29 +164,59 @@ static const float kAirPlayQuietestDecibels = -30.0f;
     return (decibels - kAirPlayQuietestDecibels) / fabsf(kAirPlayQuietestDecibels);
 }
 
-// MARK: - The session
++ (float)volumeForSessionVolume:(float)sessionVolume {
+    if (sessionVolume <= 0.0f) return 0.0f;
+    let decibels = MIN(sessionVolume, 1.0f) * fabsf(kAirPlayQuietestDecibels)
+                   + kAirPlayQuietestDecibels;
+    return powf(10.0f, decibels / 20.0f);
+}
+
+// MARK: - The group
 
 - (void)openWithCompletionHandler:(void (^)(NSError *_Nullable))handler {
-    @weakify(self);
     dispatch_async(self.sessionQueue, ^{
-        @strongify(self);
-        if (!self) return;
-
-        PAResult result = PAResultOK;
-        let session = pa_session_open(self.receiver.host.UTF8String,
-                                      self.receiver.port,
-                                      self.senderName.UTF8String,
-                                      &result);
-
-        if (session) {
-            [self.sessionLock lock];
-            self.session = session;
-            [self.sessionLock unlock];
-
-            pa_session_set_volume(session, [LWAirPlayOutput sessionVolumeForVolume:self.volume]);
+        [self.sessionLock lock];
+        let cancelled = self.closed;
+        [self.sessionLock unlock];
+        if (cancelled) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                handler([LWAirPlayOutput errorForResult:PAResultSessionEnded]);
+            });
+            return;
         }
 
-        let error = session ? nil : [LWAirPlayOutput errorForResult:result];
+        let receivers = self.receivers;
+        let count = receivers.count;
+        const char *identifiers[count];
+        const char *hosts[count];
+        uint16_t ports[count];
+        for (NSUInteger index = 0; index < count; index++) {
+            let receiver = receivers[index];
+            identifiers[index] = receiver.identifier.UTF8String;
+            hosts[index] = receiver.host.UTF8String;
+            ports[index] = receiver.port;
+        }
+        PAResult result = PAResultOK;
+        PAGroup *group = self.volumeMemory
+            ? pa_group_open_with_volume_memory(identifiers, hosts, ports, count,
+                                               self.senderName.UTF8String, self.volumeMemory, &result)
+            : pa_group_open(identifiers, hosts, ports, count, self.senderName.UTF8String, &result);
+
+        [self.sessionLock lock];
+        let wasClosed = self.closed;
+        if (group && !wasClosed) self.group = group;
+        [self.sessionLock unlock];
+        if (group && wasClosed) {
+            pa_group_close(group);
+            group = NULL;
+            result = PAResultSessionEnded;
+        }
+        if (group) {
+            [self startMembershipTimer];
+            [self refreshVolumesFromGroup:group];
+        }
+
+        let error = group ? nil : [LWAirPlayOutput errorForResult:result];
 
         dispatch_async(dispatch_get_main_queue(), ^{
             handler(error);
@@ -143,42 +224,143 @@ static const float kAirPlayQuietestDecibels = -30.0f;
     });
 }
 
+- (void)addReceiver:(LWAirPlayReceiver *)receiver completionHandler:(void (^)(NSError *_Nullable))handler {
+    dispatch_async(self.sessionQueue, ^{
+        [self.sessionLock lock];
+        let group = self.closed ? NULL : self.group;
+        [self.sessionLock unlock];
+        PAResult result = group ? pa_group_add(group, receiver.identifier.UTF8String,
+                                                receiver.host.UTF8String, receiver.port) : PAResultSessionEnded;
+        if (result == PAResultOK) self.receivers = [self.receivers arrayByAddingObject:receiver];
+        if (result == PAResultOK) [self refreshVolumesFromGroup:group];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            handler(result == PAResultOK ? nil : [LWAirPlayOutput errorForResult:result]);
+        });
+    });
+}
+
+- (void)removeReceiver:(LWAirPlayReceiver *)receiver completionHandler:(void (^)(NSError *_Nullable))handler {
+    dispatch_async(self.sessionQueue, ^{
+        [self.sessionLock lock];
+        let group = self.closed ? NULL : self.group;
+        [self.sessionLock unlock];
+        let result = group ? pa_group_remove(group, receiver.identifier.UTF8String) : PAResultSessionEnded;
+        if (result == PAResultOK) {
+            self.receivers = [self.receivers filteredArrayUsingPredicate:
+                [NSPredicate predicateWithBlock:^BOOL(LWAirPlayReceiver *member, NSDictionary *bindings) {
+                    return ![member.identifier isEqualToString:receiver.identifier];
+                }]];
+            [self refreshVolumesFromGroup:group];
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            handler(result == PAResultOK ? nil : [LWAirPlayOutput errorForResult:result]);
+        });
+    });
+}
+
 - (void)close {
     [self.sessionLock lock];
-    let session = self.session;
-    self.session = NULL;
+    if (self.closed) { [self.sessionLock unlock]; return; }
+    self.closed = YES;
     [self.sessionLock unlock];
 
-    if (!session) return;
-
-    // Waits for the sender's own thread, which is why it is not done on the caller's.
-    let name = self.receiver.name;
     dispatch_async(self.sessionQueue, ^{
-        // The figures come back from closing rather than being fetched afterwards, because closing
-        // releases what the pointer names. This is the only chance to read how the session went, and
-        // it is the moment somebody wants to know.
-        PASessionReport report = {0};
-        pa_session_close(session, &report);
-
-        if (report.inventedPackets > 0 || report.fellBehind > 0) {
-            LWLogInfo(@"AirPlay '%@' ended: %.2f s invented over %zu packet(s), %.1f s waited, "
-                       "%zu time(s) behind the anchor",
-                      name, report.inventedSeconds, report.inventedPackets,
-                      report.waitedSeconds, report.fellBehind);
+        if (self.membershipTimer) {
+            dispatch_source_cancel(self.membershipTimer);
+            self.membershipTimer = nil;
         }
+        [self.sessionLock lock];
+        let group = self.group;
+        self.group = NULL;
+        [self.sessionLock unlock];
+        pa_group_close(group);
     });
+}
+
+- (void)startMembershipTimer {
+    let timer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, self.sessionQueue);
+    self.membershipTimer = timer;
+    dispatch_source_set_timer(timer, dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC),
+                              NSEC_PER_SEC, NSEC_PER_SEC / 10);
+    @weakify(self);
+    dispatch_source_set_event_handler(timer, ^{
+        @strongify(self);
+        if (!self) return;
+        [self.sessionLock lock];
+        let group = self.closed ? NULL : self.group;
+        [self.sessionLock unlock];
+        if (!group) return;
+        if (!pa_group_is_running(group)) {
+            dispatch_source_cancel(self.membershipTimer);
+            self.membershipTimer = nil;
+            [self reportEnded];
+            return;
+        }
+
+        let count = pa_group_member_count(group);
+        if (count == 0) return;
+        let present = NSMutableSet.new;
+        for (size_t index = 0; index < count; index++) {
+            char identifier[PA_MAX_ID];
+            let length = pa_group_member_id(group, index, identifier, sizeof(identifier));
+            if (length == 0 || length >= sizeof(identifier)) return;
+            [present addObject:@(identifier)];
+        }
+        if (present.count != count || pa_group_member_count(group) != count) return;
+        for (NSString *identifier in [self removeMissingReceiversFromIdentifiers:present]) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (self.receiverLostHandler) self.receiverLostHandler(identifier);
+            });
+        }
+        [self refreshVolumesFromGroup:group];
+    });
+    dispatch_resume(timer);
+}
+
+- (void)refreshVolumesFromGroup:(PAGroup *)group {
+    NSMutableDictionary<NSString *, NSNumber *> *volumes = NSMutableDictionary.new;
+    for (LWAirPlayReceiver *receiver in self.receivers) {
+        float level = 0.0f;
+        if (pa_group_get_volume(group, receiver.identifier.UTF8String, &level)) {
+            volumes[receiver.identifier] = @(level);
+        }
+    }
+    float mean = 0.0f;
+    let average = pa_group_get_average_volume(group, &mean) ? @(mean) : nil;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (self.isRunning) [self publishObservedSessionVolumes:volumes groupVolume:average];
+    });
+}
+
+- (void)publishObservedSessionVolumes:(NSDictionary<NSString *, NSNumber *> *)volumes
+                         groupVolume:(NSNumber *)groupVolume {
+    NSMutableDictionary<NSString *, NSNumber *> *display = NSMutableDictionary.new;
+    for (NSString *identifier in volumes) {
+        display[identifier] = @([LWAirPlayOutput volumeForSessionVolume:volumes[identifier].floatValue]);
+    }
+    let average = groupVolume ? @([LWAirPlayOutput volumeForSessionVolume:groupVolume.floatValue]) : nil;
+    if ([self.speakerVolumes isEqualToDictionary:display] &&
+        (self.groupVolume == average || [self.groupVolume isEqualToNumber:average])) return;
+    self.speakerVolumes = display;
+    self.groupVolume = average;
+    if (self.volumeChangedHandler) self.volumeChangedHandler(self.speakerVolumes, self.groupVolume);
+}
+
+- (NSArray<NSString *> *)removeMissingReceiversFromIdentifiers:(NSSet<NSString *> *)identifiers {
+    NSMutableArray<NSString *> *missing = NSMutableArray.new;
+    NSMutableArray<LWAirPlayReceiver *> *remaining = NSMutableArray.new;
+    for (LWAirPlayReceiver *receiver in self.receivers) {
+        if ([identifiers containsObject:receiver.identifier]) [remaining addObject:receiver];
+        else [missing addObject:receiver.identifier];
+    }
+    self.receivers = remaining;
+    return missing;
 }
 
 // MARK: - The audio
 
 - (void)writeBuffer:(AVAudioPCMBuffer *)buffer {
     if (buffer.frameLength == 0) return;
-
-    [self.sessionLock lock];
-    let session = self.session;
-    [self.sessionLock unlock];
-
-    if (!session) return;
 
     let converted = [self convertBuffer:buffer];
     if (!converted || converted.frameLength == 0) {
@@ -193,32 +375,33 @@ static const float kAirPlayQuietestDecibels = -30.0f;
     }
 
     // Interleaved, so every sample sits in the first channel's block.
-    let taken = pa_session_write(session, frames[0], converted.frameLength);
+    [self.sessionLock lock];
+    let group = self.closed ? NULL : self.group;
+    let taken = group ? pa_group_write(group, frames[0], converted.frameLength) : NO;
+    let running = group ? pa_group_is_running(group) : NO;
+    [self.sessionLock unlock];
 
     [self noteWriteOfFrames:converted.frameLength
                       taken:taken
                        peak:[LWAirPlayOutput peakOfBuffer:converted]];
 
-    if (!taken && !pa_session_is_running(session)) {
+    if (group && !taken && !running) {
         [self reportEnded];
     }
 }
 
 - (NSUInteger)discardHeldAudio {
     [self.sessionLock lock];
-    let session = self.session;
+    let group = self.closed ? NULL : self.group;
+    let frames = pa_group_discard_held_audio(group);
     [self.sessionLock unlock];
-
-    if (!session) return 0;
 
     // The converter is left alone. It keeps what it has not emitted yet between calls, which after a
     // change of podcast is about seven milliseconds belonging to the one that stopped, and clearing
     // it from here would mean writing a pointer the audio thread reads. It replaces itself anyway as
     // soon as the new stream arrives in a different format.
-    let frames = pa_session_discard_held_audio(session);
-
-    LWLogInfo(@"AirPlay '%@': dropped %.2f s the speaker had not played yet",
-              self.receiver.name, (double)frames / kAirPlaySampleRate);
+    LWLogInfo(@"AirPlay group: dropped %.2f s not yet sent to the speakers",
+              (double)frames / kAirPlaySampleRate);
 
     return frames;
 }
@@ -290,35 +473,22 @@ static const float kAirPlayQuietestDecibels = -30.0f;
     let secondsTaken = (double)self.framesTaken / kAirPlaySampleRate;
     let secondsRefused = (double)self.framesRefused / kAirPlaySampleRate;
     let loudest = self.peakSinceReport;
-    let name = self.receiver.name;
-
     self.framesTaken = 0;
     self.framesRefused = 0;
     self.peakSinceReport = 0.0f;
     self.lastReportedAt = now;
 
-    // On the session's own queue, which is where closing runs. Taking the pointer under the lock
-    // and then calling through it once the lock is released protects nothing: closing nils the
-    // property under that same lock and releases the session afterwards, so a pointer that was
-    // alive when it was read can be dead by the time it is used. The queue is serial, so a read
-    // placed on it either happens before the close or does not happen at all.
+    // Keep diagnostics away from the audio callback, where conversion and copying have deadlines.
     @weakify(self);
     dispatch_async(self.sessionQueue, ^{
         @strongify(self);
         if (!self) return;
 
-        // What the speaker had to be given because nothing arrived in time. Taken as a difference,
-        // because the session counts from when it opened and what matters is this stretch. A hole
-        // in the audio is heard as crackle and gets blamed on the speaker, so it belongs on the
-        // same line as the rest.
-        let invented = pa_session_invented_seconds(self.session);
-        let inventedHere = invented - self.inventedAtLastReport;
-        self.inventedAtLastReport = invented;
-
-        LWLogInfo(@"AirPlay '%@': %.1f s taken, %.1f s refused, %.2f s invented, over %.1f s, "
-                   "peak %.4f, session %@",
-                  name, secondsTaken, secondsRefused, inventedHere, elapsed, loudest,
-                  (self.session ? @"running" : @"not running"));
+        NSArray<NSString *> *names = [self.receivers valueForKey:@"name"];
+        LWLogInfo(@"AirPlay group '%@': %.1f s taken, %.1f s refused, over %.1f s, "
+                   "peak %.4f, %.2f s buffered",
+                  names, secondsTaken, secondsRefused, elapsed, loudest,
+                  (double)pa_group_held_frames(self.group) / kAirPlaySampleRate);
     });
 }
 

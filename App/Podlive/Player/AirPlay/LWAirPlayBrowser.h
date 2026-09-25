@@ -21,6 +21,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// The receivers currently visible, sorted by name. Written on the main thread.
 @property (nonatomic, readonly) NSArray<LWAirPlayReceiver *> *receivers;
 
+/// Product descriptions resolved by PlayableAirplay, keyed by stable receiver identifier.
+@property (nonatomic, readonly) NSDictionary<NSString *, NSString *> *productNames;
+
 /// Called on the main thread with the whole set each time it changes, rather than with what moved.
 @property (nonatomic, copy, nullable) void (^receiversChangedHandler)(NSArray<LWAirPlayReceiver *> *receivers);
 

@@ -6,7 +6,9 @@
 #import "LWPlayerAirPlayPopoverController.h"
 #import "LWAirPlayBrowser.h"
 #import "LWAirPlayReceiver.h"
+#import "LWPlayerVolumeSlider.h"
 
+#import <QuartzCore/QuartzCore.h>
 #import <sys/sysctl.h>
 
 #import "PlayableAirplay.h"
@@ -14,12 +16,17 @@
 #import "NSFont+Podlive.h"
 #import "NSImage+Podlive.h"
 
-static const CGFloat kContentPadding = 6.0;
 static const CGFloat kContentWidth = 340.0;
+static const CGFloat kContentPadding = 6.0;
 
 // Taller than the symbol it holds, so a row has room above and below it. Below about 46 the symbol
 // meets the row's edge and the list reads as one block rather than as a set of rows.
 static const CGFloat kRowHeight = 48.0;
+static const NSUInteger kMaximumVisibleSpeakers = 8;
+static const CGFloat kSpeakerVolumeRowHeight = 82.0;
+static const CGFloat kGroupVolumeRowHeight = 66.0;
+static const CFTimeInterval kGroupEntranceDuration = 0.22;
+static const CGFloat kVolumeControlSpacing = 8.0;
 static const CGFloat kRowInset = 8.0;
 static const CGFloat kRowSpacing = 12.0;
 
@@ -35,34 +42,28 @@ static const CGFloat kRowFontSize = 17.0;
 
 /// What the thing is, under the name somebody gave it. Quiet enough not to compete with the name.
 static const CGFloat kRowSubtitleFontSize = 12.5;
+static const CGFloat kRowSubtitleOpacity = 0.85;
 
 /// The gap between the two lines.
 static const CGFloat kRowSubtitleGap = 1.0;
 
-/// The switch on the right of every row, sized to be hit rather than aimed at.
-static const CGFloat kRowToggleSize = 24.0;
+/// The checkbox on the right of every row, sized to be hit rather than aimed at.
+static const CGFloat kRowToggleSize = 18.0;
+static const CGFloat kSpinnerSize = 16.0;
+static const CGFloat kStatusCenterInset = 20.0;
 
 /// How far the hover mark is inset from the row, and how round it is.
 static const CGFloat kHoverInset = 3.0;
 static const CGFloat kHoverCornerRadius = 9.0;
 
-// The rule between this Mac and the speakers, and the room around it.
-static const CGFloat kSeparatorRowHeight = 13.0;
+static NSString *const kGroupVolumeRequestKey = @"<Podlive group volume>";
 
-// Enough for the Mac plus a handful of speakers. Beyond that the list scrolls rather than growing
-// past the window.
-static const CGFloat kMaximumListHeight = 520.0;
-
-/// Where the fixed rows sit. Everything from kFirstReceiverRow down is a speaker on the network.
 typedef NS_ENUM(NSInteger, LWAirPlayRow) {
     /// Always first, and always there, because the audio has to be somewhere.
     LWAirPlayRowThisMac = 0,
-
-    /// A rule rather than a destination, so it takes no click and carries no name.
-    LWAirPlayRowSeparator = 1,
 };
 
-static const NSInteger kFirstReceiverRow = 2;
+static const NSInteger kFirstReceiverRow = 1;
 
 /**
  A row that draws a mark behind itself whilst the pointer is over it.
@@ -186,10 +187,27 @@ static const NSInteger kFirstReceiverRow = 2;
 @property (nonatomic, strong) LWAirPlayBrowser *browser;
 @property (nonatomic, strong) NSScrollView *scrollView;
 @property (nonatomic, strong) LWAirPlayTableView *tableView;
+@property (nonatomic, strong) LWAirPlayTableView *macTableView;
+@property (nonatomic, strong) NSVisualEffectView *macHeader;
 @property (nonatomic, strong) NSLayoutConstraint *listHeight;
+@property (nonatomic, strong) NSView *groupFooter;
+@property (nonatomic, strong) NSView *footerHost;
+@property (nonatomic, strong) NSLayoutConstraint *footerHeight;
 
 /// What the browser has found, sorted by name. The Mac is not in here; it is row zero.
 @property (nonatomic, strong) NSArray<LWAirPlayReceiver *> *receivers;
+@property (nonatomic, assign) BOOL changePending;
+@property (nonatomic, copy, nullable) NSString *pendingReceiverIdentifier;
+@property (nonatomic, strong) NSMutableDictionary<NSString *, LWPlayerVolumeSlider *> *visibleSpeakerSliders;
+@property (nonatomic, strong) NSMutableDictionary<NSString *, NSTextField *> *visibleSpeakerVolumeLabels;
+@property (nonatomic, strong, nullable) LWPlayerVolumeSlider *visibleGroupSlider;
+@property (nonatomic, strong, nullable) NSTextField *visibleGroupVolumeLabel;
+/// The last slider position per target while the network has not yet confirmed it.
+@property (nonatomic, strong) NSMutableDictionary<NSString *, NSNumber *> *requestedVolumes;
+@property (nonatomic, strong) NSMutableDictionary<NSString *, NSNumber *> *volumeRequestSequences;
+@property (nonatomic, strong) NSMutableSet<NSString *> *volumeRequestsInFlight;
+@property (nonatomic, assign) NSUInteger nextVolumeRequestSequence;
+@property (nonatomic, assign) NSUInteger selectionAnimationGeneration;
 @end
 
 @implementation LWPlayerAirPlayPopoverController
@@ -199,6 +217,13 @@ static const NSInteger kFirstReceiverRow = 2;
     if (!self) return nil;
 
     _receivers = @[];
+    _chosenReceivers = @[];
+    _speakerVolumes = @{};
+    _visibleSpeakerSliders = NSMutableDictionary.new;
+    _visibleSpeakerVolumeLabels = NSMutableDictionary.new;
+    _requestedVolumes = NSMutableDictionary.new;
+    _volumeRequestSequences = NSMutableDictionary.new;
+    _volumeRequestsInFlight = NSMutableSet.new;
 
     return self;
 }
@@ -226,7 +251,7 @@ static const NSInteger kFirstReceiverRow = 2;
     }
 
     [self.browser start];
-    [self.tableView reloadData];
+    [self reloadRows];
     [self updateListHeight];
 }
 
@@ -236,112 +261,321 @@ static const NSInteger kFirstReceiverRow = 2;
     [self.browser stop];
 }
 
+- (void)viewDidAppear {
+    [super viewDidAppear];
+    if (self.chosenReceivers.count > 1) [self animateGroupFooterEntrance];
+}
+
 // MARK: - Custom Accessors
 
-- (void)setChosenReceiver:(LWAirPlayReceiver *)chosenReceiver {
-    _chosenReceiver = chosenReceiver;
+- (void)setChosenReceivers:(NSArray<LWAirPlayReceiver *> *)chosenReceivers {
+    let previousReceivers = _chosenReceivers;
+    if (![_chosenReceivers isEqualToArray:chosenReceivers]) {
+        [self.requestedVolumes removeAllObjects];
+        [self.volumeRequestSequences removeAllObjects];
+    }
+    _chosenReceivers = [chosenReceivers copy];
+    self.changePending = NO;
+    self.pendingReceiverIdentifier = nil;
 
     if (self.isViewLoaded) {
-        [self.tableView reloadData];
+        if (self.view.window && !NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion &&
+            ![previousReceivers isEqualToArray:chosenReceivers]) {
+            [self animateSelectionChangeFromReceivers:previousReceivers];
+        } else {
+            self.selectionAnimationGeneration++;
+            [self.groupFooter.layer removeAllAnimations];
+            self.groupFooter.hidden = chosenReceivers.count < 2;
+            self.footerHeight.constant = chosenReceivers.count > 1 ? kGroupVolumeRowHeight : 0;
+            [self reloadRows];
+            [self updateListHeight];
+        }
     }
+}
+
+- (void)animateSelectionChangeFromReceivers:(NSArray<LWAirPlayReceiver *> *)previousReceivers {
+    let generation = ++self.selectionAnimationGeneration;
+    let wasGrouped = previousReceivers.count > 1;
+    let isGrouped = self.chosenReceivers.count > 1;
+    NSMutableIndexSet *changedRows = NSMutableIndexSet.new;
+    NSMutableIndexSet *addedRows = NSMutableIndexSet.new;
+    NSMutableIndexSet *removedRows = NSMutableIndexSet.new;
+    NSMutableArray<NSTableCellView *> *departingCells = NSMutableArray.new;
+
+    for (NSUInteger index = 0; index < self.receivers.count; index++) {
+        let receiver = self.receivers[index];
+        let wasChosen = [previousReceivers containsObject:receiver];
+        let isChosen = [self.chosenReceivers containsObject:receiver];
+        if (wasChosen == isChosen) continue;
+        [changedRows addIndex:index];
+        if (isChosen) {
+            [addedRows addIndex:index];
+        } else {
+            [removedRows addIndex:index];
+            let cell = (NSTableCellView *)[self.tableView viewAtColumn:0 row:index makeIfNecessary:NO];
+            if (cell) [departingCells addObject:cell];
+        }
+    }
+
+    [self.macTableView reloadData];
+    if (addedRows.count > 0) {
+        [self.tableView reloadDataForRowIndexes:addedRows columnIndexes:[NSIndexSet indexSetWithIndex:0]];
+    }
+    for (NSTableCellView *cell in departingCells) {
+        cell.textField.textColor = NSColor.secondaryLabelColor;
+        for (NSView *view in cell.subviews) {
+            if ([view isKindOfClass:NSButton.class]) ((NSButton *)view).state = NSControlStateValueOff;
+            [self animateVolumeControl:view appearing:NO];
+        }
+    }
+    for (NSUInteger index = addedRows.firstIndex; index != NSNotFound; index = [addedRows indexGreaterThanIndex:index]) {
+        let cell = (NSTableCellView *)[self.tableView viewAtColumn:0 row:index makeIfNecessary:YES];
+        for (NSView *view in cell.subviews) [self animateVolumeControl:view appearing:YES];
+    }
+
+    if (!wasGrouped && isGrouped) self.groupFooter.hidden = NO;
+    [self.groupFooter.layer removeAllAnimations];
+    if (wasGrouped != isGrouped) [self animateGroupFooterAppearing:isGrouped];
+
+    [self.view layoutSubtreeIfNeeded];
+    [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
+        context.duration = kGroupEntranceDuration;
+        context.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+        if (changedRows.count > 0) [self.tableView noteHeightOfRowsWithIndexesChanged:changedRows];
+        self.footerHeight.constant = isGrouped ? kGroupVolumeRowHeight : 0;
+        [self updateListHeight];
+        [self.view.animator layoutSubtreeIfNeeded];
+    } completionHandler:^{
+        if (generation != self.selectionAnimationGeneration) return;
+        if (removedRows.count > 0) {
+            [self.tableView reloadDataForRowIndexes:removedRows columnIndexes:[NSIndexSet indexSetWithIndex:0]];
+            for (NSTableCellView *cell in departingCells) {
+                for (NSView *view in cell.subviews) [view.layer removeAnimationForKey:@"speakerVolumeExit"];
+            }
+        }
+        self.groupFooter.hidden = !isGrouped;
+        [self.groupFooter.layer removeAllAnimations];
+        for (LWAirPlayReceiver *receiver in previousReceivers) {
+            if (![self.chosenReceivers containsObject:receiver]) {
+                [self.visibleSpeakerSliders removeObjectForKey:receiver.identifier];
+                [self.visibleSpeakerVolumeLabels removeObjectForKey:receiver.identifier];
+            }
+        }
+    }];
+}
+
+- (void)animateVolumeControl:(NSView *)view appearing:(BOOL)appearing {
+    if (![view.identifier isEqualToString:@"speakerVolumeControl"]) return;
+    view.wantsLayer = YES;
+    let animation = [CABasicAnimation animationWithKeyPath:@"opacity"];
+    animation.fromValue = appearing ? @0 : @1;
+    animation.toValue = appearing ? @1 : @0;
+    animation.duration = kGroupEntranceDuration;
+    animation.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+    if (!appearing) {
+        animation.removedOnCompletion = NO;
+        animation.fillMode = kCAFillModeForwards;
+    }
+    [view.layer addAnimation:animation forKey:appearing ? @"speakerVolumeEntrance" : @"speakerVolumeExit"];
+}
+
+- (void)animateGroupFooterAppearing:(BOOL)appearing {
+    let slide = [CABasicAnimation animationWithKeyPath:@"transform.translation.y"];
+    slide.fromValue = appearing ? @(-kGroupVolumeRowHeight) : @0;
+    slide.toValue = appearing ? @0 : @(-kGroupVolumeRowHeight);
+    slide.duration = kGroupEntranceDuration;
+    slide.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+    [self.groupFooter.layer addAnimation:slide forKey:appearing ? @"groupEntrance" : @"groupExit"];
+
+    let fade = [CABasicAnimation animationWithKeyPath:@"opacity"];
+    fade.fromValue = appearing ? @0 : @1;
+    fade.toValue = appearing ? @1 : @0;
+    fade.duration = kGroupEntranceDuration;
+    fade.timingFunction = slide.timingFunction;
+    [self.groupFooter.layer addAnimation:fade forKey:appearing ? @"groupEntranceOpacity" : @"groupExitOpacity"];
+}
+
+- (void)setSpeakerVolumes:(NSDictionary<NSString *, NSNumber *> *)speakerVolumes {
+    _speakerVolumes = [speakerVolumes copy];
+    for (NSString *identifier in self.visibleSpeakerSliders) {
+        [self displayVolume:self.requestedVolumes[identifier] ?: _speakerVolumes[identifier]
+                   onSlider:self.visibleSpeakerSliders[identifier]
+                      label:self.visibleSpeakerVolumeLabels[identifier]];
+    }
+}
+
+- (void)setGroupVolume:(NSNumber *)groupVolume {
+    _groupVolume = groupVolume;
+    [self displayVolume:self.requestedVolumes[kGroupVolumeRequestKey] ?: groupVolume
+               onSlider:self.visibleGroupSlider label:self.visibleGroupVolumeLabel];
+}
+
+- (void)reloadRows {
+    [self.visibleSpeakerSliders removeAllObjects];
+    [self.visibleSpeakerVolumeLabels removeAllObjects];
+    [self.tableView reloadData];
+    [self.macTableView reloadData];
 }
 
 // MARK: - Setup
 
 - (void)setupList {
-    _tableView = LWAirPlayTableView.new;
-    _tableView.headerView = nil;
-    _tableView.rowHeight = kRowHeight;
-    _tableView.backgroundColor = NSColor.clearColor;
-    _tableView.style = NSTableViewStyleInset;
-    _tableView.selectionHighlightStyle = NSTableViewSelectionHighlightStyleNone;
-    _tableView.dataSource = self;
-    _tableView.delegate = self;
-    _tableView.target = self;
-    _tableView.action = @selector(rowClicked:);
+    _tableView = [self newDestinationTable];
+    _macTableView = [self newDestinationTable];
+    _macTableView.translatesAutoresizingMaskIntoConstraints = NO;
 
-    let column = [[NSTableColumn alloc] initWithIdentifier:@"destination"];
-    column.resizingMask = NSTableColumnAutoresizingMask;
-    [_tableView addTableColumn:column];
+    _macHeader = NSVisualEffectView.new;
+    _macHeader.translatesAutoresizingMaskIntoConstraints = NO;
+    _macHeader.material = NSVisualEffectMaterialHeaderView;
+    _macHeader.blendingMode = NSVisualEffectBlendingModeBehindWindow;
+    _macHeader.state = NSVisualEffectStateActive;
+    [_macHeader addSubview:_macTableView];
 
     _scrollView = NSScrollView.new;
     _scrollView.translatesAutoresizingMaskIntoConstraints = NO;
+    _scrollView.focusRingType = NSFocusRingTypeNone;
     _scrollView.drawsBackground = NO;
     _scrollView.hasVerticalScroller = YES;
     _scrollView.autohidesScrollers = YES;
     _scrollView.documentView = _tableView;
 
+    _groupFooter = NSView.new;
+    _groupFooter.translatesAutoresizingMaskIntoConstraints = NO;
+    _groupFooter.wantsLayer = YES;
+    let groupVolume = [self groupVolumeRow];
+    groupVolume.translatesAutoresizingMaskIntoConstraints = NO;
+    [_groupFooter addSubview:groupVolume];
+    _groupFooter.hidden = self.chosenReceivers.count < 2;
+
+    _footerHost = NSView.new;
+    _footerHost.translatesAutoresizingMaskIntoConstraints = NO;
+    _footerHost.wantsLayer = YES;
+    _footerHost.layer.masksToBounds = YES;
+    [_footerHost addSubview:_groupFooter];
+    _footerHeight = [_footerHost.heightAnchor constraintEqualToConstant:
+                     self.chosenReceivers.count > 1 ? kGroupVolumeRowHeight : 0];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [groupVolume.topAnchor constraintEqualToAnchor:_groupFooter.topAnchor],
+        [groupVolume.leftAnchor constraintEqualToAnchor:_groupFooter.leftAnchor],
+        [groupVolume.rightAnchor constraintEqualToAnchor:_groupFooter.rightAnchor],
+        [groupVolume.bottomAnchor constraintEqualToAnchor:_groupFooter.bottomAnchor],
+        [_groupFooter.heightAnchor constraintEqualToConstant:kGroupVolumeRowHeight],
+        [_groupFooter.topAnchor constraintEqualToAnchor:_footerHost.topAnchor],
+        _footerHeight,
+    ]];
+
+    [_macHeader addSubview:_footerHost];
+    [self.view addSubview:_macHeader];
     [self.view addSubview:_scrollView];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [_macHeader.topAnchor constraintEqualToAnchor:self.view.topAnchor],
+        [_macHeader.leftAnchor constraintEqualToAnchor:self.view.leftAnchor],
+        [_macHeader.rightAnchor constraintEqualToAnchor:self.view.rightAnchor],
+        [_macTableView.topAnchor constraintEqualToAnchor:_macHeader.topAnchor],
+        [_macTableView.leftAnchor constraintEqualToAnchor:_macHeader.leftAnchor],
+        [_macTableView.rightAnchor constraintEqualToAnchor:_macHeader.rightAnchor],
+        [_macTableView.heightAnchor constraintEqualToConstant:kRowHeight],
+        [_footerHost.topAnchor constraintEqualToAnchor:_macTableView.bottomAnchor],
+        [_footerHost.leftAnchor constraintEqualToAnchor:_macHeader.leftAnchor],
+        [_footerHost.rightAnchor constraintEqualToAnchor:_macHeader.rightAnchor],
+        [_footerHost.bottomAnchor constraintEqualToAnchor:_macHeader.bottomAnchor],
+        // Match the content bounds of a plain table cell in the scrolling list.
+        [_groupFooter.leftAnchor constraintEqualToAnchor:_macHeader.leftAnchor constant:kContentPadding + 8.0],
+        [_groupFooter.rightAnchor constraintEqualToAnchor:_macHeader.rightAnchor constant:-(kContentPadding + 9.0)],
+        [_scrollView.topAnchor constraintEqualToAnchor:_macHeader.bottomAnchor],
+        [_scrollView.leftAnchor constraintEqualToAnchor:self.view.leftAnchor constant:kContentPadding],
+        [_scrollView.rightAnchor constraintEqualToAnchor:self.view.rightAnchor constant:-kContentPadding],
+        [_scrollView.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor constant:-kContentPadding],
+    ]];
+}
+
+- (LWAirPlayTableView *)newDestinationTable {
+    let table = LWAirPlayTableView.new;
+    table.headerView = nil;
+    table.rowHeight = kRowHeight;
+    table.backgroundColor = NSColor.clearColor;
+    table.style = NSTableViewStylePlain;
+    table.focusRingType = NSFocusRingTypeNone;
+    table.selectionHighlightStyle = NSTableViewSelectionHighlightStyleNone;
+    table.dataSource = self;
+    table.delegate = self;
+    table.target = self;
+    table.action = @selector(rowClicked:);
+
+    let column = [[NSTableColumn alloc] initWithIdentifier:@"destination"];
+    column.resizingMask = NSTableColumnAutoresizingMask;
+    [table addTableColumn:column];
+    return table;
+}
+
+- (void)animateGroupFooterEntrance {
+    [self animateGroupFooterAppearing:YES];
 }
 
 // MARK: - Auto Layout
 
 - (void)setupConstraints {
-    _listHeight = [self.scrollView.heightAnchor constraintEqualToConstant:kRowHeight];
+    _listHeight = [self.scrollView.heightAnchor constraintEqualToConstant:0];
 
     [NSLayoutConstraint activateConstraints:@[
-        [self.scrollView.topAnchor constraintEqualToAnchor:self.view.topAnchor constant:kContentPadding],
-        [self.scrollView.leftAnchor constraintEqualToAnchor:self.view.leftAnchor constant:kContentPadding],
-        [self.scrollView.rightAnchor constraintEqualToAnchor:self.view.rightAnchor constant:-kContentPadding],
-        [self.scrollView.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor constant:-kContentPadding],
         [self.scrollView.widthAnchor constraintEqualToConstant:kContentWidth],
         _listHeight,
     ]];
 }
 
-// The popover grows with the list as speakers are found, up to the point where it would be taller
-// than it is useful, and scrolls from there.
+// The header owns This Mac; up to eight compact speakers fit in the list below it.
 - (void)updateListHeight {
-    let rows = (CGFloat)(self.receivers.count + 1);
-    let wanted = (rows * kRowHeight) + kSeparatorRowHeight;
-
-    self.listHeight.constant = MIN(wanted, kMaximumListHeight);
+    let selected = [self selectedReceiverCountInBrowser];
+    let wanted = (CGFloat)(self.receivers.count - selected) * kRowHeight
+               + (CGFloat)selected * kSpeakerVolumeRowHeight;
+    self.listHeight.constant = self.receivers.count > kMaximumVisibleSpeakers
+                             ? MIN(wanted, kMaximumVisibleSpeakers * kRowHeight) : wanted;
 }
 
 // MARK: - NSTableViewDataSource
 
 - (NSInteger)numberOfRowsInTableView:(NSTableView *)tableView {
-    // This Mac and the rule under it are always there, whether or not anything was found.
-    return (NSInteger)self.receivers.count + kFirstReceiverRow;
+    return tableView == self.macTableView ? 1 : (NSInteger)self.receivers.count;
+}
+
+- (NSInteger)displayRow:(NSInteger)row inTableView:(NSTableView *)tableView {
+    return tableView == self.macTableView ? LWAirPlayRowThisMac : row + kFirstReceiverRow;
 }
 
 // MARK: - NSTableViewDelegate
 
 - (CGFloat)tableView:(NSTableView *)tableView heightOfRow:(NSInteger)row {
-    return (row == LWAirPlayRowSeparator ? kSeparatorRowHeight : kRowHeight);
+    row = [self displayRow:row inTableView:tableView];
+    return row >= kFirstReceiverRow && [self isChosenRow:row] ? kSpeakerVolumeRowHeight : kRowHeight;
 }
 
 - (NSTableRowView *)tableView:(NSTableView *)tableView rowViewForRow:(NSInteger)row {
     let rowView = LWAirPlayRowView.new;
-
-    // The rule is not something to click, so it does not light up when the pointer crosses it.
-    rowView.marksHover = (row != LWAirPlayRowSeparator);
+    rowView.marksHover = YES;
 
     // Taken from the list rather than waited for, so a row built under a still pointer, which is
     // every row each time a speaker appears, comes out marked straight away.
-    rowView.hovered = (row == self.tableView.hoveredRow);
+    rowView.hovered = row == ((LWAirPlayTableView *)tableView).hoveredRow;
 
     return rowView;
 }
 
 - (NSView *)tableView:(NSTableView *)tableView viewForTableColumn:(NSTableColumn *)column row:(NSInteger)row {
-    if (row == LWAirPlayRowSeparator) {
-        return [self separatorView];
-    }
-
+    row = [self displayRow:row inTableView:tableView];
     let receiver = [self receiverForRow:row];
     let chosen = [self isChosenRow:row];
 
     let cell = NSTableCellView.new;
 
-    let symbol = [NSImageView imageViewWithImage:[self symbolForRow:row]];
+    let deviceImage = row == LWAirPlayRowThisMac ? NSImage.currentDeviceImage : nil;
+    let symbol = [NSImageView imageViewWithImage:deviceImage ?: [self symbolForRow:row]];
     symbol.translatesAutoresizingMaskIntoConstraints = NO;
     symbol.imageScaling = NSImageScaleProportionallyUpOrDown;
 
-    // Every row is a drawn symbol, so every row takes the row's colour and the list reads as one set
-    // of things. The devices serve pictures of themselves and those are not usable side by side: a
-    // Sonos Arc answers with a dark photograph and a Sonos One with a pale line drawing.
-    symbol.contentTintColor = chosen ? NSColor.controlAccentColor : NSColor.secondaryLabelColor;
+    // The Mac image is the system's picture of this model. Speaker symbols follow the row colour.
+    if (!deviceImage) symbol.contentTintColor = NSColor.secondaryLabelColor;
     [cell addSubview:symbol];
 
     let name = receiver ? receiver.name : NSLocalizedString(@"This Mac", @"AirPlay destination");
@@ -363,23 +597,34 @@ static const NSInteger kFirstReceiverRow = 2;
         subtitle.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:kRowSubtitleFontSize]
                         ?: [NSFont systemFontOfSize:kRowSubtitleFontSize];
         subtitle.textColor = NSColor.secondaryLabelColor;
+        subtitle.alphaValue = kRowSubtitleOpacity;
         [cell addSubview:subtitle];
     }
 
-    // A circle rather than a square box, because this switches a destination on rather than filling
-    // in a form. Filled and ticked whilst the audio goes there, an empty outline whilst it does not,
-    // so every row says what it would do rather than only the one in force saying what it is.
-    let on = chosen;
-    let toggleName = (on ? @"checkmark.circle.fill" : @"circle");
-    let toggleDescription = (on ? NSLocalizedString(@"Playing here", @"AirPlay destination")
-                                : NSLocalizedString(@"Play here", @"AirPlay destination"));
-    let toggleSize = [NSImageSymbolConfiguration configurationWithPointSize:kRowToggleSize
-                                                                    weight:NSFontWeightRegular];
-    let toggleSymbol = [NSImage imageWithSystemSymbolName:toggleName accessibilityDescription:toggleDescription];
-    let toggle = [NSImageView imageViewWithImage:[toggleSymbol imageWithSymbolConfiguration:toggleSize]];
-    toggle.translatesAutoresizingMaskIntoConstraints = NO;
-    toggle.contentTintColor = (on ? NSColor.controlAccentColor : NSColor.tertiaryLabelColor);
-    [cell addSubview:toggle];
+    // The native checkbox reports the confirmed destination. A connection in progress gets a
+    // spinner in its place, so the box only becomes checked after the request succeeds.
+    NSView *status = nil;
+    let connecting = receiver && [self.pendingReceiverIdentifier isEqualToString:receiver.identifier];
+    if (connecting) {
+        let spinner = NSProgressIndicator.new;
+        spinner.style = NSProgressIndicatorStyleSpinning;
+        spinner.controlSize = NSControlSizeSmall;
+        spinner.indeterminate = YES;
+        spinner.translatesAutoresizingMaskIntoConstraints = NO;
+        spinner.accessibilityLabel = NSLocalizedString(@"Connecting", @"AirPlay destination");
+        [spinner startAnimation:nil];
+        status = spinner;
+    } else {
+        let toggle = [NSButton checkboxWithTitle:@"" target:self action:@selector(destinationCheckboxClicked:)];
+        toggle.state = chosen ? NSControlStateValueOn : NSControlStateValueOff;
+        toggle.focusRingType = NSFocusRingTypeNone;
+        toggle.accessibilityLabel = name;
+        toggle.tag = receiver ? 1 : 0;
+        toggle.identifier = receiver.identifier;
+        status = toggle;
+    }
+    status.translatesAutoresizingMaskIntoConstraints = NO;
+    [cell addSubview:status];
 
     cell.textField = label;
     cell.imageView = symbol;
@@ -391,30 +636,33 @@ static const NSInteger kFirstReceiverRow = 2;
     [cell addLayoutGuide:text];
 
     NSMutableArray<NSLayoutConstraint *> *layout = [@[
-        [symbol.leftAnchor constraintEqualToAnchor:cell.leftAnchor constant:kRowInset],
+        [symbol.centerXAnchor constraintEqualToAnchor:cell.leftAnchor constant:kRowInset + kRowSymbolWidth / 2.0],
         [symbol.centerYAnchor constraintEqualToAnchor:cell.centerYAnchor],
-        [symbol.widthAnchor constraintEqualToConstant:kRowSymbolWidth],
+        [symbol.widthAnchor constraintEqualToConstant:deviceImage ? 44.0 : kRowSymbolWidth],
         // Held to a square, so the row's height is decided here rather than by whichever symbol
         // happens to be the tallest.
-        [symbol.heightAnchor constraintEqualToConstant:kRowSymbolWidth],
+        [symbol.heightAnchor constraintEqualToConstant:deviceImage ? 44.0 : kRowSymbolWidth],
 
-        [label.leftAnchor constraintEqualToAnchor:symbol.rightAnchor constant:kRowSpacing],
+        [label.leftAnchor constraintEqualToAnchor:cell.leftAnchor
+                                          constant:kRowInset + kRowSymbolWidth + kRowSpacing
+                                                 + (row == LWAirPlayRowThisMac ? kContentPadding : 0.0)],
 
         [text.topAnchor constraintEqualToAnchor:label.topAnchor],
-        [text.centerYAnchor constraintEqualToAnchor:cell.centerYAnchor],
 
-        [toggle.leftAnchor constraintGreaterThanOrEqualToAnchor:label.rightAnchor constant:kRowSpacing],
-        [toggle.rightAnchor constraintEqualToAnchor:cell.rightAnchor constant:-kRowInset],
-        [toggle.centerYAnchor constraintEqualToAnchor:cell.centerYAnchor],
-        [toggle.widthAnchor constraintEqualToConstant:kRowToggleSize],
-        [toggle.heightAnchor constraintEqualToConstant:kRowToggleSize],
+        [status.leftAnchor constraintGreaterThanOrEqualToAnchor:label.rightAnchor constant:kRowSpacing],
+        [status.centerXAnchor constraintEqualToAnchor:cell.rightAnchor
+                                            constant:-kStatusCenterInset
+                                                   - (row == LWAirPlayRowThisMac ? kContentPadding : 0.0)],
+        [status.centerYAnchor constraintEqualToAnchor:text.centerYAnchor],
+        [status.widthAnchor constraintEqualToConstant:connecting ? kSpinnerSize : kRowToggleSize],
+        [status.heightAnchor constraintEqualToConstant:connecting ? kSpinnerSize : kRowToggleSize],
     ] mutableCopy];
 
     if (subtitle) {
         [layout addObjectsFromArray:@[
             [subtitle.leftAnchor constraintEqualToAnchor:label.leftAnchor],
             [subtitle.topAnchor constraintEqualToAnchor:label.bottomAnchor constant:kRowSubtitleGap],
-            [subtitle.rightAnchor constraintLessThanOrEqualToAnchor:toggle.leftAnchor constant:-kRowSpacing],
+            [subtitle.rightAnchor constraintLessThanOrEqualToAnchor:status.leftAnchor constant:-kRowSpacing],
             [text.bottomAnchor constraintEqualToAnchor:subtitle.bottomAnchor],
         ]];
     }
@@ -422,36 +670,254 @@ static const NSInteger kFirstReceiverRow = 2;
         [layout addObject:[text.bottomAnchor constraintEqualToAnchor:label.bottomAnchor]];
     }
 
+    if (chosen && receiver) {
+        let percentage = [self newVolumeLabel];
+        let slider = [self volumeSliderForIdentifier:receiver.identifier label:percentage];
+        let quiet = [self newVolumeSymbol:@"speaker.fill"];
+        let loud = [self newVolumeSymbol:@"speaker.wave.3.fill"];
+        slider.identifier = @"speakerVolumeControl";
+        quiet.identifier = @"speakerVolumeControl";
+        loud.identifier = @"speakerVolumeControl";
+        percentage.identifier = @"speakerVolumeControl";
+        [cell addSubview:slider];
+        [cell addSubview:quiet];
+        [cell addSubview:loud];
+        [cell addSubview:percentage];
+        self.visibleSpeakerSliders[receiver.identifier] = slider;
+        self.visibleSpeakerVolumeLabels[receiver.identifier] = percentage;
+        [layout addObjectsFromArray:@[
+            [text.topAnchor constraintEqualToAnchor:cell.topAnchor constant:kRowInset],
+            [quiet.leftAnchor constraintEqualToAnchor:label.leftAnchor],
+            [quiet.centerYAnchor constraintEqualToAnchor:slider.centerYAnchor],
+            [quiet.widthAnchor constraintEqualToConstant:18.0],
+            [slider.leftAnchor constraintEqualToAnchor:quiet.rightAnchor constant:kVolumeControlSpacing],
+            [slider.rightAnchor constraintEqualToAnchor:loud.leftAnchor constant:-kVolumeControlSpacing],
+            [loud.centerYAnchor constraintEqualToAnchor:slider.centerYAnchor],
+            [loud.widthAnchor constraintEqualToConstant:18.0],
+            [loud.rightAnchor constraintEqualToAnchor:percentage.leftAnchor constant:-kVolumeControlSpacing],
+            [slider.topAnchor constraintEqualToAnchor:text.bottomAnchor constant:5.0],
+            [slider.bottomAnchor constraintLessThanOrEqualToAnchor:cell.bottomAnchor constant:-kRowInset],
+            [percentage.rightAnchor constraintEqualToAnchor:cell.rightAnchor constant:-kRowInset],
+            [percentage.centerYAnchor constraintEqualToAnchor:slider.centerYAnchor],
+            [percentage.widthAnchor constraintEqualToConstant:42.0],
+        ]];
+    } else {
+        [layout addObject:[text.centerYAnchor constraintEqualToAnchor:cell.centerYAnchor]];
+    }
+
     [NSLayoutConstraint activateConstraints:layout];
 
     return cell;
 }
 
+- (NSView *)groupVolumeRow {
+    let row = NSView.new;
+    let title = [NSTextField labelWithString:NSLocalizedString(@"Group volume", @"AirPlay volume")];
+    title.translatesAutoresizingMaskIntoConstraints = NO;
+    title.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:kRowSubtitleFontSize]
+              ?: [NSFont systemFontOfSize:kRowSubtitleFontSize];
+    title.textColor = NSColor.secondaryLabelColor;
+
+    let percentage = [self newVolumeLabel];
+    let slider = [self volumeSliderForIdentifier:nil label:percentage];
+    let quiet = [self newVolumeSymbol:@"speaker.fill"];
+    let loud = [self newVolumeSymbol:@"speaker.wave.3.fill"];
+    self.visibleGroupSlider = slider;
+    self.visibleGroupVolumeLabel = percentage;
+    [row addSubview:title];
+    [row addSubview:slider];
+    [row addSubview:quiet];
+    [row addSubview:loud];
+    [row addSubview:percentage];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [title.leftAnchor constraintEqualToAnchor:row.leftAnchor constant:kRowInset + kRowSymbolWidth + kRowSpacing],
+        [title.topAnchor constraintEqualToAnchor:row.topAnchor constant:kRowInset],
+        [quiet.leftAnchor constraintEqualToAnchor:title.leftAnchor],
+        [quiet.centerYAnchor constraintEqualToAnchor:slider.centerYAnchor],
+        [quiet.widthAnchor constraintEqualToConstant:18.0],
+        [slider.leftAnchor constraintEqualToAnchor:quiet.rightAnchor constant:kVolumeControlSpacing],
+        [slider.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:4.0],
+        [slider.rightAnchor constraintEqualToAnchor:loud.leftAnchor constant:-kVolumeControlSpacing],
+        [loud.centerYAnchor constraintEqualToAnchor:slider.centerYAnchor],
+        [loud.widthAnchor constraintEqualToConstant:18.0],
+        [loud.rightAnchor constraintEqualToAnchor:percentage.leftAnchor constant:-kVolumeControlSpacing],
+        [slider.bottomAnchor constraintLessThanOrEqualToAnchor:row.bottomAnchor constant:-kRowInset],
+        [percentage.rightAnchor constraintEqualToAnchor:row.rightAnchor constant:-kRowInset],
+        [percentage.centerYAnchor constraintEqualToAnchor:slider.centerYAnchor],
+        [percentage.widthAnchor constraintEqualToConstant:42.0],
+    ]];
+    return row;
+}
+
+- (NSImageView *)newVolumeSymbol:(NSString *)name {
+    let image = [NSImage imageWithSystemSymbolName:name accessibilityDescription:nil];
+    let configuration = [NSImageSymbolConfiguration configurationWithPointSize:12.0 weight:NSFontWeightRegular];
+    let view = [NSImageView imageViewWithImage:[image imageWithSymbolConfiguration:configuration]];
+    view.translatesAutoresizingMaskIntoConstraints = NO;
+    view.contentTintColor = NSColor.secondaryLabelColor;
+    return view;
+}
+
+- (NSTextField *)newVolumeLabel {
+    let label = [NSTextField labelWithString:@"—"];
+    label.translatesAutoresizingMaskIntoConstraints = NO;
+    label.alignment = NSTextAlignmentRight;
+    label.textColor = NSColor.secondaryLabelColor;
+    label.font = [NSFont monospacedDigitSystemFontOfSize:NSFont.smallSystemFontSize
+                                                 weight:NSFontWeightRegular];
+    return label;
+}
+
+- (LWPlayerVolumeSlider *)volumeSliderForIdentifier:(NSString *)identifier label:(NSTextField *)label {
+    let slider = LWPlayerVolumeSlider.new;
+    slider.controlSize = NSControlSizeSmall;
+    slider.focusRingType = NSFocusRingTypeNone;
+    slider.minValue = 0.0;
+    slider.maxValue = 1.0;
+    slider.continuous = YES;
+    slider.deliversActionsImmediately = YES;
+    slider.accessibilityLabel = identifier ? NSLocalizedString(@"Speaker volume", @"AirPlay volume")
+                                           : NSLocalizedString(@"Group volume", @"AirPlay volume");
+    let target = identifier ?: kGroupVolumeRequestKey;
+    [self displayVolume:self.requestedVolumes[target] ?: (identifier ? self.speakerVolumes[identifier] : self.groupVolume)
+               onSlider:slider label:label];
+
+    @weakify(self);
+    slider.actionHandler = ^(LWPlayerVolumeSlider *changed) {
+        @strongify(self);
+        if (!self) return;
+        let level = changed.floatValue;
+        label.stringValue = [NSString stringWithFormat:@"%.0f%%", roundf(level * 100.0f)];
+        [self requestVolume:level forIdentifier:identifier];
+    };
+    return slider;
+}
+
+- (void)requestVolume:(float)volume forIdentifier:(NSString *)identifier {
+    let target = identifier ?: kGroupVolumeRequestKey;
+    self.requestedVolumes[target] = @(volume);
+    self.volumeRequestSequences[target] = @(++self.nextVolumeRequestSequence);
+    if (![self.volumeRequestsInFlight containsObject:target]) [self sendRequestedVolumeForTarget:target];
+}
+
+- (void)sendRequestedVolumeForTarget:(NSString *)target {
+    let requested = self.requestedVolumes[target];
+    if (!requested) return;
+    let sequence = self.volumeRequestSequences[target];
+    let identifier = target == kGroupVolumeRequestKey ? nil : target;
+    if (!self.volumeChangeHandler) {
+        [self.requestedVolumes removeObjectForKey:target];
+        [self.volumeRequestSequences removeObjectForKey:target];
+        [self displayConfirmedVolumeForTarget:target];
+        return;
+    }
+
+    [self.volumeRequestsInFlight addObject:target];
+    @weakify(self);
+    self.volumeChangeHandler(identifier, requested.floatValue, ^(NSError *error) {
+        @strongify(self);
+        if (!self) return;
+        let latest = self.requestedVolumes[target];
+        [self.volumeRequestsInFlight removeObject:target];
+        if (latest && ![self.volumeRequestSequences[target] isEqualToNumber:sequence]) {
+            [self sendRequestedVolumeForTarget:target];
+        } else {
+            [self.requestedVolumes removeObjectForKey:target];
+            [self.volumeRequestSequences removeObjectForKey:target];
+            [self displayConfirmedVolumeForTarget:target];
+        }
+    });
+}
+
+- (void)displayConfirmedVolumeForTarget:(NSString *)target {
+    if (target == kGroupVolumeRequestKey) {
+        [self displayVolume:self.groupVolume onSlider:self.visibleGroupSlider label:self.visibleGroupVolumeLabel];
+    } else {
+        [self displayVolume:self.speakerVolumes[target]
+                   onSlider:self.visibleSpeakerSliders[target]
+                      label:self.visibleSpeakerVolumeLabels[target]];
+    }
+}
+
+- (void)displayVolume:(NSNumber *)volume onSlider:(LWPlayerVolumeSlider *)slider label:(NSTextField *)label {
+    if (!slider || !label) return;
+    slider.enabled = volume != nil;
+    slider.floatValue = volume ? volume.floatValue : 0.0f;
+    label.stringValue = volume ? [NSString stringWithFormat:@"%.0f%%", roundf(volume.floatValue * 100.0f)]
+                               : @"—";
+}
+
 // MARK: - Actions
 
 - (void)rowClicked:(NSTableView *)sender {
-    let row = sender.clickedRow;
-    if (row < 0 || row == LWAirPlayRowSeparator) return;
-    if ([self isChosenRow:row]) return;
-
+    let clickedRow = sender.clickedRow;
+    if (self.changePending || clickedRow < 0) return;
+    let row = [self displayRow:clickedRow inTableView:sender];
     let receiver = [self receiverForRow:row];
-    self.chosenReceiver = receiver;
+    if (row >= kFirstReceiverRow && !receiver) return;
+    [self requestSelectionForReceiver:receiver];
+}
 
-    if (self.receiverChangeHandler) {
-        self.receiverChangeHandler(receiver);
+- (void)destinationCheckboxClicked:(NSButton *)sender {
+    if (self.changePending) return;
+    LWAirPlayReceiver *receiver = nil;
+    if (sender.tag != 0) {
+        for (LWAirPlayReceiver *candidate in self.receivers) {
+            if ([candidate.identifier isEqualToString:sender.identifier]) {
+                receiver = candidate;
+                break;
+            }
+        }
+        if (!receiver) return;
     }
+    [self requestSelectionForReceiver:receiver];
+}
+
+- (void)requestSelectionForReceiver:(LWAirPlayReceiver *)receiver {
+    if (self.changePending || (!receiver && self.chosenReceivers.count == 0)) return;
+    let requested = [self beginSelectionChangeForReceiver:receiver];
+
+    if (self.receiversChangeHandler) {
+        self.receiversChangeHandler(requested);
+    } else {
+        self.changePending = NO;
+        self.pendingReceiverIdentifier = nil;
+        [self reloadRows];
+    }
+}
+
+- (NSArray<LWAirPlayReceiver *> *)beginSelectionChangeForReceiver:(LWAirPlayReceiver *)receiver {
+    self.changePending = YES;
+    self.pendingReceiverIdentifier = receiver.identifier;
+    [self reloadRows];
+    return [self selectionAfterTogglingReceiver:receiver];
+}
+
+- (NSArray<LWAirPlayReceiver *> *)selectionAfterTogglingReceiver:(LWAirPlayReceiver *)receiver {
+    if (!receiver) return @[];
+
+    NSMutableArray<LWAirPlayReceiver *> *next = [self.chosenReceivers mutableCopy];
+    let index = [next indexOfObject:receiver];
+    if (index == NSNotFound) [next addObject:receiver];
+    else [next removeObjectAtIndex:index];
+    return next;
 }
 
 // MARK: - Private
 
 - (void)adoptReceivers:(NSArray<LWAirPlayReceiver *> *)receivers {
-    self.receivers = receivers;
+    NSMutableArray<LWAirPlayReceiver *> *visible = [receivers mutableCopy];
+    for (LWAirPlayReceiver *chosen in self.chosenReceivers) {
+        if (![visible containsObject:chosen]) [visible addObject:chosen];
+    }
+    self.receivers = visible;
 
-    [self.tableView reloadData];
+    [self reloadRows];
     [self updateListHeight];
 }
 
-/// The first two rows are this Mac and the rule under it, so neither carries a receiver.
+/// Only receiver rows carry a network destination.
 - (nullable LWAirPlayReceiver *)receiverForRow:(NSInteger)row {
     if (row < kFirstReceiverRow) return nil;
 
@@ -460,11 +926,18 @@ static const NSInteger kFirstReceiverRow = 2;
     return index < self.receivers.count ? self.receivers[index] : nil;
 }
 
-- (BOOL)isChosenRow:(NSInteger)row {
-    if (row == LWAirPlayRowSeparator) return NO;
-    if (row == LWAirPlayRowThisMac) return self.chosenReceiver == nil;
+- (NSUInteger)selectedReceiverCountInBrowser {
+    NSUInteger count = 0;
+    for (LWAirPlayReceiver *receiver in self.receivers) {
+        if ([self.chosenReceivers containsObject:receiver]) count++;
+    }
+    return count;
+}
 
-    return [[self receiverForRow:row] isEqual:self.chosenReceiver];
+- (BOOL)isChosenRow:(NSInteger)row {
+    if (row == LWAirPlayRowThisMac) return self.chosenReceivers.count == 0;
+
+    return [self.chosenReceivers containsObject:[self receiverForRow:row]];
 }
 
 /**
@@ -507,6 +980,8 @@ static const NSInteger kFirstReceiverRow = 2;
 /// What the row says under the name: the product, such as "Sonos One".
 - (nullable NSString *)productNameForRow:(NSInteger)row {
     let receiver = [self receiverForRow:row];
+    let resolved = receiver ? self.browser.productNames[receiver.identifier] : nil;
+    if (resolved.length) return resolved;
     let manufacturer = receiver.manufacturer ?: @"";
     let model = (receiver ? receiver.model : [self.class modelIdentifierOfThisMac]);
 
@@ -516,25 +991,6 @@ static const NSInteger kFirstReceiverRow = 2;
     let name = @(product);
 
     return (name.length > 0 ? name : nil);
-}
-
-// A rule the width of the list, with room either side of it, drawn in the colour AppKit uses for a
-// separator so it follows the appearance.
-- (NSView *)separatorView {
-    let row = NSView.new;
-
-    let rule = NSBox.new;
-    rule.boxType = NSBoxSeparator;
-    rule.translatesAutoresizingMaskIntoConstraints = NO;
-    [row addSubview:rule];
-
-    [NSLayoutConstraint activateConstraints:@[
-        [rule.leftAnchor constraintEqualToAnchor:row.leftAnchor constant:kRowInset],
-        [rule.rightAnchor constraintEqualToAnchor:row.rightAnchor constant:-kRowInset],
-        [rule.centerYAnchor constraintEqualToAnchor:row.centerYAnchor],
-    ]];
-
-    return row;
 }
 
 @end

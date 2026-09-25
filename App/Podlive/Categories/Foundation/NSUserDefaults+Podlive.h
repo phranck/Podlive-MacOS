@@ -85,6 +85,9 @@
 
 @property (nonatomic, assign) LWPlayerVolumeLevelPersistenceBehaviour volumeLevelPersistenceBehaviour;
 
+/// Whether AirPlay speaker volumes are restored by stable receiver ID on reconnect.
+@property (nonatomic, assign) BOOL remembersAirPlaySpeakerVolume;
+
 /**
  How much is said when a podcast somebody follows goes live.
 

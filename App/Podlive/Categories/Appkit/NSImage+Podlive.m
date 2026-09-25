@@ -8,6 +8,9 @@
 #import "NSImage+Tools.h"
 #import "NSColor+Podlive.h"
 
+@import UniformTypeIdentifiers;
+#include <sys/sysctl.h>
+
 // Measure the mark, not the symbol's typographic point size or transparent padding.
 static NSImage *LWImageWithInkHeight(CGFloat inkHeight, NSImage * (^imageAtPointSize)(CGFloat)) {
     var pointSize = inkHeight;
@@ -50,6 +53,18 @@ static NSImage *LWToolbarSymbol(NSString *symbolName, CGFloat inkHeight, NSStrin
 // looked like on the day it was stored.
 + (NSImage *)applicationIcon {
     return [NSImage imageNamed:NSImageNameApplicationIcon];
+}
+
++ (NSImage *)currentDeviceImage {
+    size_t length = 0;
+    if (sysctlbyname("hw.model", NULL, &length, NULL, 0) != 0 || length == 0) return nil;
+
+    char model[length];
+    if (sysctlbyname("hw.model", model, &length, NULL, 0) != 0) return nil;
+
+    // Undeclared model tags otherwise produce a generic document icon.
+    let type = [UTType typeWithTag:@(model) tagClass:@"com.apple.device-model-code" conformingToType:nil];
+    return type.isDeclared ? [NSWorkspace.sharedWorkspace iconForContentType:type] : nil;
 }
 
 + (NSImage *)alertSignInfo {

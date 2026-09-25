@@ -37,6 +37,11 @@ NSString *const LWPlayerVolumeSliderActionNotification = @"LWPlayerVolumeSliderA
 
 - (void)handleSliderAction:(LWPlayerVolumeSlider *)button {
     if (self.actionHandler) {
+        if (self.deliversActionsImmediately) {
+            self.actionHandler(self);
+            [NSNotificationCenter.defaultCenter postNotificationName:LWPlayerVolumeSliderActionNotification object:self];
+            return;
+        }
         @weakify(self);
         dispatch_async(dispatch_get_main_queue(), ^{
             @strongify(self);

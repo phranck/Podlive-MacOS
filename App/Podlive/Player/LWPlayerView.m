@@ -36,11 +36,9 @@ static const CGFloat kSpectrumHeight = 30.0;
 /**
  Whether the player offers AirPlay at all.
 
- The button needs `com.apple.security.network.server` in `Podlive.entitlements` whilst this is YES,
- and without it AirPlay cannot start at all: the sender binds its own timing and control sockets
- before it sends the RTSP SETUP, the sandbox refuses that bind with EPERM, and `raop_sender.cpp`
- gives up on a port of zero. The two belong together in both directions, because App Review reads an
- entitlement with no matching functionality as a breach of guideline 2.4.5(i).
+ The button needs `com.apple.security.network.server` in `Podlive.entitlements` whilst this is YES.
+ PlayableAirplay binds timing and control sockets before the receivers can start a session, and a
+ sandbox without that entitlement was measured refusing the bind with EPERM.
 
  Set to NO, the button is not built, the row closes up behind it, and the list that would ask for
  local network access is never opened, so no permission is requested for a feature nobody can see.

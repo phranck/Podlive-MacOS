@@ -13,6 +13,17 @@
                               port:(uint16_t)port
                              model:(NSString *)model
                       manufacturer:(NSString *)manufacturer {
+    return [self initWithIdentifier:identifier name:name host:host port:port model:model
+                      manufacturer:manufacturer fullyDescribed:YES];
+}
+
+- (instancetype)initWithIdentifier:(NSString *)identifier
+                              name:(NSString *)name
+                              host:(NSString *)host
+                              port:(uint16_t)port
+                             model:(NSString *)model
+                      manufacturer:(NSString *)manufacturer
+                    fullyDescribed:(BOOL)fullyDescribed {
     self = [super init];
     if (!self) return nil;
 
@@ -22,6 +33,7 @@
     _port = port;
     _model = [model copy];
     _manufacturer = [manufacturer copy];
+    _fullyDescribed = fullyDescribed;
 
     return self;
 }

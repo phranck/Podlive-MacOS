@@ -1006,7 +1006,7 @@
 			mainGroup = FDF6427C1E5CC4870005EA72;
 			packageReferences = (
 				1B21DD464708BBCD7422CE57 /* XCRemoteSwiftPackageReference "Parse-SDK-iOS-OSX" */,
-				F8B6154EB6B2ACBCB2A1BE44 /* XCLocalSwiftPackageReference "PlayableAirplay" */,
+				F8B6154EB6B2ACBCB2A1BE44 /* XCRemoteSwiftPackageReference "PlayableAirplay" */,
 			);
 			productRefGroup = FDF642861E5CC4870005EA72 /* Products */;
 			projectDirPath = "";
@@ -1557,13 +1557,6 @@
 		};
 /* End XCConfigurationList section */
 
-/* Begin XCLocalSwiftPackageReference section */
-		F8B6154EB6B2ACBCB2A1BE44 /* XCLocalSwiftPackageReference "PlayableAirplay" */ = {
-			isa = XCLocalSwiftPackageReference;
-			relativePath = ../../../PlayableAirplay;
-		};
-/* End XCLocalSwiftPackageReference section */
-
 /* Begin XCRemoteSwiftPackageReference section */
 		1B21DD464708BBCD7422CE57 /* XCRemoteSwiftPackageReference "Parse-SDK-iOS-OSX" */ = {
 			isa = XCRemoteSwiftPackageReference;
@@ -1571,6 +1564,14 @@
 			requirement = {
 				kind = upToNextMajorVersion;
 				minimumVersion = 6.1.1;
+			};
+		};
+		F8B6154EB6B2ACBCB2A1BE44 /* XCRemoteSwiftPackageReference "PlayableAirplay" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/phranck/PlayableAirplay.git";
+			requirement = {
+				kind = exactVersion;
+				version = 0.1.0;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
@@ -1583,6 +1584,7 @@
 		};
 		A77A59562F5E242B625EBD33 /* CPlayableAirplay */ = {
 			isa = XCSwiftPackageProductDependency;
+			package = F8B6154EB6B2ACBCB2A1BE44 /* XCRemoteSwiftPackageReference "PlayableAirplay" */;
 			productName = CPlayableAirplay;
 		};
 /* End XCSwiftPackageProductDependency section */

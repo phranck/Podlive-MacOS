@@ -282,6 +282,11 @@
 /* Volume Level Selector Label */
 "Save Volume Level" = "Save Volume Level";
 
+/* Prefs: AirPlay Volume */
+"AirPlay Speakers" = "AirPlay Speakers";
+"Remember AirPlay speaker volumes" = "Remember AirPlay speaker volumes";
+"Restore each speaker's last volume when reconnecting. Changes made while disconnected may be overwritten." = "Restore each speaker's last volume when reconnecting. Changes made while disconnected may be overwritten.";
+
 /* Application Theme Selector Label */
 "Set Application Theme to" = "Set Application Theme to";
 

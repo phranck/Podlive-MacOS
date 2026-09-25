@@ -41,11 +41,21 @@ static NSString *const kLWPlayerAirPlaySymbolName = @"airplay.audio.circle.fill"
 
 // MARK: - Custom Accessors
 
-- (void)setChosenReceiver:(LWAirPlayReceiver *)chosenReceiver {
-    _chosenReceiver = chosenReceiver;
+- (void)setChosenReceivers:(NSArray<LWAirPlayReceiver *> *)chosenReceivers {
+    _chosenReceivers = [chosenReceivers copy];
 
-    self.popoverController.chosenReceiver = chosenReceiver;
+    self.popoverController.chosenReceivers = chosenReceivers;
     self.needsDisplay = YES;
+}
+
+- (void)setSpeakerVolumes:(NSDictionary<NSString *, NSNumber *> *)speakerVolumes {
+    _speakerVolumes = [speakerVolumes copy];
+    self.popoverController.speakerVolumes = _speakerVolumes;
+}
+
+- (void)setGroupVolume:(NSNumber *)groupVolume {
+    _groupVolume = groupVolume;
+    self.popoverController.groupVolume = groupVolume;
 }
 
 // MARK: - Popover
@@ -62,25 +72,32 @@ static NSString *const kLWPlayerAirPlaySymbolName = @"airplay.audio.circle.fill"
 - (void)showPopover {
     if (!self.popover) {
         _popoverController = LWPlayerAirPlayPopoverController.new;
+        // Set the initial selection once. Reopening an existing popover while a network change is
+        // pending must not reset its pending flag and allow another membership request to overlap.
+        _popoverController.chosenReceivers = self.chosenReceivers ?: @[];
+        _popoverController.speakerVolumes = self.speakerVolumes ?: @{};
+        _popoverController.groupVolume = self.groupVolume;
 
         @weakify(self);
-        _popoverController.receiverChangeHandler = ^(LWAirPlayReceiver *receiver) {
+        _popoverController.receiversChangeHandler = ^(NSArray<LWAirPlayReceiver *> *receivers) {
             @strongify(self);
-            self->_chosenReceiver = receiver;
-            self.needsDisplay = YES;
 
-            if (self.receiverChangeHandler) {
-                self.receiverChangeHandler(receiver);
+            if (self.receiversChangeHandler) {
+                self.receiversChangeHandler(receivers);
             }
+        };
+        _popoverController.volumeChangeHandler = ^(NSString *identifier, float volume, void (^completion)(NSError *)) {
+            @strongify(self);
+            if (self.volumeChangeHandler) self.volumeChangeHandler(identifier, volume, completion);
+            else completion(nil);
         };
 
         _popover = NSPopover.new;
         _popover.contentViewController = _popoverController;
+        _popover.animates = YES;
         // Transient, so it closes the way a popover closes: by clicking elsewhere or pressing escape.
         _popover.behavior = NSPopoverBehaviorTransient;
     }
-
-    self.popoverController.chosenReceiver = self.chosenReceiver;
 
     // Above the button. AppKit's coordinate system is not flipped, so the maximum-y edge is the top
     // one, and NSPopover moves itself to another edge when there is not enough room on this one.

@@ -1,5 +1,5 @@
 {
-  "originHash" : "8d1d68db7b449f10beae7cfd7941cc6316e723f3c17878095b05039a0e3b7ff8",
+  "originHash" : "fd4ae9669294c8e85d01b234fdc3b01b349547ee4c37e06491aa6a2aa7d95783",
   "pins" : [
     {
       "identity" : "bigint",
@@ -35,6 +35,15 @@
       "state" : {
         "revision" : "af5d63cc38dc614f7017029c6f3f586a8d737ec7",
         "version" : "6.1.1"
+      }
+    },
+    {
+      "identity" : "playableairplay",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/phranck/PlayableAirplay.git",
+      "state" : {
+        "revision" : "17f1cb61db84e337bec2282ae21fd76de721a881",
+        "version" : "0.1.0"
       }
     },
     {
