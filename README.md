@@ -33,7 +33,7 @@ In order to test your code you have to use our test-backend. This requires acces
 > **NOTE: To use these keys please send a request to our [email address](mailto:mail@podlive.io?Subject=Parse-Server-Key-Request)**.
 
 ## Developer Notes
-Podlive uses GitFlow. There are two branches, `master` and `develop`. The `develop` branch is our default branch. To make your (changes|fixes|additions) you just have to create your working branch with `develop` as parent. If you’re done, open a pull request.
+Podlive uses `main` as its default branch and `develop` as its integration branch. Create a working branch from `develop` and open a pull request against it.
 
 For more detailed code guidelines please have look at the [Developer Notes](Developer-Notes.md) document.
 
@@ -46,7 +46,11 @@ git clone https://github.com/YOURACCOUNT/podlive-macos.git
 open podlive-macos/App/Podlive.xcodeproj
 ```
 
-The Parse SDK arrives as a Swift package, which Xcode resolves on its own the first time the project is opened. Nothing else has to be fetched or built by hand.
+The Parse SDK arrives as a Swift package, which Xcode resolves on its own the first time the project is opened. AirPlay 2 discovery, playback and grouping use [PlayableAirplay](https://github.com/phranck/PlayableAirplay) version 0.1.0 from GitHub through Swift Package Manager. No sibling checkout is needed. The app target also requires a local `App/Podlive/Supporting Files/Parse.plist` with the test-backend credentials described above. This file is intentionally ignored by Git. Once it is present, build and run the app or use `Scripts/run-tests.sh` to compile the pinned dependency with Podlive.
+
+In the player, choose one or more AirPlay receivers to form a group. Each destination has a native macOS checkbox, and the whole row remains clickable. A spinner replaces a receiver's checkbox while it connects; the checkbox changes only after the connection succeeds. Selecting another receiver adds it while the current members keep playing; deselecting one removes it. Choosing This Mac dissolves the group and returns playback to the local output. This Mac stays fixed above the scrolling speaker list and shows macOS's image of the actual Mac model. The list has room for eight compact speaker rows. A receiver's model subtitle starts with its published AirPlay label. PlayableAirplay then reads a standard UPnP device description when available and updates the subtitle with the receiver's full model name; AirPlay `/info` and the published label are fallbacks. Each connected receiver has its own volume slider and percentage. Speaker volume controls fade in and out while their rows expand and collapse. When a group forms, its average-volume slider slides into the fixed This Mac area; it fades and slides away when the group dissolves. Without a group, that control takes no space. The popover uses AppKit's native opening and closing animation. Group volume preserves differences between receiver levels where possible. The player volume sets all selected receivers to the same level. Speaker and group sliders send intermediate levels while dragged; if a request is still in flight, the latest level is sent when it completes. Levels changed on the receivers or elsewhere on the network appear in the player as they are reported by PlayableAirplay. Podlive retains This Mac's volume independently while AirPlay is selected, so changing a receiver does not change the local playback level when switching back.
+
+Audio Preferences offers **Remember AirPlay speaker volumes**. When enabled, PlayableAirplay restores each receiver's last confirmed level when it reconnects or joins the group. The preference starts off; turning it off leaves saved levels on disk. Receiver rows use neutral device symbols beside the native checkboxes.
 
 ## Contact
 

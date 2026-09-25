@@ -7,6 +7,9 @@
 @class LWAirPlayReceiver;
 @class LWChannel;
 
+/// Posted on the main thread when a speaker or group volume changes.
+FOUNDATION_EXPORT NSNotificationName _Nonnull const LWPlayerDidChangeAirPlayVolumeNotification;
+
 typedef NS_ENUM(NSInteger, LWPlayerStatus) {
     LWPlayerStatusPaused,
     LWPlayerStatusWaiting,
@@ -34,7 +37,10 @@ typedef NS_ENUM(NSInteger, LWPlayerStatus) {
 @property (nullable, nonatomic, weak) id<LWPlayerDelegate> delegate;
 @property (nonnull, nonatomic, readonly) LWChannel *currentChannel;
 @property (nonatomic, readonly) LWPlayerStatus status;
+/// Level of the active destination: the AirPlay group or this Mac.
 @property (nonatomic) float volume;
+/// Level retained for this Mac while AirPlay is active.
+@property (nonatomic) float localVolume;
 
 /**
  Asks to be told the loudness of each band of the spectrum, from low to high.
@@ -56,25 +62,34 @@ typedef NS_ENUM(NSInteger, LWPlayerStatus) {
 - (void)removeSpectrumWatcher:(nonnull id)token;
 
 /**
- The AirPlay speaker the audio is going to, or nil whilst it stays on this Mac.
+ The AirPlay speakers the audio is going to, or an empty array whilst it stays on this Mac.
 
  It survives a pause and a change of podcast, because it is where somebody is listening rather than
  something about the podcast. It is given up only when they choose the Mac again or the speaker ends
  the session itself.
  */
-@property (nullable, nonatomic, readonly) LWAirPlayReceiver *airPlayReceiver;
+@property (nonnull, nonatomic, readonly) NSArray<LWAirPlayReceiver *> *airPlayReceivers;
+@property (nonnull, nonatomic, readonly) NSDictionary<NSString *, NSNumber *> *airPlaySpeakerVolumes;
+@property (nullable, nonatomic, readonly) NSNumber *airPlayGroupVolume;
 
 /**
- Sends the audio to an AirPlay speaker, or brings it back to this Mac.
+ Sends the audio to one or more AirPlay speakers, or brings it back to this Mac.
 
- Pairing with a speaker takes a couple of seconds, so the handler is what says whether it worked. A
- speaker that refuses leaves everything as it was, sounding on the Mac.
+ Pairing with a speaker takes a couple of seconds, so the handler is what says whether it worked.
+ A refusal leaves the previous output in place, whether that is this Mac or an existing group.
 
- @param receiver The speaker to play to, or nil for this Mac.
+ @param receivers The speakers to play to, or an empty array for this Mac.
  @param handler  Called on the main thread with nil once the audio has moved, or with what went wrong.
  */
-- (void)playToAirPlayReceiver:(nullable LWAirPlayReceiver *)receiver
-            completionHandler:(nullable void (^)(NSError *_Nullable error))handler;
+- (void)setAirPlayReceivers:(nonnull NSArray<LWAirPlayReceiver *> *)receivers
+         completionHandler:(nullable void (^)(NSError *_Nullable error))handler;
+
+/// Changes one speaker, or the group mean when `identifier` is nil.
+- (void)setAirPlayVolume:(float)volume forReceiverIdentifier:(nullable NSString *)identifier
+      completionHandler:(nullable void (^)(NSError *_Nullable error))handler;
+
+/// Applies the Audio preference to active and future AirPlay sessions.
+- (void)setRemembersAirPlaySpeakerVolume:(BOOL)enabled;
 
 - (void)play;
 - (void)resume;

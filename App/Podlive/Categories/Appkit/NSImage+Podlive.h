@@ -155,6 +155,9 @@ NS_ASSUME_NONNULL_BEGIN
  */
 @property (nonatomic, readonly) NSRect inkBounds;
 
+/// The system image for this Mac's hardware model, or nil when macOS has no image for it.
+@property (class, nullable, nonatomic, readonly) NSImage *currentDeviceImage;
+
 /**
  The mark a subscription carries, in the one colouring it has everywhere it appears.
 

@@ -6,8 +6,14 @@
 //
 
 #import <XCTest/XCTest.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+#import <sys/sysctl.h>
 
 #import "LWAirPlayReceiver.h"
+#import "LWAirPlayBrowser.h"
+#import "LWPlayerAirPlayPopoverController.h"
+#import "LWPlayerVolumeSlider.h"
+#import "LWPlayer.h"
 #import "LWPrivateInterfaces.h"
 #import "PlayableAirplay.h"
 
@@ -23,12 +29,825 @@
 @property (nonatomic, strong) LWAirPlayOutput *output;
 @end
 
+@interface LWPlayer (VolumeRoutingTests)
+- (void)adoptAirPlayVolumesFromOutput:(nullable LWAirPlayOutput *)output;
+@end
+
+@interface LWPlayerVolumeRoutingTests : XCTestCase
+@end
+
+@implementation LWPlayerVolumeRoutingTests
+
+- (LWPlayer *)playerWithLocalVolume:(float)volume {
+    // Do not initialize the singleton: this test must not open the user's volume-memory file.
+    LWPlayer *player = [LWPlayer alloc];
+    let stream = [[LWAudioStream alloc] initWithURL:[NSURL URLWithString:@"https://test.invalid/audio"]];
+    [player setValue:stream forKey:@"stream"];
+    player.volume = volume;
+    return player;
+}
+
+- (LWAirPlayOutput *)testOutput {
+    let receiver = [[LWAirPlayReceiver alloc] initWithIdentifier:@"test" name:@"Test"
+                                                       host:@"test.invalid" port:7000 model:@"One"
+                                               manufacturer:@"Sonos"];
+    return [[LWAirPlayOutput alloc] initWithReceiver:receiver senderName:@"Tests"];
+}
+
+- (void)testSpeakerFeedbackDoesNotChangeTheMacVolumeWhenReturningFromAirPlay {
+    let player = [self playerWithLocalVolume:0.65f];
+    LWAudioStream *stream = [player valueForKey:@"stream"];
+    let output = [self testOutput];
+    [output setValue:@0.2f forKey:@"groupVolume"];
+    [output setValue:@{ @"test": @0.2f } forKey:@"speakerVolumes"];
+    [player setValue:output forKey:@"airPlayOutput"];
+    [player adoptAirPlayVolumesFromOutput:output];
+
+    XCTAssertEqualWithAccuracy(player.volume, 0.2f, 0.001f);
+    XCTAssertEqualWithAccuracy(stream.volume, 0.65f, 0.001f,
+                               @"speaker feedback must not overwrite the Mac mixer level");
+
+    [player setValue:nil forKey:@"airPlayOutput"];
+    [player adoptAirPlayVolumesFromOutput:nil];
+    XCTAssertEqualWithAccuracy(player.volume, 0.65f, 0.001f);
+    XCTAssertEqualWithAccuracy(stream.volume, 0.65f, 0.001f);
+}
+
+- (void)testMainSliderChangesOnlyTheActiveAirPlayDestination {
+    let player = [self playerWithLocalVolume:0.65f];
+    LWAudioStream *stream = [player valueForKey:@"stream"];
+    let output = [self testOutput];
+    [player setValue:output forKey:@"airPlayOutput"];
+    player.volume = 0.4f;
+
+    XCTAssertEqualWithAccuracy(output.volume, 0.4f, 0.001f);
+    XCTAssertEqualWithAccuracy(stream.volume, 0.65f, 0.001f);
+    [player setValue:nil forKey:@"airPlayOutput"];
+    XCTAssertEqualWithAccuracy(player.volume, 0.65f, 0.001f);
+}
+
+@end
+
+@interface LWPlayerAirPlayPopoverController (GroupingTests)
+- (NSArray<LWAirPlayReceiver *> *)selectionAfterTogglingReceiver:(nullable LWAirPlayReceiver *)receiver;
+- (NSArray<LWAirPlayReceiver *> *)beginSelectionChangeForReceiver:(nullable LWAirPlayReceiver *)receiver;
+- (NSInteger)numberOfRowsInTableView:(NSTableView *)tableView;
+- (CGFloat)tableView:(NSTableView *)tableView heightOfRow:(NSInteger)row;
+- (NSView *)tableView:(NSTableView *)tableView viewForTableColumn:(nullable NSTableColumn *)column row:(NSInteger)row;
+- (void)updateListHeight;
+- (void)adoptReceivers:(NSArray<LWAirPlayReceiver *> *)receivers;
+- (nullable NSString *)productNameForRow:(NSInteger)row;
+@property (nonatomic, copy) NSArray<LWAirPlayReceiver *> *receivers;
+@property (nonatomic, readonly, nullable) NSString *pendingReceiverIdentifier;
+@end
+
+@interface LWAirPlayOutput (GroupingTests)
+- (NSArray<NSString *> *)removeMissingReceiversFromIdentifiers:(NSSet<NSString *> *)identifiers;
+- (void)publishObservedSessionVolumes:(NSDictionary<NSString *, NSNumber *> *)volumes
+                         groupVolume:(nullable NSNumber *)groupVolume;
+@property (nonatomic, readonly) NSDictionary<NSString *, NSNumber *> *speakerVolumes;
+@property (nonatomic, readonly, nullable) NSNumber *groupVolume;
+@property (nonatomic, copy, nullable) void (^volumeChangedHandler)(NSDictionary<NSString *, NSNumber *> *volumes,
+                                                                   NSNumber *_Nullable groupVolume);
+@end
+
+@interface LWAirPlayGroupSelectionTests : XCTestCase
+@end
+
+@implementation LWAirPlayGroupSelectionTests
+
+- (NSView *)viewOfClass:(Class)viewClass outsideScrollView:(NSView *)root {
+    if ([root isKindOfClass:NSScrollView.class]) return nil;
+    if ([root isKindOfClass:viewClass]) return root;
+    for (NSView *child in root.subviews) {
+        let found = [self viewOfClass:viewClass outsideScrollView:child];
+        if (found) return found;
+    }
+    return nil;
+}
+
+- (LWAirPlayReceiver *)receiverWithID:(NSString *)identifier {
+    return [[LWAirPlayReceiver alloc] initWithIdentifier:identifier name:identifier
+                                                  host:@"test.invalid" port:7000 model:@"One"
+                                          manufacturer:@"Sonos"];
+}
+
+- (NSView *)speakerRowAtIndex:(NSInteger)index inPopover:(LWPlayerAirPlayPopoverController *)popover {
+    let scrolling = (NSTableView *)[popover valueForKey:@"tableView"];
+    return [popover tableView:scrolling viewForTableColumn:nil row:index];
+}
+
+- (NSRect)frameOfView:(NSView *)view inRoot:(NSView *)root {
+    return [root convertRect:view.bounds fromView:view];
+}
+
+- (void)testAConnectingSpeakerStaysUnselectedUntilTheRequestCompletes {
+    let receiver = [self receiverWithID:@"first"];
+    let popover = LWPlayerAirPlayPopoverController.new;
+    popover.chosenReceivers = @[];
+
+    XCTAssertEqualObjects([popover beginSelectionChangeForReceiver:receiver], (@[receiver]));
+    XCTAssertEqual(popover.chosenReceivers.count, 0);
+    XCTAssertEqualObjects(popover.pendingReceiverIdentifier, receiver.identifier);
+
+    popover.chosenReceivers = @[receiver];
+    XCTAssertNil(popover.pendingReceiverIdentifier);
+}
+
+- (void)testModelSubtitleRemainsReadableUntilTheCompleteAirPlayDescriptionArrives {
+    let partial = [[LWAirPlayReceiver alloc] initWithIdentifier:@"sonos-one" name:@"Esszimmer"
+                                                     host:@"test.invalid" port:7000 model:@"One"
+                                             manufacturer:@"" fullyDescribed:NO];
+    let complete = [[LWAirPlayReceiver alloc] initWithIdentifier:@"sonos-one" name:@"Esszimmer"
+                                                      host:@"test.invalid" port:7000 model:@"One"
+                                              manufacturer:@"Sonos" fullyDescribed:YES];
+    let popover = LWPlayerAirPlayPopoverController.new;
+    (void)popover.view;
+
+    [popover adoptReceivers:@[partial]];
+    XCTAssertEqualObjects([popover productNameForRow:1], @"One",
+                          @"a missing second service must not leave the model subtitle blank");
+
+    [popover adoptReceivers:@[complete]];
+    XCTAssertEqualObjects([popover productNameForRow:1], @"Sonos One");
+}
+
+- (void)testModelSubtitleUsesTheResolvedDescriptionFromPlayableAirplay {
+    let receiver = [[LWAirPlayReceiver alloc] initWithIdentifier:@"bookshelf" name:@"Büro"
+                                                      host:@"test.invalid" port:7000 model:@"Bookshelf"
+                                              manufacturer:@"Sonos"];
+    let browser = LWAirPlayBrowser.new;
+    [browser setValue:@{ @"bookshelf": @"SYMFONISK Bookshelf" } forKey:@"productNames"];
+    let popover = LWPlayerAirPlayPopoverController.new;
+    [popover setValue:browser forKey:@"browser"];
+    popover.receivers = @[receiver];
+
+    XCTAssertEqualObjects([popover productNameForRow:1], @"SYMFONISK Bookshelf");
+}
+
+- (void)testNativeCheckboxRequestsAReceiverOnceAndWaitsForConfirmation {
+    let receiver = [self receiverWithID:@"first"];
+    let popover = LWPlayerAirPlayPopoverController.new;
+    popover.receivers = @[receiver];
+    (void)popover.view;
+
+    __block NSUInteger requests = 0;
+    __block NSArray<LWAirPlayReceiver *> *requested = nil;
+    popover.receiversChangeHandler = ^(NSArray<LWAirPlayReceiver *> *receivers) {
+        requests++;
+        requested = receivers;
+    };
+
+    let row = [self speakerRowAtIndex:0 inPopover:popover];
+    let checkbox = (NSButton *)[row.subviews filteredArrayUsingPredicate:
+        [NSPredicate predicateWithBlock:^BOOL(NSView *view, NSDictionary *bindings) {
+            return [view isKindOfClass:NSButton.class];
+        }]].firstObject;
+    XCTAssertNotNil(checkbox);
+    XCTAssertEqual(checkbox.state, NSControlStateValueOff);
+
+    [checkbox performClick:nil];
+    XCTAssertEqual(requests, 1);
+    XCTAssertEqualObjects(requested, (@[receiver]));
+    XCTAssertEqual(popover.chosenReceivers.count, 0);
+
+    let pending = [self speakerRowAtIndex:0 inPopover:popover];
+    XCTAssertEqual([[pending.subviews filteredArrayUsingPredicate:
+        [NSPredicate predicateWithBlock:^BOOL(NSView *view, NSDictionary *bindings) {
+            return [view isKindOfClass:NSProgressIndicator.class];
+        }]] count], 1);
+    XCTAssertEqual([[pending.subviews filteredArrayUsingPredicate:
+        [NSPredicate predicateWithBlock:^BOOL(NSView *view, NSDictionary *bindings) {
+            return [view isKindOfClass:NSButton.class];
+        }]] count], 0);
+
+    popover.chosenReceivers = @[receiver];
+    let connected = [self speakerRowAtIndex:0 inPopover:popover];
+    let connectedCheckbox = (NSButton *)[connected.subviews filteredArrayUsingPredicate:
+        [NSPredicate predicateWithBlock:^BOOL(NSView *view, NSDictionary *bindings) {
+            return [view isKindOfClass:NSButton.class];
+        }]].firstObject;
+    XCTAssertEqual(connectedCheckbox.state, NSControlStateValueOn);
+}
+
+- (void)testThisMacCheckboxRequestsLocalOutputFromASelectedSpeaker {
+    let receiver = [self receiverWithID:@"first"];
+    let popover = LWPlayerAirPlayPopoverController.new;
+    popover.receivers = @[receiver];
+    popover.chosenReceivers = @[receiver];
+    (void)popover.view;
+
+    __block NSUInteger requests = 0;
+    __block NSArray<LWAirPlayReceiver *> *requested = nil;
+    popover.receiversChangeHandler = ^(NSArray<LWAirPlayReceiver *> *receivers) {
+        requests++;
+        requested = receivers;
+    };
+
+    let table = (NSTableView *)[popover valueForKey:@"macTableView"];
+    let row = [popover tableView:table viewForTableColumn:nil row:0];
+    let checkbox = (NSButton *)[row.subviews filteredArrayUsingPredicate:
+        [NSPredicate predicateWithBlock:^BOOL(NSView *view, NSDictionary *bindings) {
+            return [view isKindOfClass:NSButton.class];
+        }]].firstObject;
+    XCTAssertNotNil(checkbox);
+    XCTAssertEqual(checkbox.state, NSControlStateValueOff);
+
+    [checkbox performClick:nil];
+    XCTAssertEqual(requests, 1);
+    XCTAssertEqualObjects(requested, (@[]));
+    XCTAssertEqualObjects(popover.chosenReceivers, (@[receiver]));
+
+    popover.chosenReceivers = @[];
+    let localRow = [popover tableView:table viewForTableColumn:nil row:0];
+    let localCheckbox = (NSButton *)[localRow.subviews filteredArrayUsingPredicate:
+        [NSPredicate predicateWithBlock:^BOOL(NSView *view, NSDictionary *bindings) {
+            return [view isKindOfClass:NSButton.class];
+        }]].firstObject;
+    XCTAssertEqual(localCheckbox.state, NSControlStateValueOn);
+}
+
+- (void)testSelectedSpeakersGetVolumeRowsAndTwoSpeakersGetAGroupControl {
+    let first = [self receiverWithID:@"first"];
+    let second = [self receiverWithID:@"second"];
+    let popover = LWPlayerAirPlayPopoverController.new;
+    popover.receivers = @[first, second];
+    popover.chosenReceivers = @[first];
+    (void)popover.view;
+    NSTableView *table = (NSTableView *)[popover valueForKey:@"tableView"];
+    XCTAssertEqual([popover numberOfRowsInTableView:table], 2);
+    XCTAssertGreaterThan([popover tableView:table heightOfRow:0], 48.0);
+
+    popover.chosenReceivers = @[first, second];
+    XCTAssertEqual([popover numberOfRowsInTableView:table], 2);
+    let groupSlider = [self viewOfClass:LWPlayerVolumeSlider.class outsideScrollView:popover.view];
+    XCTAssertNotNil(groupSlider, @"the group control must stay outside the scrolling list");
+}
+
+- (void)testMacAndGroupVolumeStayAboveTheSpeakerScrollView {
+    let popover = LWPlayerAirPlayPopoverController.new;
+    popover.receivers = @[ [self receiverWithID:@"first"], [self receiverWithID:@"second"] ];
+    let root = popover.view;
+    let scrolling = (NSTableView *)[popover valueForKey:@"tableView"];
+    let pinned = (NSTableView *)[self viewOfClass:NSTableView.class outsideScrollView:root];
+    let scroll = (NSScrollView *)[popover valueForKey:@"scrollView"];
+    let footer = (NSView *)[popover valueForKey:@"groupFooter"];
+
+    XCTAssertNotNil(pinned);
+    XCTAssertEqual([popover numberOfRowsInTableView:pinned], 1);
+    XCTAssertEqual([popover numberOfRowsInTableView:scrolling], 2);
+    [popover updateListHeight];
+    root.frame = NSMakeRect(0, 0, root.fittingSize.width, root.fittingSize.height);
+    [root layoutSubtreeIfNeeded];
+    let mac = (NSTableCellView *)[pinned viewAtColumn:0 row:0 makeIfNecessary:YES];
+    let firstSpeaker = (NSTableCellView *)[scrolling viewAtColumn:0 row:0 makeIfNecessary:YES];
+    XCTAssertEqualObjects(mac.textField.stringValue, @"This Mac");
+    XCTAssertEqualObjects(firstSpeaker.textField.stringValue, @"first");
+    XCTAssertFalse(NSIsEmptyRect(NSIntersectionRect([scrolling rectOfRow:0],
+                                                    scroll.documentVisibleRect)),
+                   @"the first speaker must be visible inside the scrolling viewport");
+    XCTAssertFalse([pinned isDescendantOf:scroll]);
+    XCTAssertFalse([footer isDescendantOf:scroll]);
+    XCTAssertEqualWithAccuracy(NSMaxY(scroll.frame), NSMinY(pinned.superview.frame), 0.1);
+
+    popover.chosenReceivers = popover.receivers;
+    root.frame = NSMakeRect(0, 0, root.fittingSize.width, root.fittingSize.height);
+    [root layoutSubtreeIfNeeded];
+    XCTAssertTrue([footer isDescendantOf:pinned.superview]);
+    XCTAssertEqualWithAccuracy(NSHeight(pinned.superview.frame), 48.0 + 66.0, 0.1);
+    XCTAssertEqualWithAccuracy(NSMaxY(scroll.frame), NSMinY(pinned.superview.frame), 0.1);
+}
+
+- (void)testMacSpeakerAndGroupControlsShareTheirColumnsWithoutASeparator {
+    let first = [self receiverWithID:@"first"];
+    let second = [self receiverWithID:@"second"];
+    let popover = LWPlayerAirPlayPopoverController.new;
+    popover.receivers = @[first, second];
+    popover.chosenReceivers = @[first, second];
+    let root = popover.view;
+    [popover updateListHeight];
+    root.frame = NSMakeRect(0, 0, root.fittingSize.width, root.fittingSize.height);
+    [root layoutSubtreeIfNeeded];
+
+    let macTable = (NSTableView *)[popover valueForKey:@"macTableView"];
+    let speakerTable = (NSTableView *)[popover valueForKey:@"tableView"];
+    let mac = (NSTableCellView *)[macTable viewAtColumn:0 row:0 makeIfNecessary:YES];
+    let speaker = (NSTableCellView *)[speakerTable viewAtColumn:0 row:0 makeIfNecessary:YES];
+    let macCheckbox = (NSButton *)[mac.subviews filteredArrayUsingPredicate:
+        [NSPredicate predicateWithBlock:^BOOL(NSView *view, NSDictionary *bindings) {
+            return [view isKindOfClass:NSButton.class];
+        }]].firstObject;
+    let speakerCheckbox = (NSButton *)[speaker.subviews filteredArrayUsingPredicate:
+        [NSPredicate predicateWithBlock:^BOOL(NSView *view, NSDictionary *bindings) {
+            return [view isKindOfClass:NSButton.class];
+        }]].firstObject;
+    let speakerSlider = (LWPlayerVolumeSlider *)[popover valueForKeyPath:@"visibleSpeakerSliders.first"];
+    let groupSlider = (LWPlayerVolumeSlider *)[popover valueForKey:@"visibleGroupSlider"];
+    let groupTitle = (NSTextField *)groupSlider.superview.subviews.firstObject;
+    let speakerPercentage = (NSTextField *)[popover valueForKeyPath:@"visibleSpeakerVolumeLabels.first"];
+    let groupPercentage = (NSTextField *)[popover valueForKey:@"visibleGroupVolumeLabel"];
+    let footer = (NSView *)[popover valueForKey:@"groupFooter"];
+
+    XCTAssertNotNil(mac);
+    XCTAssertNotNil(speaker);
+    XCTAssertNotNil(macCheckbox);
+    XCTAssertNotNil(speakerCheckbox);
+    XCTAssertNotNil(speakerSlider);
+    XCTAssertNotNil(groupSlider);
+    XCTAssertEqualWithAccuracy(NSMinX([self frameOfView:mac.textField inRoot:root]),
+                               NSMinX([self frameOfView:speaker.textField inRoot:root]), 0.5);
+    XCTAssertEqualWithAccuracy(NSMidX([self frameOfView:macCheckbox inRoot:root]),
+                               NSMidX([self frameOfView:speakerCheckbox inRoot:root]), 0.5);
+    XCTAssertEqualWithAccuracy(NSMinX([self frameOfView:groupTitle inRoot:root]),
+                               NSMinX([self frameOfView:speaker.textField inRoot:root]), 0.5);
+    XCTAssertEqualWithAccuracy(NSMinX([self frameOfView:groupSlider inRoot:root]),
+                               NSMinX([self frameOfView:speakerSlider inRoot:root]), 0.5);
+    XCTAssertEqualWithAccuracy(NSMaxX([self frameOfView:groupSlider inRoot:root]),
+                               NSMaxX([self frameOfView:speakerSlider inRoot:root]), 0.5);
+    XCTAssertEqualWithAccuracy(NSMaxX([self frameOfView:groupPercentage inRoot:root]),
+                               NSMaxX([self frameOfView:speakerPercentage inRoot:root]), 0.5);
+    XCTAssertEqual(footer.subviews.count, 1, @"the group control must have no separator above it");
+}
+
+- (void)testSpeakerVolumeControlsRemainVisibleWhileDisconnectAnimationStarts {
+    let receiver = [self receiverWithID:@"first"];
+    let popover = LWPlayerAirPlayPopoverController.new;
+    popover.receivers = @[receiver];
+    popover.chosenReceivers = @[receiver];
+    (void)popover.view;
+    [popover updateListHeight];
+    let window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 352, 200)
+                                            styleMask:NSWindowStyleMaskBorderless
+                                              backing:NSBackingStoreBuffered defer:NO];
+    window.contentView = popover.view;
+    let table = (NSTableView *)[popover valueForKey:@"tableView"];
+    (void)[table viewAtColumn:0 row:0 makeIfNecessary:YES];
+    let slider = (LWPlayerVolumeSlider *)[popover valueForKeyPath:@"visibleSpeakerSliders.first"];
+    XCTAssertNotNil(slider);
+
+    popover.chosenReceivers = @[];
+
+    XCTAssertTrue([slider isDescendantOf:popover.view], @"the old control must fade before its cell is replaced");
+    XCTAssertNotNil([slider.layer animationForKey:@"speakerVolumeExit"]);
+    XCTAssertEqual([popover tableView:table heightOfRow:0], 48.0);
+
+    let settled = [self expectationWithDescription:@"speaker volume disappears after its fade"];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.35 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        XCTAssertFalse([slider isDescendantOf:popover.view]);
+        XCTAssertNil([popover valueForKeyPath:@"visibleSpeakerSliders.first"]);
+        [settled fulfill];
+    });
+    [self waitForExpectations:@[settled] timeout:1.0];
+}
+
+- (void)testSpeakerAndGroupVolumeControlsAnimateWhenSelectionAppearsAndDisappears {
+    let first = [self receiverWithID:@"first"];
+    let second = [self receiverWithID:@"second"];
+    let popover = LWPlayerAirPlayPopoverController.new;
+    popover.receivers = @[first, second];
+    (void)popover.view;
+    [popover updateListHeight];
+    let window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 352, 250)
+                                            styleMask:NSWindowStyleMaskBorderless
+                                              backing:NSBackingStoreBuffered defer:NO];
+    window.contentView = popover.view;
+    let table = (NSTableView *)[popover valueForKey:@"tableView"];
+
+    popover.chosenReceivers = @[first];
+    (void)[table viewAtColumn:0 row:0 makeIfNecessary:YES];
+    let slider = (LWPlayerVolumeSlider *)[popover valueForKeyPath:@"visibleSpeakerSliders.first"];
+    XCTAssertNotNil([slider.layer animationForKey:@"speakerVolumeEntrance"]);
+
+    popover.chosenReceivers = @[first, second];
+    let footer = (NSView *)[popover valueForKey:@"groupFooter"];
+    XCTAssertFalse(footer.hidden);
+    XCTAssertNotNil([footer.layer animationForKey:@"groupEntrance"]);
+
+    popover.chosenReceivers = @[first];
+    XCTAssertFalse(footer.hidden, @"the group control must stay visible while it fades out");
+    XCTAssertNotNil([footer.layer animationForKey:@"groupExit"]);
+
+    let settled = [self expectationWithDescription:@"group volume disappears after its fade"];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.35 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        XCTAssertTrue(footer.hidden);
+        [settled fulfill];
+    });
+    [self waitForExpectations:@[settled] timeout:1.0];
+}
+
+- (void)testThisMacUsesTheSystemImageForItsActualModel {
+    size_t length = 0;
+    XCTAssertEqual(sysctlbyname("hw.model", NULL, &length, NULL, 0), 0);
+    char model[length];
+    XCTAssertEqual(sysctlbyname("hw.model", model, &length, NULL, 0), 0);
+    let type = [UTType typeWithTag:@(model) tagClass:@"com.apple.device-model-code" conformingToType:nil];
+    XCTAssertTrue(type.isDeclared);
+    let expected = [NSWorkspace.sharedWorkspace iconForContentType:type];
+    XCTAssertNotNil(expected);
+
+    let popover = LWPlayerAirPlayPopoverController.new;
+    (void)popover.view;
+    let pinned = (NSTableView *)[self viewOfClass:NSTableView.class outsideScrollView:popover.view];
+    let mac = (NSTableCellView *)[popover tableView:pinned viewForTableColumn:nil row:0];
+    XCTAssertNil(mac.imageView.contentTintColor, @"a model image keeps its original colours");
+    XCTAssertEqualObjects(mac.imageView.image.TIFFRepresentation, expected.TIFFRepresentation);
+}
+
+- (void)testOnlyEightSpeakerRowsFitAndHiddenGroupVolumeTakesNoSpace {
+    let popover = LWPlayerAirPlayPopoverController.new;
+    NSMutableArray<LWAirPlayReceiver *> *receivers = NSMutableArray.new;
+    for (NSUInteger index = 0; index < 9; index++) {
+        [receivers addObject:[self receiverWithID:[NSString stringWithFormat:@"speaker-%lu", (unsigned long)index]]];
+    }
+    popover.receivers = receivers;
+    (void)popover.view;
+    [popover updateListHeight];
+
+    let scroll = (NSScrollView *)[popover valueForKey:@"scrollView"];
+    let groupFooter = (NSView *)[popover valueForKey:@"groupFooter"];
+    let height = (NSLayoutConstraint *)[popover valueForKey:@"listHeight"];
+    let footerHeight = (NSLayoutConstraint *)[popover valueForKey:@"footerHeight"];
+    XCTAssertEqualWithAccuracy(height.constant, 8.0 * 48.0, 0.1);
+    popover.view.frame = NSMakeRect(0, 0, 340, popover.view.fittingSize.height);
+    [popover.view layoutSubtreeIfNeeded];
+    let scrolling = (NSTableView *)[popover valueForKey:@"tableView"];
+    XCTAssertFalse(NSIsEmptyRect(NSIntersectionRect([scrolling rectOfRow:7],
+                                                     scroll.documentVisibleRect)),
+                   @"the eighth speaker must be visible inside the viewport");
+    XCTAssertTrue(NSIsEmptyRect(NSIntersectionRect([scrolling rectOfRow:8],
+                                                    scroll.documentVisibleRect)),
+                  @"a ninth speaker must be entirely outside the eight-row viewport");
+    XCTAssertTrue(groupFooter.hidden);
+    XCTAssertEqual(footerHeight.constant, 0.0);
+    XCTAssertEqualWithAccuracy(popover.view.fittingSize.height, height.constant + 48.0 + 6.0, 0.1,
+                               @"a hidden group footer must reserve no height");
+    XCTAssertTrue([scroll isDescendantOf:popover.view]);
+
+    popover.chosenReceivers = @[receivers[0], receivers[1]];
+    XCTAssertFalse(groupFooter.hidden);
+    XCTAssertEqual(footerHeight.constant, 66.0);
+    XCTAssertEqualWithAccuracy(popover.view.fittingSize.height,
+                               height.constant + footerHeight.constant + 48.0 + 6.0, 0.1);
+}
+
+- (void)testSpinnerAndCheckboxShareTheSameHorizontalCenter {
+    let receiver = [self receiverWithID:@"first"];
+    let popover = LWPlayerAirPlayPopoverController.new;
+    popover.receivers = @[receiver];
+    (void)popover.view;
+
+    let checkboxRow = [self speakerRowAtIndex:0 inPopover:popover];
+    checkboxRow.frame = NSMakeRect(0, 0, 340, 48);
+    [checkboxRow layoutSubtreeIfNeeded];
+    let checkbox = (NSButton *)[checkboxRow.subviews filteredArrayUsingPredicate:
+        [NSPredicate predicateWithBlock:^BOOL(NSView *view, NSDictionary *bindings) {
+            return [view isKindOfClass:NSButton.class];
+        }]].firstObject;
+
+    [popover beginSelectionChangeForReceiver:receiver];
+    let pendingRow = [self speakerRowAtIndex:0 inPopover:popover];
+    pendingRow.frame = NSMakeRect(0, 0, 340, 48);
+    [pendingRow layoutSubtreeIfNeeded];
+    let spinner = (NSProgressIndicator *)[pendingRow.subviews filteredArrayUsingPredicate:
+        [NSPredicate predicateWithBlock:^BOOL(NSView *view, NSDictionary *bindings) {
+            return [view isKindOfClass:NSProgressIndicator.class];
+        }]].firstObject;
+
+    XCTAssertNotNil(checkbox);
+    XCTAssertNotNil(spinner);
+    XCTAssertLessThanOrEqual(NSWidth(checkbox.frame), 20.0);
+    XCTAssertLessThanOrEqual(NSWidth(spinner.frame), 20.0);
+    XCTAssertEqualWithAccuracy(NSMidX(checkbox.frame), NSMidX(spinner.frame), 1.0);
+}
+
+- (void)testConnectedSpeakerCheckboxIsCenteredOnNameAndModelTogether {
+    let receiver = [self receiverWithID:@"first"];
+    let popover = LWPlayerAirPlayPopoverController.new;
+    popover.receivers = @[receiver];
+    popover.chosenReceivers = @[receiver];
+    let root = popover.view;
+    [popover updateListHeight];
+    root.frame = NSMakeRect(0, 0, 340, root.fittingSize.height);
+    [root layoutSubtreeIfNeeded];
+
+    let row = (NSTableCellView *)[self speakerRowAtIndex:0 inPopover:popover];
+    [row layoutSubtreeIfNeeded];
+    let checkbox = (NSButton *)[row.subviews filteredArrayUsingPredicate:
+        [NSPredicate predicateWithBlock:^BOOL(NSView *view, NSDictionary *bindings) {
+            return [view isKindOfClass:NSButton.class];
+        }]].firstObject;
+    let model = (NSTextField *)[row.subviews filteredArrayUsingPredicate:
+        [NSPredicate predicateWithBlock:^BOOL(NSView *view, NSDictionary *bindings) {
+            return [view isKindOfClass:NSTextField.class] &&
+                   [((NSTextField *)view).stringValue isEqualToString:@"Sonos One"];
+        }]].firstObject;
+
+    XCTAssertNotNil(checkbox);
+    XCTAssertNotNil(model);
+    XCTAssertEqualWithAccuracy(NSMidY(checkbox.frame),
+                               NSMidY(NSUnionRect(row.textField.frame, model.frame)), 0.5);
+}
+
+- (void)testAirPlayPopoverControlsDoNotDrawFocusRings {
+    let first = [self receiverWithID:@"first"];
+    let second = [self receiverWithID:@"second"];
+    let popover = LWPlayerAirPlayPopoverController.new;
+    popover.receivers = @[first, second];
+    popover.chosenReceivers = @[first, second];
+    (void)popover.view;
+
+    let scrolling = (NSTableView *)[popover valueForKey:@"tableView"];
+    let pinned = (NSTableView *)[popover valueForKey:@"macTableView"];
+    let scrollView = (NSScrollView *)[popover valueForKey:@"scrollView"];
+    let speaker = [self speakerRowAtIndex:0 inPopover:popover];
+    let speakerSlider = (LWPlayerVolumeSlider *)[speaker.subviews filteredArrayUsingPredicate:
+        [NSPredicate predicateWithBlock:^BOOL(NSView *view, NSDictionary *bindings) {
+            return [view isKindOfClass:LWPlayerVolumeSlider.class];
+        }]].firstObject;
+    let groupSlider = (LWPlayerVolumeSlider *)[popover valueForKey:@"visibleGroupSlider"];
+    let checkbox = (NSButton *)[speaker.subviews filteredArrayUsingPredicate:
+        [NSPredicate predicateWithBlock:^BOOL(NSView *view, NSDictionary *bindings) {
+            return [view isKindOfClass:NSButton.class];
+        }]].firstObject;
+
+    XCTAssertEqual(pinned.focusRingType, NSFocusRingTypeNone);
+    XCTAssertEqual(scrolling.focusRingType, NSFocusRingTypeNone);
+    XCTAssertEqual(scrollView.focusRingType, NSFocusRingTypeNone);
+    XCTAssertNotNil(checkbox);
+    XCTAssertEqual(checkbox.focusRingType, NSFocusRingTypeNone);
+    XCTAssertNotNil(speakerSlider);
+    XCTAssertEqual(speakerSlider.focusRingType, NSFocusRingTypeNone);
+    XCTAssertNotNil(groupSlider);
+    XCTAssertEqual(groupSlider.focusRingType, NSFocusRingTypeNone);
+}
+
+- (void)testAConnectingRowShowsAProgressIndicatorAndConnectedRowsShowSliders {
+    let first = [self receiverWithID:@"first"];
+    let second = [self receiverWithID:@"second"];
+    let popover = LWPlayerAirPlayPopoverController.new;
+    popover.receivers = @[first, second];
+    (void)popover.view;
+    [popover beginSelectionChangeForReceiver:first];
+
+    let pending = [self speakerRowAtIndex:0 inPopover:popover];
+    XCTAssertEqual([[pending.subviews filteredArrayUsingPredicate:
+        [NSPredicate predicateWithBlock:^BOOL(NSView *view, NSDictionary *bindings) {
+            return [view isKindOfClass:NSProgressIndicator.class];
+        }]] count], 1);
+
+    popover.chosenReceivers = @[first];
+    let connected = [self speakerRowAtIndex:0 inPopover:popover];
+    XCTAssertEqual([[connected.subviews filteredArrayUsingPredicate:
+        [NSPredicate predicateWithBlock:^BOOL(NSView *view, NSDictionary *bindings) {
+            return [view isKindOfClass:LWPlayerVolumeSlider.class];
+        }]] count], 1);
+
+    popover.chosenReceivers = @[first, second];
+    XCTAssertNotNil([self viewOfClass:LWPlayerVolumeSlider.class outsideScrollView:popover.view]);
+}
+
+- (void)testSpeakerAndGroupSlidersShowPercentagesAndSendTheirOwnChanges {
+    let first = [self receiverWithID:@"first"];
+    let second = [self receiverWithID:@"second"];
+    let popover = LWPlayerAirPlayPopoverController.new;
+    popover.receivers = @[first, second];
+    popover.chosenReceivers = @[first, second];
+    popover.speakerVolumes = @{ @"first": @0.3f, @"second": @0.7f };
+    popover.groupVolume = @0.5f;
+    (void)popover.view;
+
+    __block NSString *changedIdentifier = @"unchanged";
+    __block float changedVolume = -1.0f;
+    popover.volumeChangeHandler = ^(NSString *identifier, float volume, void (^completion)(NSError *)) {
+        changedIdentifier = identifier;
+        changedVolume = volume;
+        if (identifier) {
+            NSMutableDictionary<NSString *, NSNumber *> *volumes = [popover.speakerVolumes mutableCopy];
+            volumes[identifier] = @(volume);
+            popover.speakerVolumes = volumes;
+        } else {
+            popover.groupVolume = @(volume);
+        }
+        completion(nil);
+    };
+
+    let speaker = [self speakerRowAtIndex:0 inPopover:popover];
+    let speakerLabel = (NSTextField *)[popover valueForKeyPath:@"visibleSpeakerVolumeLabels.first"];
+    let speakerSlider = (LWPlayerVolumeSlider *)[popover valueForKeyPath:@"visibleSpeakerSliders.first"];
+    XCTAssertNotNil(speaker);
+    XCTAssertTrue(speakerSlider.isContinuous);
+    XCTAssertEqualObjects(speakerLabel.stringValue, @"30%");
+    speakerSlider.floatValue = 0.4f;
+    speakerSlider.actionHandler(speakerSlider);
+    XCTAssertEqualObjects(changedIdentifier, @"first");
+    XCTAssertEqualWithAccuracy(changedVolume, 0.4f, 0.001f);
+    XCTAssertEqualObjects(speakerLabel.stringValue, @"40%");
+
+    let group = [self viewOfClass:LWPlayerVolumeSlider.class outsideScrollView:popover.view];
+    let groupLabel = (NSTextField *)[popover valueForKey:@"visibleGroupVolumeLabel"];
+    let groupSlider = (LWPlayerVolumeSlider *)[popover valueForKey:@"visibleGroupSlider"];
+    XCTAssertNotNil(group);
+    XCTAssertTrue(groupSlider.isContinuous);
+    XCTAssertEqualObjects(groupLabel.stringValue, @"50%");
+    groupSlider.floatValue = 0.6f;
+    groupSlider.actionHandler(groupSlider);
+    XCTAssertNil(changedIdentifier);
+    XCTAssertEqualWithAccuracy(changedVolume, 0.6f, 0.001f);
+    XCTAssertEqualObjects(groupLabel.stringValue, @"60%");
+}
+
+- (void)testAirPlaySliderSendsIntermediateValuesBeforeTrackingEnds {
+    let first = [self receiverWithID:@"first"];
+    let popover = LWPlayerAirPlayPopoverController.new;
+    popover.receivers = @[first];
+    popover.chosenReceivers = @[first];
+    popover.speakerVolumes = @{ @"first": @0.5f };
+    (void)popover.view;
+    (void)[self speakerRowAtIndex:0 inPopover:popover];
+    let slider = (LWPlayerVolumeSlider *)[popover valueForKeyPath:@"visibleSpeakerSliders.first"];
+    NSMutableArray<NSNumber *> *sent = NSMutableArray.new;
+    popover.volumeChangeHandler = ^(NSString *identifier, float volume, void (^completion)(NSError *)) {
+        [sent addObject:@(volume)];
+        completion(nil);
+    };
+
+    slider.floatValue = 0.3f;
+    [slider sendAction:slider.action to:slider.target];
+    XCTAssertEqual(sent.count, 1, @"the first drag value must be sent before the next event");
+
+    slider.floatValue = 0.7f;
+    [slider sendAction:slider.action to:slider.target];
+    XCTAssertEqual(sent.count, 2);
+    if (sent.count == 2) {
+        XCTAssertEqualWithAccuracy(sent[0].floatValue, 0.3f, 0.001f);
+        XCTAssertEqualWithAccuracy(sent[1].floatValue, 0.7f, 0.001f);
+    }
+}
+
+- (void)testLiveVolumeCoalescesToTheLatestValueAndIgnoresStaleFeedback {
+    let first = [self receiverWithID:@"first"];
+    let popover = LWPlayerAirPlayPopoverController.new;
+    popover.receivers = @[first];
+    popover.chosenReceivers = @[first];
+    popover.speakerVolumes = @{ @"first": @0.5f };
+    (void)popover.view;
+    (void)[self speakerRowAtIndex:0 inPopover:popover];
+    let slider = (LWPlayerVolumeSlider *)[popover valueForKeyPath:@"visibleSpeakerSliders.first"];
+    NSMutableArray<NSNumber *> *sent = NSMutableArray.new;
+    NSMutableArray *completions = NSMutableArray.new;
+    popover.volumeChangeHandler = ^(NSString *identifier, float volume, void (^completion)(NSError *)) {
+        XCTAssertEqualObjects(identifier, @"first");
+        [sent addObject:@(volume)];
+        [completions addObject:[completion copy]];
+    };
+
+    for (NSNumber *level in @[ @0.2f, @0.4f, @0.8f ]) {
+        slider.floatValue = level.floatValue;
+        slider.actionHandler(slider);
+    }
+    XCTAssertEqual(sent.count, 1, @"network requests must not pile up while a speaker is busy");
+    popover.speakerVolumes = @{ @"first": @0.2f };
+    XCTAssertEqualWithAccuracy(slider.floatValue, 0.8f, 0.001f, @"old feedback must not rewind the knob");
+
+    if (completions.count > 0) ((void (^)(NSError *))completions[0])(nil);
+    XCTAssertEqual(sent.count, 2, @"the latest drag value must be sent after the first request finishes");
+    if (sent.count > 1) XCTAssertEqualWithAccuracy(sent[1].floatValue, 0.8f, 0.001f);
+    popover.speakerVolumes = @{ @"first": @0.8f };
+    if (completions.count > 1) ((void (^)(NSError *))completions[1])(nil);
+    XCTAssertEqualWithAccuracy(slider.floatValue, 0.8f, 0.001f);
+}
+
+- (void)testGroupVolumeSendsItsLatestValueAndRestoresConfirmedLevelAfterFailure {
+    let first = [self receiverWithID:@"first"];
+    let second = [self receiverWithID:@"second"];
+    let popover = LWPlayerAirPlayPopoverController.new;
+    popover.receivers = @[first, second];
+    popover.chosenReceivers = @[first, second];
+    popover.groupVolume = @0.5f;
+    (void)popover.view;
+    let slider = (LWPlayerVolumeSlider *)[popover valueForKey:@"visibleGroupSlider"];
+    NSMutableArray<NSNumber *> *sent = NSMutableArray.new;
+    NSMutableArray *completions = NSMutableArray.new;
+    popover.volumeChangeHandler = ^(NSString *identifier, float volume, void (^completion)(NSError *)) {
+        XCTAssertNil(identifier);
+        [sent addObject:@(volume)];
+        [completions addObject:[completion copy]];
+    };
+
+    slider.floatValue = 0.2f;
+    slider.actionHandler(slider);
+    slider.floatValue = 0.7f;
+    slider.actionHandler(slider);
+    XCTAssertEqual(sent.count, 1);
+    if (completions.count > 0) ((void (^)(NSError *))completions[0])(nil);
+    XCTAssertEqual(sent.count, 2);
+    if (sent.count > 1) XCTAssertEqualWithAccuracy(sent[1].floatValue, 0.7f, 0.001f);
+
+    let error = [NSError errorWithDomain:@"Test" code:1 userInfo:nil];
+    if (completions.count > 1) ((void (^)(NSError *))completions[1])(error);
+    XCTAssertEqualWithAccuracy(slider.floatValue, 0.5f, 0.001f);
+    XCTAssertEqualObjects(((NSTextField *)[popover valueForKey:@"visibleGroupVolumeLabel"]).stringValue, @"50%");
+}
+
+- (void)testGroupVolumeIsResentAfterMembershipChangesEvenAtTheSameLevel {
+    let first = [self receiverWithID:@"first"];
+    let second = [self receiverWithID:@"second"];
+    let third = [self receiverWithID:@"third"];
+    let popover = LWPlayerAirPlayPopoverController.new;
+    popover.receivers = @[first, second, third];
+    popover.chosenReceivers = @[first, second];
+    popover.groupVolume = @0.5f;
+    (void)popover.view;
+    let slider = (LWPlayerVolumeSlider *)[popover valueForKey:@"visibleGroupSlider"];
+    NSMutableArray<NSNumber *> *sent = NSMutableArray.new;
+    NSMutableArray *completions = NSMutableArray.new;
+    popover.volumeChangeHandler = ^(NSString *identifier, float volume, void (^completion)(NSError *)) {
+        XCTAssertNil(identifier);
+        [sent addObject:@(volume)];
+        [completions addObject:[completion copy]];
+    };
+
+    slider.floatValue = 0.3f;
+    slider.actionHandler(slider);
+    popover.chosenReceivers = @[first, second, third];
+    slider.floatValue = 0.3f;
+    slider.actionHandler(slider);
+    XCTAssertEqual(sent.count, 1);
+    if (completions.count > 0) ((void (^)(NSError *))completions[0])(nil);
+    XCTAssertEqual(sent.count, 2, @"the new group must receive its own volume request");
+    if (completions.count > 1) ((void (^)(NSError *))completions[1])(nil);
+}
+
+- (void)testSelectingAndLeavingSpeakersKeepsTheOthersInTheGroup {
+    let first = [[LWAirPlayReceiver alloc] initWithIdentifier:@"first" name:@"First"
+                                                      host:@"first.invalid" port:7000 model:@"One" manufacturer:@"Sonos"];
+    let second = [[LWAirPlayReceiver alloc] initWithIdentifier:@"second" name:@"Second"
+                                                       host:@"second.invalid" port:7000 model:@"One" manufacturer:@"Sonos"];
+    let popover = LWPlayerAirPlayPopoverController.new;
+
+    popover.chosenReceivers = @[first];
+    XCTAssertEqualObjects([popover selectionAfterTogglingReceiver:second], (@[first, second]));
+
+    popover.chosenReceivers = @[first, second];
+    XCTAssertEqualObjects([popover selectionAfterTogglingReceiver:first], (@[second]));
+    XCTAssertEqualObjects([popover selectionAfterTogglingReceiver:nil], (@[]));
+}
+
+- (void)testAReceiverLostByTheGroupLeavesTheOtherReceiverSelected {
+    let first = [[LWAirPlayReceiver alloc] initWithIdentifier:@"first" name:@"First"
+                                                      host:@"first.invalid" port:7000 model:@"One" manufacturer:@"Sonos"];
+    let second = [[LWAirPlayReceiver alloc] initWithIdentifier:@"second" name:@"Second"
+                                                       host:@"second.invalid" port:7000 model:@"One" manufacturer:@"Sonos"];
+    let output = [[LWAirPlayOutput alloc] initWithReceivers:@[first, second] senderName:@"Tests"];
+
+    XCTAssertEqualObjects([output removeMissingReceiversFromIdentifiers:[NSSet setWithObject:@"second"]],
+                          (@[@"first"]));
+    XCTAssertEqualObjects(output.receivers, (@[second]));
+}
+
+@end
+
 @implementation LWAirPlayOutputConversionTests
+
+- (void)testCVolumeMemoryDefaultsToOffAndCanBeEnabledWithoutCreatingAFile {
+    let folder = [NSTemporaryDirectory() stringByAppendingPathComponent:
+                  [NSString stringWithFormat:@"Podlive-volume-memory-%@", NSUUID.UUID.UUIDString]];
+    let file = [folder stringByAppendingPathComponent:@"volumes.json"];
+    PAResult result = PAResultInternal;
+    PAVolumeMemory *memory = pa_volume_memory_open(file.UTF8String, false, &result);
+    XCTAssertNotEqual(memory, NULL);
+    XCTAssertEqual(result, PAResultOK);
+    XCTAssertFalse(pa_volume_memory_is_enabled(memory));
+    pa_volume_memory_set_enabled(memory, true);
+    XCTAssertTrue(pa_volume_memory_is_enabled(memory));
+    XCTAssertEqual(pa_volume_memory_last_error(memory, NULL, 0), 0);
+    XCTAssertFalse([NSFileManager.defaultManager fileExistsAtPath:file]);
+    pa_volume_memory_close(memory);
+}
+
+- (void)testCVolumeMemoryRejectsCorruptFileWithoutReplacingIt {
+    let folder = [NSTemporaryDirectory() stringByAppendingPathComponent:
+                  [NSString stringWithFormat:@"Podlive-volume-memory-%@", NSUUID.UUID.UUIDString]];
+    XCTAssertTrue([NSFileManager.defaultManager createDirectoryAtPath:folder
+                                            withIntermediateDirectories:YES attributes:nil error:nil]);
+    @try {
+        let file = [folder stringByAppendingPathComponent:@"volumes.json"];
+        let corrupt = [@"not-json" dataUsingEncoding:NSUTF8StringEncoding];
+        XCTAssertTrue([corrupt writeToFile:file atomically:YES]);
+        PAResult result = PAResultOK;
+        PAVolumeMemory *memory = pa_volume_memory_open(file.UTF8String, true, &result);
+        XCTAssertEqual(memory, NULL);
+        XCTAssertEqual(result, PAResultInternal);
+        XCTAssertEqualObjects([NSData dataWithContentsOfFile:file], corrupt);
+    } @finally {
+        [NSFileManager.defaultManager removeItemAtPath:folder error:nil];
+    }
+}
 
 - (void)setUp {
     [super setUp];
 
-    // No session is opened, because converting does not need one. Nothing here
+    // No group is opened, because converting does not need one. Nothing here
     // reaches the network.
     let receiver = [[LWAirPlayReceiver alloc] initWithIdentifier:@"test"
                                                             name:@"Test"
@@ -241,6 +1060,17 @@
     XCTAssertGreaterThan([LWAirPlayOutput sessionVolumeForVolume:0.04f], 0.0f);
 }
 
+- (void)testObservedSpeakerVolumeUsesTheSamePercentScaleAsThePlayerSlider {
+    XCTAssertEqual([LWAirPlayOutput volumeForSessionVolume:0.0f], 0.0f);
+    XCTAssertEqualWithAccuracy([LWAirPlayOutput volumeForSessionVolume:1.0f], 1.0f, 0.0001f);
+    for (NSNumber *position in @[ @0.05f, @0.1f, @0.3f, @0.5f, @0.7f ]) {
+        let amplitude = position.floatValue;
+        let sessionLevel = [LWAirPlayOutput sessionVolumeForVolume:amplitude];
+        XCTAssertEqualWithAccuracy([LWAirPlayOutput volumeForSessionVolume:sessionLevel],
+                                   amplitude, 0.001f);
+    }
+}
+
 - (void)testTheVolumeIsBroughtIntoRangeRatherThanPassedOn {
     self.output.volume = 2.5f;
     XCTAssertEqual(self.output.volume, 1.0f);
@@ -250,6 +1080,33 @@
 
     self.output.volume = 0.3f;
     XCTAssertEqualWithAccuracy(self.output.volume, 0.3f, 0.0001f);
+}
+
+- (void)testGroupOutputKeepsBothSelectedReceivers {
+    let first = [[LWAirPlayReceiver alloc] initWithIdentifier:@"first" name:@"First"
+                                                      host:@"first.invalid" port:7000 model:@"One" manufacturer:@"Sonos"];
+    let second = [[LWAirPlayReceiver alloc] initWithIdentifier:@"second" name:@"Second"
+                                                       host:@"second.invalid" port:7000 model:@"One" manufacturer:@"Sonos"];
+    let output = [[LWAirPlayOutput alloc] initWithReceivers:@[first, second] senderName:@"Tests"];
+
+    XCTAssertEqual(output.receivers.count, 2);
+    XCTAssertEqualObjects(output.receivers[0].identifier, @"first");
+    XCTAssertEqualObjects(output.receivers[1].identifier, @"second");
+}
+
+- (void)testObservedDeviceLevelUpdatesTheSpeakerAndGroupPercentages {
+    let sessionLevel = [LWAirPlayOutput sessionVolumeForVolume:0.3f];
+    __block NSDictionary<NSString *, NSNumber *> *reported = nil;
+    self.output.volumeChangedHandler = ^(NSDictionary<NSString *, NSNumber *> *volumes, NSNumber *groupVolume) {
+        reported = volumes;
+    };
+
+    [self.output publishObservedSessionVolumes:@{ @"test": @(sessionLevel) }
+                                  groupVolume:@(sessionLevel)];
+
+    XCTAssertEqualWithAccuracy(self.output.speakerVolumes[@"test"].floatValue, 0.3f, 0.001f);
+    XCTAssertEqualWithAccuracy(self.output.groupVolume.floatValue, 0.3f, 0.001f);
+    XCTAssertEqualObjects(reported, self.output.speakerVolumes);
 }
 
 @end

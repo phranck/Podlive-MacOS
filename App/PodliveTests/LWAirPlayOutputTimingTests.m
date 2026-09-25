@@ -1,6 +1,6 @@
 //
 //  LWAirPlayOutputTimingTests.m
-//  How long the audio thread holds a session pointer it has not used yet.
+//  How long conversion occupies the audio callback before the group write.
 //
 //  Copyright © 2026 LAYERED. All rights reserved.
 //
@@ -11,12 +11,10 @@
 #import "LWPrivateInterfaces.h"
 
 /**
- The width of the window in #114, kept as something that can be re-run.
+ The conversion cost in the callback, kept as something that can be re-run.
 
- `writeBuffer:` reads the session pointer under the lock, releases the lock, converts the buffer and
- uses the pointer afterwards. Whatever the conversion costs is how long the audio thread holds a
- pointer it has not used, and that is the window in which closing the session would free it
- underneath.
+ `writeBuffer:` converts before locking the group pointer for a nonblocking write. The conversion
+ takes time on the audio callback, while the group pointer is protected for its actual use.
 
  The figure is measured rather than asserted, because it is the only thing that says whether closing
  that window is worth what closing it costs. Nothing here fails on a number: a machine slower than
@@ -34,7 +32,7 @@ static const AVAudioFrameCount kTapFrames = 2048;
 /// How far apart those callbacks are at 44100, which is what the window is measured against.
 static const double kCallbackInterval = (double)kTapFrames / 44100.0;
 
-- (void)testHowLongTheAudioThreadHoldsAPointerItHasNotUsed {
+- (void)testConversionCostWithinAnAudioCallback {
     let receiver = [[LWAirPlayReceiver alloc] initWithIdentifier:@"timing"
                                                             name:@"Timing"
                                                             host:@"timing.invalid"
