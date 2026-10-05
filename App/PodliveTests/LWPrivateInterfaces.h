@@ -59,3 +59,21 @@
 + (float)volumeForSessionVolume:(float)sessionVolume;
 
 @end
+
+/// `LWApplicationViewController.m`, where the whole class is declared. Created through
+/// `NSClassFromString`, because the class has no header the tests could link against.
+@interface LWToolbarSearchControl : NSButton
+
+/// The field the search is typed into.
+@property (nonatomic, readonly) NSTextField *textField;
+
+/// The button at the right end that empties the field.
+@property (nonatomic, readonly) NSButton *clearButton;
+
+/// Widens the control into the search capsule, or narrows it back.
+- (void)setOpen:(BOOL)open animated:(BOOL)animated;
+
+/// Empties the field as though the text had been deleted by hand.
+- (void)clearText:(nullable id)sender;
+
+@end
