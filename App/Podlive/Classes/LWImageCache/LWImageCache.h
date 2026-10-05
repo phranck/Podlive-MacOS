@@ -25,6 +25,9 @@ typedef void (^LWImageAsyncLoadCompletion)(NSImage *_Nullable fetchedImage, BOOL
  the first time a podcast is drawn in a session, so a cover not yet in memory shows the placeholder until
  then, for two seconds at the most. A cover with transparent areas gets white or black behind it,
  whichever its motif stands out against.
+
+ A cover is decoded at the size it is drawn at and kept in memory per size, so the grid holds its covers
+ at grid size and only a podcast somebody opens holds a larger one.
  */
 @interface NSImage (ChannelCover)
 
@@ -32,21 +35,24 @@ typedef void (^LWImageAsyncLoadCompletion)(NSImage *_Nullable fetchedImage, BOOL
  Loads a podcast's cover, showing the placeholder until it arrives.
 
  @param channel          The podcast.
+ @param pointEdge        The edge the cover is drawn at, in points.
  @param placeholderImage Handed to `prefetchHandler` where the cover is not in memory yet.
  @param prefetchHandler  Called first, on the main queue, with the cover from memory or the placeholder.
  @param fetchCompletion  Called on the main queue once a cover has been fetched. Not called where the
                          cover came from memory, nor where none of its sources answered with an image.
  */
-+ (void)loadCoverOfChannel:(LWChannel *_Nonnull)channel placeholderImage:(NSImage *_Nonnull)placeholderImage prefetchHandler:(nonnull LWImageAsyncPrefetchHandler)prefetchHandler fetchCompletion:(nonnull LWImageAsyncLoadCompletion)fetchCompletion;
++ (void)loadCoverOfChannel:(LWChannel *_Nonnull)channel drawnAt:(CGFloat)pointEdge placeholderImage:(NSImage *_Nonnull)placeholderImage prefetchHandler:(nonnull LWImageAsyncPrefetchHandler)prefetchHandler fetchCompletion:(nonnull LWImageAsyncLoadCompletion)fetchCompletion;
 
 /**
  Fetches a podcast's cover into memory without showing it anywhere.
 
  Safe to call off the main thread, which is where the channel list is turned into channels.
 
- @param channel The podcast.
+ @param channel   The podcast.
+ @param pointEdge The edge the cover will be drawn at, in points, which has to match the later request
+                  for this to save it anything.
  */
-+ (void)cacheCoverOfChannelInBackground:(LWChannel *_Nonnull)channel;
++ (void)cacheCoverOfChannelInBackground:(LWChannel *_Nonnull)channel drawnAt:(CGFloat)pointEdge;
 
 @end
 

@@ -977,6 +977,7 @@ typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *>
     // the grid builds an item on its next pass and would draw it once at full size before anything
     // could reach it.
     [item.imageView setCoverOfChannel:theChannel
+                              drawnAt:kGridItemWidth
                           placeholder:NSImage.channelPlaceholder
                              animated:YES];
 

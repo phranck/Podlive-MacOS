@@ -6,6 +6,7 @@
 #import "LWChannelManager.h"
 #import "LWChannel.h"
 #import "LWChannel+Convenience.h"
+#import "LWChannelGridFlowLayout.h"
 #import "LWImageCache.h"
 #import "LWLiveQueryClient.h"
 
@@ -337,11 +338,12 @@ LW_SINGLETON(sharedManager)
     }
 
     // Only the covers of what is live are fetched ahead, because that is the row the grid draws at the
-    // top and the one the menu bar panel shows. Everything else is fetched when it is drawn, which for
-    // a list of several hundred podcasts is the difference between a handful of requests and all of them
-    // on every refresh.
+    // top and the one the menu bar panel shows. They are decoded at the grid's size, and the panel decodes
+    // its smaller ones from what this leaves in the HTTP cache. Everything else is fetched when it is
+    // drawn, which for a list of several hundred podcasts is the difference between a handful of requests
+    // and all of them on every refresh.
     for (LWChannel *liveChannel in liveChannels) {
-        [NSImage cacheCoverOfChannelInBackground:liveChannel];
+        [NSImage cacheCoverOfChannelInBackground:liveChannel drawnAt:kGridItemWidth];
     }
 
     // A failed request leaves the previous lists standing, because an empty grid says "there are no

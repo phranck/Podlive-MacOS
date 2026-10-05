@@ -59,6 +59,9 @@ typedef void (^LWChannelGridFlowLayoutAnimationCompletion)(void);
 /// How tall a section header stands whilst it is fully there.
 FOUNDATION_EXPORT const CGFloat kSectionHeaderHeight;
 
+/// How wide a podcast stands in the grid, which is also how wide its cover is drawn there.
+FOUNDATION_EXPORT const CGFloat kGridItemWidth;
+
 /**
  How wide a window has to be for exactly this many podcasts to stand in a row.
 
