@@ -14,11 +14,14 @@
 static const NSUInteger kURLCacheMemoryCapacity = 16 * 1024 * 1024;
 static const NSUInteger kURLCacheDiskCapacity = 512 * 1024 * 1024;
 
-// Decoded images, which is the expensive tier. macOS empties an NSCache under pressure on its own, so
-// this only keeps it from growing without limit in the meantime.
-static const NSUInteger kMemoryCacheCostLimit = 32 * 1024 * 1024;
+// Decoded images, which is the expensive tier. Large enough for every cover the grid shows, because a
+// cover that falls out is shown as the placeholder until it has been decoded again: on staging on
+// 2026-10-06 they came to about 200 MB, most of it feed covers and originals at kLargestDrawnCoverInPixels.
+// macOS empties an NSCache under memory pressure on its own, so this only keeps it from growing without
+// limit in the meantime.
+static const NSUInteger kMemoryCacheCostLimit = 256 * 1024 * 1024;
 
-// The largest a cover is ever drawn is the 200 point picture in an opened podcast, which is 400 pixels
+// The largest a cover is ever drawn is the 229 point picture in an opened podcast, which is 458 pixels
 // on a Retina screen. Anything beyond this is decoded, held and never seen, so the image is brought
 // down to it before it is kept.
 static const CGFloat kLargestDrawnCoverInPixels = 512.0;

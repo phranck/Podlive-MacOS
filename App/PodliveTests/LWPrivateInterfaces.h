@@ -13,6 +13,7 @@
 
 #import "LWAudioStream.h"
 #import "LWAirPlayOutput.h"
+#import "LWImageCache.h"
 
 /**
  Methods declared in the implementation files rather than in the headers.
@@ -57,6 +58,14 @@
 
 /// Converts an observed AirPlay speaker level back to the player slider's amplitude scale.
 + (float)volumeForSessionVolume:(float)sessionVolume;
+
+@end
+
+/// `LWImageCache.m`
+@interface LWImageCache (Testing)
+
+/// Keeps a decoded image in memory, costed by the pixels it holds.
+- (void)keepImage:(NSImage *)image forKey:(NSString *)imageKey;
 
 @end
 
