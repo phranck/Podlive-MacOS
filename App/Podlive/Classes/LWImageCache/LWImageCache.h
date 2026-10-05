@@ -21,10 +21,10 @@ typedef void (^LWImageAsyncLoadCompletion)(NSImage *_Nullable fetchedImage, BOOL
  A podcast's cover, from wherever it is kept best.
 
  The cover the podcast names in its own feed comes first, and StudioLink's cover stands in where the feed
- names none, does not answer, or names a picture that will not load. Looking the feed up takes a request
- the first time a podcast is drawn in a session, so a cover not yet in memory shows the placeholder until
- then, for two seconds at the most. A cover with transparent areas gets white or black behind it,
- whichever its motif stands out against.
+ names none, does not answer, or names a picture that will not load. The first time a podcast is ever drawn
+ its feed is looked up, and its cover shows the placeholder for two seconds at the most. After that the
+ answer is kept on disk and the feed is asked again in the background. A cover with transparent areas gets
+ white or black behind it, whichever its motif stands out against.
 
  A cover is decoded at the size it is drawn at and kept in memory per size, so the grid holds its covers
  at grid size and only a podcast somebody opens holds a larger one.

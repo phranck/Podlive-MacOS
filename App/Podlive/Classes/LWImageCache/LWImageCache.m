@@ -137,11 +137,15 @@ typedef void (^LWImageFetchCompletion)(NSImage *_Nullable image, BOOL wasCached)
     return ceil(pointEdge * kCoverPixelsPerPoint);
 }
 
-// One channel's cover in memory at one size, whichever source it came from. The StudioLink address is part
-// of it, because a cover the backend imports anew arrives under a new address, and the cover kept under the
-// old key would otherwise outlive it for the rest of the session.
+// One channel's cover in memory at one size, whichever source it came from. Both addresses it may come from
+// are part of it, because a new cover arrives under a new address in either place, and the cover kept
+// under the old key would otherwise outlive it for the rest of the session. The feed's is the one last
+// known, which a lookup in the background replaces when the feed names a new one.
 + (NSString *)coverKeyOfChannel:(LWChannel *)channel decodedAt:(CGFloat)pixelEdge {
-    return [NSString stringWithFormat:@"cover %@ %@ %.0f", channel.channelId, channel.coverartThumbnail200URL.absoluteString ?: @"", pixelEdge];
+    let feedCover = (channel.feedURL ? [LWFeedCoverResolver.shared knownCoverForFeed:channel.feedURL] : nil);
+
+    return [NSString stringWithFormat:@"cover %@ %@ %@ %.0f", channel.channelId, feedCover.absoluteString ?: @"",
+            channel.coverartThumbnail200URL.absoluteString ?: @"", pixelEdge];
 }
 
 /**

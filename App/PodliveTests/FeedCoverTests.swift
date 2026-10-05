@@ -127,10 +127,69 @@ private func feed(channel: String, items: String = "") -> Data {
  */
 final class FeedCoverResolverTests: XCTestCase {
     private let feedURL = URL(string: "https://podcast.example/feed/mp3")!
+    private let oldCover = URL(string: "https://podcast.example/old.png")!
+    private let newCover = URL(string: "https://podcast.example/new.png")!
+
+    /// Where a test keeps the answers it hands between resolvers, removed again after every test.
+    private var store: URL!
+
+    /// How quickly an answer counts as given at once. A lookup in these tests takes at least 300
+    /// milliseconds, so anything that waited for it lands well beyond this.
+    private let atOnce: Duration = .milliseconds(200)
+
+    override func setUp() {
+        super.setUp()
+        store = FileManager.default.temporaryDirectory.appending(path: "FeedCoverResolverTests-\(UUID().uuidString).plist")
+    }
 
     override func tearDown() {
         FeedStub.reset()
+        try? FileManager.default.removeItem(at: store)
         super.tearDown()
+    }
+
+    func testAStoredAnswerIsServedAtOnceAndTheFeedIsAskedAgainBehindIt() async throws {
+        try storeAnswer(oldCover)
+        FeedStub.answer(feedURL, status: 200, body: feed(channel: #"<itunes:image href="https://podcast.example/new.png"/>"#),
+                        after: .milliseconds(300))
+        let resolver = FeedCoverResolver(configuration: FeedStub.configuration, patience: .seconds(5), store: store)
+
+        let (first, waited) = await timed { await resolver.cover(forFeed: self.feedURL) }
+        try await Task.sleep(for: .seconds(1))
+        let later = await resolver.cover(forFeed: feedURL)
+
+        XCTAssertEqual(first, oldCover)
+        XCTAssertLessThan(waited, atOnce, "the stored answer waited for the feed")
+        XCTAssertEqual(later, newCover, "the feed's new cover did not replace the stored one")
+        XCTAssertEqual(try storedAnswers()[feedURL.absoluteString], newCover.absoluteString, "the new cover was not kept on disk")
+    }
+
+    func testARefreshThatFailsKeepsTheStoredAnswer() async throws {
+        try storeAnswer(oldCover)
+        let resolver = FeedCoverResolver(configuration: FeedStub.configuration, store: store)
+
+        let first = await resolver.cover(forFeed: feedURL)
+        try await Task.sleep(for: .milliseconds(500))
+        let later = await resolver.cover(forFeed: feedURL)
+
+        XCTAssertEqual(first, oldCover)
+        XCTAssertEqual(later, oldCover, "a feed that did not answer took the stored cover away")
+        XCTAssertEqual(try storedAnswers()[feedURL.absoluteString], oldCover.absoluteString)
+    }
+
+    func testAnAnswerOutlivesTheResolverThatFoundIt() async throws {
+        FeedStub.answer(feedURL, status: 200, body: feed(channel: #"<itunes:image href="https://podcast.example/old.png"/>"#))
+        let earlier = FeedCoverResolver(configuration: FeedStub.configuration, store: store)
+        _ = await earlier.cover(forFeed: feedURL)
+        try await Task.sleep(for: .milliseconds(300))
+
+        FeedStub.answer(feedURL, status: 200, body: feed(channel: #"<itunes:image href="https://podcast.example/new.png"/>"#),
+                        after: .milliseconds(300))
+        let relaunched = FeedCoverResolver(configuration: FeedStub.configuration, patience: .seconds(5), store: store)
+        let (first, waited) = await timed { await relaunched.cover(forFeed: self.feedURL) }
+
+        XCTAssertEqual(first, oldCover, "the answer from the earlier session was lost")
+        XCTAssertLessThan(waited, atOnce, "the next session waited for the feed")
     }
 
     func testOverlappingLookupsShareOneRequestAndTheAnswerIsKept() async {
@@ -179,6 +238,26 @@ final class FeedCoverResolverTests: XCTestCase {
         let cover = await resolver.cover(forFeed: feedURL)
 
         XCTAssertNil(cover)
+    }
+}
+
+// MARK: - Helpers
+
+private extension FeedCoverResolverTests {
+    /// Puts an answer on disk the way an earlier session would have left it.
+    func storeAnswer(_ cover: URL) throws {
+        try PropertyListEncoder().encode([feedURL.absoluteString: cover.absoluteString]).write(to: store)
+    }
+
+    func storedAnswers() throws -> [String: String] {
+        try PropertyListDecoder().decode([String: String].self, from: Data(contentsOf: store))
+    }
+
+    func timed(_ work: () async -> URL?) async -> (URL?, Duration) {
+        let clock = ContinuousClock()
+        let started = clock.now
+        let result = await work()
+        return (result, clock.now - started)
     }
 }
 
