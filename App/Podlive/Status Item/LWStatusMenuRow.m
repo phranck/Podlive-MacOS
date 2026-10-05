@@ -171,6 +171,7 @@ static const CGFloat kSecondaryOnSelectionAlpha = 0.8;
 - (void)setupUI {
     let coverView = NSImageView.podliveRoundedImageView;
     [coverView setCoverOfChannel:self.channel
+                         drawnAt:kCoverEdgeLength
                      placeholder:NSImage.channelPlaceholder
                         animated:NO];
     self.coverView = coverView;

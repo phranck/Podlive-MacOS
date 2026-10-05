@@ -127,6 +127,7 @@ static const CGFloat kLWChannelGridItemArrowWidth = 42.0;
     [self.container addSubview:self.coverart];
 
     [self.coverart setCoverOfChannel:self.channel
+                             drawnAt:self.imageEdgeLength
                          placeholder:NSImage.channelPlaceholder
                             animated:NO];
 

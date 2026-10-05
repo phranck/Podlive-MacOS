@@ -86,6 +86,7 @@ static const CGFloat kSpectrumInset = 6.0;
 - (void)setupUI {
     let coverView = NSImageView.podliveRoundedImageView;
     [coverView setCoverOfChannel:self.channel
+                         drawnAt:kCoverEdgeLength
                      placeholder:NSImage.channelPlaceholder
                         animated:NO];
 

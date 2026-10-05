@@ -473,8 +473,12 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
     self.timeTextField.stringValue = @"00:00:00";
     [self.titleLabel setStringValue:(self.channel.name ?: @"") animated:YES];
 
+    // Inset by the same margin at the top and the bottom of the bar, which is what its constraints say.
+    let coverEdge = kLWPlayerViewHeight - 2 * kPlayerCoverartMargin;
+
     @weakify(self);
     [NSImage loadCoverOfChannel:self.channel
+                        drawnAt:coverEdge
                placeholderImage:NSImage.channelPlaceholder
                 prefetchHandler:^(NSImage *cachedImage) {
                     @strongify(self);

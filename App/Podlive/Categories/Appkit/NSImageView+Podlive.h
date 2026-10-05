@@ -26,9 +26,10 @@
  A view that is still being built passes `NO` and swaps directly.
 
  @param channel          The podcast. Nil leaves the placeholder in place.
+ @param pointEdge        The edge this view draws the cover at, in points, which is what it is decoded to.
  @param placeholderImage Shown until the download finishes.
  @param animated         Whether the downloaded cover fades in over the one already shown.
  */
-- (void)setCoverOfChannel:(nullable LWChannel *)channel placeholder:(nonnull NSImage *)placeholderImage animated:(BOOL)animated;
+- (void)setCoverOfChannel:(nullable LWChannel *)channel drawnAt:(CGFloat)pointEdge placeholder:(nonnull NSImage *)placeholderImage animated:(BOOL)animated;
 
 @end

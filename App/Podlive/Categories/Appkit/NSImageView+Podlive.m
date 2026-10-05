@@ -70,7 +70,7 @@ static const NSTimeInterval kImageFadeDuration = 0.15;
 // wrong one.
 static const void *kRequestedChannelKey = &kRequestedChannelKey;
 
-- (void)setCoverOfChannel:(LWChannel *)channel placeholder:(NSImage *)placeholderImage animated:(BOOL)animated {
+- (void)setCoverOfChannel:(LWChannel *)channel drawnAt:(CGFloat)pointEdge placeholder:(NSImage *)placeholderImage animated:(BOOL)animated {
     objc_setAssociatedObject(self, kRequestedChannelKey, channel.channelId, OBJC_ASSOCIATION_COPY_NONATOMIC);
 
     if (!channel) {
@@ -82,6 +82,7 @@ static const void *kRequestedChannelKey = &kRequestedChannelKey;
 
     @weakify(self);
     [NSImage loadCoverOfChannel:channel
+                        drawnAt:pointEdge
                placeholderImage:placeholderImage
                 prefetchHandler:^(NSImage *cachedImage) {
                     @strongify(self);

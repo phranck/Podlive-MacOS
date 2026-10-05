@@ -67,6 +67,9 @@
 /// Keeps a decoded image in memory, costed by the pixels it holds.
 - (void)keepImage:(NSImage *)image forKey:(NSString *)imageKey;
 
+/// Decodes image bytes no larger than the given longest edge, in pixels.
+- (nullable NSImage *)imageFromData:(NSData *)data decodedAt:(CGFloat)pixelEdge;
+
 @end
 
 /// `LWApplicationViewController.m`, where the whole class is declared. Created through

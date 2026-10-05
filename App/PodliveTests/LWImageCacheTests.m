@@ -1,6 +1,6 @@
 //
 //  LWImageCacheTests.m
-//  How many decoded covers stay in memory.
+//  How large covers are decoded, and how many of them stay in memory.
 //
 //  Copyright © 2026 LAYERED. All rights reserved.
 //
@@ -14,7 +14,8 @@
 
  A cover that falls out of memory is not lost, only decoded again, and until it is the grid shows the
  placeholder and fades the cover in a second time. Nothing fails; the grid just flickers whenever
- somebody scrolls back, which is how the limit being too small was found.
+ somebody scrolls back, which is how the limit being too small was found. A cover decoded larger than it
+ is drawn fails nowhere either, and only shows as memory.
  */
 @interface LWImageCacheTests : XCTestCase
 @end
@@ -22,26 +23,41 @@
 @implementation LWImageCacheTests
 
 /// The grid on staging on 2026-10-06: 104 covers from a feed and 41 originals loaded for their
-/// transparency, all decoded at the largest size a cover is drawn at.
-static const NSUInteger kFullSizeCovers = 145;
+/// transparency, all decoded at the size the grid draws them.
+static const NSUInteger kGridSizeCovers = 145;
 
 /// The rest of the 472 podcasts, shown with the backend's thumbnail.
 static const NSUInteger kThumbnailCovers = 327;
 
-/// What `LWImageCache.m` decodes a large cover down to.
-static const size_t kFullSizeEdge = 512;
+/// A grid cover is 156 points wide, which is 312 pixels on a Retina screen.
+static const size_t kGridEdge = 312;
 
 /// What the backend makes its thumbnails at.
 static const size_t kThumbnailEdge = 200;
+
+/// What a feed cover typically arrives at, far larger than anything Podlive draws.
+static const size_t kArrivingEdge = 1400;
+
+- (void)testACoverIsDecodedNoLargerThanItIsDrawn {
+    let cache = LWImageCache.sharedInstance;
+
+    let large = [cache imageFromData:[self PNGWithEdge:kArrivingEdge] decodedAt:kGridEdge];
+    let small = [cache imageFromData:[self PNGWithEdge:kThumbnailEdge] decodedAt:kGridEdge];
+
+    XCTAssertEqual(CGImageGetWidth([large CGImageForProposedRect:NULL context:nil hints:nil]), kGridEdge,
+                   @"a cover is held at more pixels than it is drawn with");
+    XCTAssertEqual(CGImageGetWidth([small CGImageForProposedRect:NULL context:nil hints:nil]), kThumbnailEdge,
+                   @"a cover smaller than asked for was blown up");
+}
 
 - (void)testEveryCoverTheGridShowsStaysInMemory {
     let cache = LWImageCache.sharedInstance;
     let run = NSUUID.UUID.UUIDString;
     NSMutableArray<NSString *> *keys = NSMutableArray.new;
 
-    for (NSUInteger index = 0; index < kFullSizeCovers + kThumbnailCovers; index++) {
+    for (NSUInteger index = 0; index < kGridSizeCovers + kThumbnailCovers; index++) {
         let key = [NSString stringWithFormat:@"test %@ %lu", run, (unsigned long)index];
-        let edge = (index < kFullSizeCovers ? kFullSizeEdge : kThumbnailEdge);
+        let edge = (index < kGridSizeCovers ? kGridEdge : kThumbnailEdge);
         [cache keepImage:[self coverWithEdge:edge] forKey:key];
         [keys addObject:key];
     }
@@ -60,16 +76,31 @@ static const size_t kThumbnailEdge = 200;
 
 /// A square cover as ImageIO decodes one: opaque, eight bits a channel.
 - (NSImage *)coverWithEdge:(size_t)edge {
+    let decoded = [self decodedImageWithEdge:edge];
+    let cover = [[NSImage alloc] initWithCGImage:decoded size:NSZeroSize];
+    CGImageRelease(decoded);
+
+    return cover;
+}
+
+/// A square cover as it arrives over the network.
+- (NSData *)PNGWithEdge:(size_t)edge {
+    let decoded = [self decodedImageWithEdge:edge];
+    let representation = [[NSBitmapImageRep alloc] initWithCGImage:decoded];
+    CGImageRelease(decoded);
+
+    return [representation representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+}
+
+- (CGImageRef)decodedImageWithEdge:(size_t)edge CF_RETURNS_RETAINED {
     let space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
     let context = CGBitmapContextCreate(NULL, edge, edge, 8, 0, space, (CGBitmapInfo)kCGImageAlphaNoneSkipLast);
     let decoded = CGBitmapContextCreateImage(context);
-    let cover = [[NSImage alloc] initWithCGImage:decoded size:NSZeroSize];
 
-    CGImageRelease(decoded);
     CGContextRelease(context);
     CGColorSpaceRelease(space);
 
-    return cover;
+    return decoded;
 }
 
 @end
