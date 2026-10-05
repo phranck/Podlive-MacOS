@@ -4,6 +4,8 @@
 //
 
 
+@class LWChannel;
+
 typedef void (^LWImageAsyncPrefetchHandler)(__weak NSImage *_Nullable cachedImage);
 typedef void (^LWImageAsyncLoadCompletion)(NSImage *_Nullable fetchedImage, BOOL isCached);
 
@@ -11,7 +13,40 @@ typedef void (^LWImageAsyncLoadCompletion)(NSImage *_Nullable fetchedImage, BOOL
 // MARK: - NSImage+AsyncLoading
 @interface NSImage (AsyncLoading)
 + (void)loadFromURL:(NSURL *_Nonnull)imageURL placeholderImage:(NSImage *_Nonnull)placeholderImage prefetchHandler:(nonnull LWImageAsyncPrefetchHandler)prefetchHandler fetchCompletion:(nonnull LWImageAsyncLoadCompletion)fetchCompletion;
-+ (void)cacheImageInBackgroundWithURL:(NSURL *_Nonnull)imageURL;
+@end
+
+// MARK: - NSImage+ChannelCover
+
+/**
+ A podcast's cover, from wherever it is kept best.
+
+ The cover the podcast names in its own feed comes first, and StudioLink's cover stands in where the feed
+ names none, does not answer, or names a picture that will not load. Looking the feed up takes a request
+ the first time a podcast is drawn in a session, so a cover not yet in memory shows the placeholder until
+ then, for two seconds at the most.
+ */
+@interface NSImage (ChannelCover)
+
+/**
+ Loads a podcast's cover, showing the placeholder until it arrives.
+
+ @param channel          The podcast.
+ @param placeholderImage Handed to `prefetchHandler` where the cover is not in memory yet.
+ @param prefetchHandler  Called first, on the main queue, with the cover from memory or the placeholder.
+ @param fetchCompletion  Called on the main queue once a cover has been fetched. Not called where the
+                         cover came from memory, nor where none of its sources answered with an image.
+ */
++ (void)loadCoverOfChannel:(LWChannel *_Nonnull)channel placeholderImage:(NSImage *_Nonnull)placeholderImage prefetchHandler:(nonnull LWImageAsyncPrefetchHandler)prefetchHandler fetchCompletion:(nonnull LWImageAsyncLoadCompletion)fetchCompletion;
+
+/**
+ Fetches a podcast's cover into memory without showing it anywhere.
+
+ Safe to call off the main thread, which is where the channel list is turned into channels.
+
+ @param channel The podcast.
+ */
++ (void)cacheCoverOfChannelInBackground:(LWChannel *_Nonnull)channel;
+
 @end
 
 // MARK: - LWImageCache
