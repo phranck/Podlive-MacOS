@@ -111,10 +111,40 @@
                                                                    NSNumber *_Nullable groupVolume);
 @end
 
+/// How long a test waits for the selection animation to finish what it does. Far above the 0.22
+/// seconds the animation runs, because the main thread decides when its completion handler runs,
+/// and the test shares that thread with the host application.
+static const NSTimeInterval kSelectionAnimationTimeout = 5.0;
+
+/// How often the condition is checked, so a test ends within a few milliseconds of the animation.
+static const NSTimeInterval kConditionCheckInterval = 0.01;
+
 @interface LWAirPlayGroupSelectionTests : XCTestCase
 @end
 
 @implementation LWAirPlayGroupSelectionTests
+
+/**
+ Waits until a condition holds, and fails only where it never does.
+
+ What a selection change hides or removes, it does in the completion handler of its animation. That
+ handler runs on the main thread, which the test shares with the host application while it
+ launches, fetches the channel list and loads covers. A fixed wait after the animation therefore
+ fails whenever the host is busy, and says nothing about the popover.
+
+ @param condition Evaluated on the main thread until it returns YES.
+ @param description What the test is waiting for, named in the failure when it times out.
+ */
+- (void)waitUntil:(BOOL (^)(void))condition description:(NSString *)description {
+    let met = [self expectationWithDescription:description];
+    let check = [NSTimer scheduledTimerWithTimeInterval:kConditionCheckInterval repeats:YES block:^(NSTimer *timer) {
+        if (!condition()) return;
+        [timer invalidate];
+        [met fulfill];
+    }];
+    [self waitForExpectations:@[met] timeout:kSelectionAnimationTimeout];
+    [check invalidate];
+}
 
 - (NSView *)viewOfClass:(Class)viewClass outsideScrollView:(NSView *)root {
     if ([root isKindOfClass:NSScrollView.class]) return nil;
@@ -391,13 +421,9 @@
     XCTAssertNotNil([slider.layer animationForKey:@"speakerVolumeExit"]);
     XCTAssertEqual([popover tableView:table heightOfRow:0], 48.0);
 
-    let settled = [self expectationWithDescription:@"speaker volume disappears after its fade"];
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.35 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        XCTAssertFalse([slider isDescendantOf:popover.view]);
-        XCTAssertNil([popover valueForKeyPath:@"visibleSpeakerSliders.first"]);
-        [settled fulfill];
-    });
-    [self waitForExpectations:@[settled] timeout:1.0];
+    [self waitUntil:^BOOL { return ![slider isDescendantOf:popover.view]; }
+        description:@"speaker volume disappears after its fade"];
+    XCTAssertNil([popover valueForKeyPath:@"visibleSpeakerSliders.first"]);
 }
 
 - (void)testSpeakerAndGroupVolumeControlsAnimateWhenSelectionAppearsAndDisappears {
@@ -427,12 +453,7 @@
     XCTAssertFalse(footer.hidden, @"the group control must stay visible while it fades out");
     XCTAssertNotNil([footer.layer animationForKey:@"groupExit"]);
 
-    let settled = [self expectationWithDescription:@"group volume disappears after its fade"];
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.35 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        XCTAssertTrue(footer.hidden);
-        [settled fulfill];
-    });
-    [self waitForExpectations:@[settled] timeout:1.0];
+    [self waitUntil:^BOOL { return footer.hidden; } description:@"group volume disappears after its fade"];
 }
 
 - (void)testThisMacUsesTheSystemImageForItsActualModel {
