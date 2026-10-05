@@ -38,6 +38,9 @@ typedef NS_ENUM(NSInteger, LWStreamingBackend) {
 @property (nullable, nonatomic, readonly) NSString *twitterUsername;
 @property (nullable, nonatomic, readonly) NSURL *coverartThumbnail200URL;
 
+/// Podlive's copy of the cover as StudioLink holds it, at full size and in its own format.
+@property (nullable, nonatomic, readonly) NSURL *coverartURL;
+
 /// The podcast's own feed, as StudioLink passes it on. The cover is read from it first, in LWImageCache.m.
 @property (nullable, nonatomic, readonly) NSURL *feedURL;
 @property (nullable, nonatomic, readonly) NSURL *streamURL;
@@ -61,6 +64,7 @@ typedef NS_ENUM(NSInteger, LWStreamingBackend) {
 FOUNDATION_EXPORT NSString *_Nonnull const kLWChannelClassName;
 FOUNDATION_EXPORT NSString *_Nonnull const kLWChannelObjectIdKey;
 
+FOUNDATION_EXPORT NSString *_Nonnull const LWChannelFieldCoverart;
 FOUNDATION_EXPORT NSString *_Nonnull const LWChannelFieldCoverartThumbnail200;
 FOUNDATION_EXPORT NSString *_Nonnull const LWChannelFieldRssFeedUrl;
 FOUNDATION_EXPORT NSString *_Nonnull const LWChannelFieldCreator;

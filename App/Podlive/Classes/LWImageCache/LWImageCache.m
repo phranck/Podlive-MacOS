@@ -101,16 +101,14 @@ typedef void (^LWImageFetchCompletion)(NSImage *_Nullable image, BOOL wasCached)
         return;
     }
 
-    [self coverCandidatesOfChannel:channel completion:^(NSArray<NSURL *> *candidates) {
-        [self fetchFirstImageOf:candidates keepingItUnder:imageKey completion:^(NSImage *image, BOOL wasCached) {
-            if (!image) {
-                return;
-            }
+    [self fetchCoverOfChannel:channel keepingItUnder:imageKey completion:^(NSImage *image, BOOL wasCached) {
+        if (!image) {
+            return;
+        }
 
-            dispatch_async(dispatch_get_main_queue(), ^{
-                fetchCompletion(image, wasCached);
-            });
-        }];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            fetchCompletion(image, wasCached);
+        });
     }];
 }
 
@@ -122,12 +120,10 @@ typedef void (^LWImageFetchCompletion)(NSImage *_Nullable image, BOOL wasCached)
         return;
     }
 
-    [self coverCandidatesOfChannel:channel completion:^(NSArray<NSURL *> *candidates) {
-        [self fetchFirstImageOf:candidates keepingItUnder:imageKey completion:^(NSImage *image, BOOL wasCached) {}];
-    }];
+    [self fetchCoverOfChannel:channel keepingItUnder:imageKey completion:^(NSImage *image, BOOL wasCached) {}];
 }
 
-// One channel's cover in memory, whichever candidate it came from. The StudioLink address is part of it,
+// One channel's cover in memory, whichever source it came from. The StudioLink address is part of it,
 // because a cover the backend imports anew arrives under a new address, and the cover kept under the old
 // key would otherwise outlive it for the rest of the session.
 + (NSString *)coverKeyOfChannel:(LWChannel *)channel {
@@ -135,47 +131,87 @@ typedef void (^LWImageFetchCompletion)(NSImage *_Nullable image, BOOL wasCached)
 }
 
 /**
- Where a channel's cover may come from, best first.
+ A channel's cover from the best place that answers.
 
  The feed comes first, because podcasters keep their cover current there and rarely return to StudioLink
  once a stream is set up (#131). StudioLink's cover follows, for the podcasts whose feed names none, does
- not answer, or names a picture that will not load.
+ not answer in time, or names a picture that will not load.
 
- @param channel    The podcast.
- @param completion Called with the addresses in order, on whatever thread the feed lookup finished on.
-                   The list is empty where a channel has no cover anywhere.
+ @param completion Called once, on whatever queue the last request finished on, with nil where no source
+                   answered with an image.
  */
-+ (void)coverCandidatesOfChannel:(LWChannel *)channel completion:(void (^)(NSArray<NSURL *> *candidates))completion {
-    let studioLinkCovers = (channel.coverartThumbnail200URL ? @[ channel.coverartThumbnail200URL ] : @[]);
++ (void)fetchCoverOfChannel:(LWChannel *)channel keepingItUnder:(NSString *)imageKey completion:(LWImageFetchCompletion)completion {
+    let fetchStudioLinkCover = ^{
+        [self fetchStudioLinkCoverOfChannel:channel keepingItUnder:imageKey completion:completion];
+    };
 
     if (!channel.feedURL) {
-        completion(studioLinkCovers);
+        fetchStudioLinkCover();
         return;
     }
 
     [LWFeedCoverResolver.shared coverForFeed:channel.feedURL completionHandler:^(NSURL *feedCover) {
-        completion(feedCover ? [@[ feedCover ] arrayByAddingObjectsFromArray:studioLinkCovers] : studioLinkCovers);
+        if (!feedCover) {
+            fetchStudioLinkCover();
+            return;
+        }
+
+        [self fetchImageAtURL:feedCover keepingItUnder:imageKey completion:^(NSImage *image, BOOL wasCached) {
+            if (image) {
+                completion(image, wasCached);
+                return;
+            }
+
+            fetchStudioLinkCover();
+        }];
     }];
 }
 
-// One after the other rather than all at once, because the first that loads is the one shown, and the
-// ones behind it are only ever needed where it fails.
-+ (void)fetchFirstImageOf:(NSArray<NSURL *> *)candidates keepingItUnder:(NSString *)imageKey completion:(LWImageFetchCompletion)completion {
-    if (candidates.count == 0) {
+/**
+ StudioLink's cover, as the backend's thumbnail, or as the original where the thumbnail looks as though its
+ transparency turned black.
+
+ The backend's 200 pixel thumbnails are JPEGs, so a cover with transparent areas arrives black there (#132).
+ Every original that could hold transparency would come to 196 MB against 11 MB for all thumbnails, so an
+ original is fetched only where it is not a JPEG and the thumbnail is mostly black. On production that is
+ 41 covers. The thumbnail stays where the original does not load.
+
+ @param completion Called once, on whatever queue the last request finished on, with nil where neither
+                   the thumbnail nor the original answered with an image.
+ */
++ (void)fetchStudioLinkCoverOfChannel:(LWChannel *)channel keepingItUnder:(NSString *)imageKey completion:(LWImageFetchCompletion)completion {
+    let thumbnailURL = channel.coverartThumbnail200URL;
+    if (!thumbnailURL) {
         completion(nil, NO);
         return;
     }
 
-    let remaining = [candidates subarrayWithRange:NSMakeRange(1, candidates.count - 1)];
+    [self fetchImageAtURL:thumbnailURL keepingItUnder:imageKey completion:^(NSImage *thumbnail, BOOL thumbnailWasCached) {
+        let original = [self originalThatMayHoldTransparencyOfChannel:channel];
+        let decoded = [thumbnail CGImageForProposedRect:NULL context:nil hints:nil];
 
-    [self fetchImageAtURL:candidates.firstObject keepingItUnder:imageKey completion:^(NSImage *image, BOOL wasCached) {
-        if (image) {
-            completion(image, wasCached);
+        if (!original || !decoded || ![LWCoverTransparency mayHaveLostTransparency:decoded]) {
+            completion(thumbnail, thumbnailWasCached);
             return;
         }
 
-        [self fetchFirstImageOf:remaining keepingItUnder:imageKey completion:completion];
+        // A failed original stores nothing, so memory keeps the thumbnail it already holds.
+        [self fetchImageAtURL:original keepingItUnder:imageKey completion:^(NSImage *image, BOOL wasCached) {
+            completion(image ?: thumbnail, (image ? wasCached : thumbnailWasCached));
+        }];
     }];
+}
+
+// A JPEG holds no transparency, so its original has nothing the thumbnail lost.
++ (nullable NSURL *)originalThatMayHoldTransparencyOfChannel:(LWChannel *)channel {
+    let original = channel.coverartURL;
+    let extension = original.pathExtension.lowercaseString;
+
+    if ([extension isEqualToString:@"jpeg"] || [extension isEqualToString:@"jpg"]) {
+        return nil;
+    }
+
+    return original;
 }
 
 @end
@@ -291,7 +327,8 @@ LW_SINGLETON(sharedInstance)
  decoded and held for a picture drawn at a fraction of it.
 
  @param data The bytes as they came off the network or out of the cache.
- @return The image at no more than the size it is ever drawn at, or nil where the bytes are not an image.
+ @return The image at no more than the size it is ever drawn at and with its transparent areas filled, or
+         nil where the bytes are not an image.
  */
 - (NSImage *_Nullable)imageFromData:(NSData *)data {
     if (data.length == 0) {
@@ -319,7 +356,9 @@ LW_SINGLETON(sharedInstance)
         return nil;
     }
 
-    let image = [[NSImage alloc] initWithCGImage:thumbnail size:NSZeroSize];
+    // Drawn over the window's own colors, a transparent cover would look different in light and dark,
+    // and on the backend's thumbnails it already looks black. Filled here, it looks the same everywhere.
+    let image = [[NSImage alloc] initWithCGImage:[LWCoverTransparency filled:thumbnail] size:NSZeroSize];
     CGImageRelease(thumbnail);
 
     return image;
