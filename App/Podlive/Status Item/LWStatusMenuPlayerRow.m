@@ -85,9 +85,9 @@ static const CGFloat kSpectrumInset = 6.0;
 
 - (void)setupUI {
     let coverView = NSImageView.podliveRoundedImageView;
-    [coverView setImageFromURL:self.channel.coverartThumbnail200URL
-                   placeholder:NSImage.channelPlaceholder
-                      animated:NO];
+    [coverView setCoverOfChannel:self.channel
+                     placeholder:NSImage.channelPlaceholder
+                        animated:NO];
 
     // The cover stands in the card's own corner, one card padding in on three sides, so its curve is the
     // card's own less that distance. That is what holds the gap between the two curves the same the

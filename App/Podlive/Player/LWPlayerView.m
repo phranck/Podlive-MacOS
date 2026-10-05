@@ -474,20 +474,20 @@ static const CGFloat kPlayerCoverartMargin = 4.0;
     [self.titleLabel setStringValue:(self.channel.name ?: @"") animated:YES];
 
     @weakify(self);
-    [NSImage loadFromURL:self.channel.coverartThumbnail200URL
-        placeholderImage:NSImage.channelPlaceholder
-         prefetchHandler:^(NSImage *cachedImage) {
-             @strongify(self);
-             if (cachedImage) {
-                 [self.coverart crossfadeToImage:cachedImage completion:nil];
-                 [LWPlayerTint.sharedTint takeColorFromCover:cachedImage];
-             }
-         }
-         fetchCompletion:^(NSImage *fetchedImage, BOOL isCached) {
-             @strongify(self);
-             [self.coverart crossfadeToImage:fetchedImage completion:nil];
-             [LWPlayerTint.sharedTint takeColorFromCover:fetchedImage];
-         }];
+    [NSImage loadCoverOfChannel:self.channel
+               placeholderImage:NSImage.channelPlaceholder
+                prefetchHandler:^(NSImage *cachedImage) {
+                    @strongify(self);
+                    if (cachedImage) {
+                        [self.coverart crossfadeToImage:cachedImage completion:nil];
+                        [LWPlayerTint.sharedTint takeColorFromCover:cachedImage];
+                    }
+                }
+                fetchCompletion:^(NSImage *fetchedImage, BOOL isCached) {
+                    @strongify(self);
+                    [self.coverart crossfadeToImage:fetchedImage completion:nil];
+                    [LWPlayerTint.sharedTint takeColorFromCover:fetchedImage];
+                }];
 
     [self.channel.parseObject fetchInBackgroundWithBlock:^(PFObject *object, NSError *error) {
         if (!error) {

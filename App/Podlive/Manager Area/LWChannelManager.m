@@ -341,7 +341,7 @@ LW_SINGLETON(sharedManager)
     // a list of several hundred podcasts is the difference between a handful of requests and all of them
     // on every refresh.
     for (LWChannel *liveChannel in liveChannels) {
-        [NSImage cacheImageInBackgroundWithURL:liveChannel.coverartThumbnail200URL];
+        [NSImage cacheCoverOfChannelInBackground:liveChannel];
     }
 
     // A failed request leaves the previous lists standing, because an empty grid says "there are no

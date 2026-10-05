@@ -21,9 +21,6 @@ typedef NS_ENUM(NSInteger, LWStreamingBackend) {
     LWStreamingBackendStudioLink = 0
 };
 
-typedef void (^LWChannelCoverartCompletion)(NSImage *_Nonnull fetchedImage);
-
-
 @interface LWChannel : NSObject <NSCopying>
 
 + (nullable instancetype)channelWithObject:(__kindof PFObject*_Nullable)inParseObject;
@@ -40,6 +37,9 @@ typedef void (^LWChannelCoverartCompletion)(NSImage *_Nonnull fetchedImage);
 @property (nullable, nonatomic, readonly) NSString *channelDescription;
 @property (nullable, nonatomic, readonly) NSString *twitterUsername;
 @property (nullable, nonatomic, readonly) NSURL *coverartThumbnail200URL;
+
+/// The podcast's own feed, as StudioLink passes it on. The cover is read from it first, in LWImageCache.m.
+@property (nullable, nonatomic, readonly) NSURL *feedURL;
 @property (nullable, nonatomic, readonly) NSURL *streamURL;
 @property (nullable, nonatomic, readonly) NSURL *websiteURL;
 @property (nullable, nonatomic, readonly) NSURL *chatURL;
@@ -62,6 +62,7 @@ FOUNDATION_EXPORT NSString *_Nonnull const kLWChannelClassName;
 FOUNDATION_EXPORT NSString *_Nonnull const kLWChannelObjectIdKey;
 
 FOUNDATION_EXPORT NSString *_Nonnull const LWChannelFieldCoverartThumbnail200;
+FOUNDATION_EXPORT NSString *_Nonnull const LWChannelFieldRssFeedUrl;
 FOUNDATION_EXPORT NSString *_Nonnull const LWChannelFieldCreator;
 FOUNDATION_EXPORT NSString *_Nonnull const LWChannelFieldName;
 FOUNDATION_EXPORT NSString *_Nonnull const LWChannelFieldEmail;

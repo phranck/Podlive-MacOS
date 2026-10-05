@@ -976,9 +976,9 @@ typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *>
     // Built with no size at all where its arrival is still to come. Hiding it afterwards is too late:
     // the grid builds an item on its next pass and would draw it once at full size before anything
     // could reach it.
-    [item.imageView setImageFromURL:theChannel.coverartThumbnail200URL
-                        placeholder:NSImage.channelPlaceholder
-                           animated:YES];
+    [item.imageView setCoverOfChannel:theChannel
+                          placeholder:NSImage.channelPlaceholder
+                             animated:YES];
 
     return item;
 }
