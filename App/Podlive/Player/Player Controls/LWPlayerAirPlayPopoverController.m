@@ -322,7 +322,6 @@ static const NSInteger kFirstReceiverRow = 1;
         [self.tableView reloadDataForRowIndexes:addedRows columnIndexes:[NSIndexSet indexSetWithIndex:0]];
     }
     for (NSTableCellView *cell in departingCells) {
-        cell.textField.textColor = NSColor.secondaryLabelColor;
         for (NSView *view in cell.subviews) {
             if ([view isKindOfClass:NSButton.class]) ((NSButton *)view).state = NSControlStateValueOff;
             [self animateVolumeControl:view appearing:NO];
@@ -583,7 +582,7 @@ static const NSInteger kFirstReceiverRow = 1;
     label.translatesAutoresizingMaskIntoConstraints = NO;
     label.lineBreakMode = NSLineBreakByTruncatingTail;
     label.font = [NSFont fontWithName:NSFont.podliveRegularFontName size:kRowFontSize] ?: [NSFont systemFontOfSize:kRowFontSize];
-    label.textColor = chosen ? NSColor.labelColor : NSColor.secondaryLabelColor;
+    label.textColor = (receiver || chosen) ? NSColor.labelColor : NSColor.secondaryLabelColor;
     [cell addSubview:label];
 
     // What the thing actually is, under the name somebody gave it. "Büro" says where the sound goes
