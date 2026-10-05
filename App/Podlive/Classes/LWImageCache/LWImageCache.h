@@ -23,7 +23,8 @@ typedef void (^LWImageAsyncLoadCompletion)(NSImage *_Nullable fetchedImage, BOOL
  The cover the podcast names in its own feed comes first, and StudioLink's cover stands in where the feed
  names none, does not answer, or names a picture that will not load. Looking the feed up takes a request
  the first time a podcast is drawn in a session, so a cover not yet in memory shows the placeholder until
- then, for two seconds at the most.
+ then, for two seconds at the most. A cover with transparent areas gets white or black behind it,
+ whichever its motif stands out against.
  */
 @interface NSImage (ChannelCover)
 

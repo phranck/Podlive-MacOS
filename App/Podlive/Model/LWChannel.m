@@ -10,6 +10,7 @@
 NSString *const kLWChannelClassName                = @"Channel";
 NSString *const kLWChannelObjectIdKey              = @"objectId";
 
+NSString *const LWChannelFieldCoverart             = @"coverart";
 NSString *const LWChannelFieldCoverartThumbnail200 = @"coverartThumbnail200";
 NSString *const LWChannelFieldRssFeedUrl           = @"rssFeedUrl";
 NSString *const LWChannelFieldCreator              = @"creator";
@@ -121,6 +122,10 @@ NSString *const LWChannelFieldIsEnabled            = @"isEnabled";
 
 - (NSURL *)coverartThumbnail200URL {
     return [self fileURLForField:LWChannelFieldCoverartThumbnail200];
+}
+
+- (NSURL *)coverartURL {
+    return [self fileURLForField:LWChannelFieldCoverart];
 }
 
 - (NSURL *)feedURL {
