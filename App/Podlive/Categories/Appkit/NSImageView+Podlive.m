@@ -97,7 +97,9 @@ static const void *kRequestedChannelKey = &kRequestedChannelKey;
                         return;
                     }
 
-                    if (animated) {
+                    // Only what arrives over the network fades in. A cover out of the HTTP cache is there
+                    // within a frame, and fading it would look like a download on every launch.
+                    if (animated && !isCached) {
                         [self ccn_fadeToImage:fetchedImage];
                     }
                     else {

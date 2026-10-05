@@ -7,7 +7,7 @@ import Foundation
 import Synchronization
 
 /**
- The cover each podcast names in its own feed, looked up once per session.
+ The cover each podcast names in its own feed.
 
  Podlive's backend takes its covers from StudioLink, where a podcaster sets one up once and rarely looks
  again. The feed is what Apple Podcasts and Spotify read, so that is where a cover is kept current. The
@@ -16,18 +16,20 @@ import Synchronization
  Only the head of a feed is read, up to its first episode and never more than `maximumHeadLength`. Every
  feed measured names its cover before its first episode, while whole feeds run to ten megabytes.
 
- A cover waits for its feed no longer than `defaultPatience`, and is shown from StudioLink where the feed
- takes longer. The lookup carries on regardless, so later asks in the same session get the feed's answer.
+ Answers are kept on disk, so a launch shows a cover it has seen before at once instead of waiting for
+ the feed. Each feed is asked again once per session, behind the answer already given, and a changed
+ answer replaces the stored one, which is what the next request for that cover gets. A feed that does not
+ answer leaves the stored answer as it is. A feed with no stored answer is waited for no longer than
+ `defaultPatience`, and its cover is shown from StudioLink where it takes longer.
 
- Every answer is kept until the app quits, including the answer that a feed names nothing or does not
- respond, so a grid scrolling past the same podcast does not ask again. Lookups of one feed that overlap
- share a single request. The resolver is safe to use from any thread, and has to be: the channel list is
- turned into channels off the main thread, and the live covers are fetched from there.
+ Lookups of one feed that overlap share a single request. The resolver is safe to use from any thread,
+ and has to be: the channel list is turned into channels off the main thread, and the live covers are
+ fetched from there.
  */
 /// `public` puts this into `Podlive-Swift.h`, where `LWImageCache.m` reaches it.
 @objc(LWFeedCoverResolver)
 nonisolated public final class FeedCoverResolver: NSObject, Sendable {
-    @objc public static let shared = FeedCoverResolver()
+    @objc public static let shared = FeedCoverResolver(store: FeedCoverResolver.defaultStore)
 
     /// Enough for the head of every feed measured, whose first episode started no later than byte 6242,
     /// and small enough that a feed without episodes costs next to nothing.
@@ -37,14 +39,27 @@ nonisolated public final class FeedCoverResolver: NSObject, Sendable {
     /// long, because `defaultPatience` ends the wait first.
     static let requestTimeout: TimeInterval = 10
 
-    /// How long a cover waits for its feed before StudioLink's cover is shown instead. Of the 110 feeds
-    /// that named a cover, 108 started answering within two seconds and the median within a quarter of
-    /// one. The slowest took twelve, because it builds twenty megabytes of feed on every request.
+    /// How long a cover with no stored answer waits for its feed before StudioLink's cover is shown
+    /// instead. Of the 110 feeds that named a cover, 108 started answering within two seconds and the
+    /// median within a quarter of one. The slowest took twelve, because it builds twenty megabytes of feed
+    /// on every request.
     static let defaultPatience: Duration = .seconds(2)
+
+    /// Where the answers are kept between launches. Podlive's caches, because losing the file costs one
+    /// lookup per feed and nothing else.
+    static var defaultStore: URL? {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+            .appending(path: "FeedCovers.plist")
+    }
 
     private let session: URLSession
     private let patience: Duration
-    private let lookups = Mutex<[URL: Task<URL?, Never>]>([:])
+    private let store: URL?
+    private let state: Mutex<State>
+
+    /// Writes the stored answers one after the other, in the order they changed, so an older list never
+    /// lands on top of a newer one.
+    private let writer = DispatchQueue(label: "com.cocoanaut.podlive.feed-covers")
 
     /**
      A resolver with a cache of its own.
@@ -52,12 +67,16 @@ nonisolated public final class FeedCoverResolver: NSObject, Sendable {
      - Parameters:
        - configuration: How feeds are requested. The tests hand in one whose requests answer from a stub,
          and the app uses `defaultConfiguration` through `shared`.
-       - patience: How long `cover(forFeed:)` waits for a lookup before answering without it.
+       - patience: How long `cover(forFeed:)` waits for a feed it has no stored answer for.
+       - store: The file answers are kept in between launches, or nil to keep them for the session only.
      */
     init(configuration: URLSessionConfiguration = FeedCoverResolver.defaultConfiguration,
-         patience: Duration = FeedCoverResolver.defaultPatience) {
+         patience: Duration = FeedCoverResolver.defaultPatience,
+         store: URL? = nil) {
         session = URLSession(configuration: configuration)
         self.patience = patience
+        self.store = store
+        state = Mutex(State(known: Self.readStore(at: store)))
     }
 
     /// Ephemeral, because a feed's head is read once per session and a cancelled request leaves
@@ -87,22 +106,30 @@ nonisolated public final class FeedCoverResolver: NSObject, Sendable {
     }
 
     /**
+     The cover last known for a feed, without asking the feed.
+
+     - Parameter feedURL: The feed's address as the backend holds it.
+     - Returns: The cover's address, or nil where the feed is not known yet or names no cover.
+     */
+    @objc(knownCoverForFeed:)
+    public func knownCover(forFeed feedURL: URL) -> URL? {
+        state.withLock { $0.cover(forFeed: feedURL) }
+    }
+
+    /**
      The cover a feed names for its podcast.
 
      - Parameter feedURL: The feed's address as the backend holds it.
-     - Returns: The cover's absolute URL, or nil where the feed does not answer within the patience, is
-       not a feed, or names no cover.
+     - Returns: The cover's absolute URL, or nil where the feed names no cover, is not a feed, or has no
+       stored answer and does not answer within the patience.
      */
     func cover(forFeed feedURL: URL) async -> URL? {
-        let lookup = lookups.withLock { lookups in
-            if let known = lookups[feedURL] {
-                return known
-            }
+        let (lookup, isKnown) = state.withLock { state in
+            (lookupStarting(in: &state, forFeed: feedURL), state.isKnown(feedURL))
+        }
 
-            let session = self.session
-            let started = Task { await Self.readCover(ofFeed: feedURL, using: session) }
-            lookups[feedURL] = started
-            return started
+        if isKnown {
+            return knownCover(forFeed: feedURL)
         }
 
         return await Self.answer(of: lookup, waitingAtMost: patience)
@@ -116,12 +143,102 @@ nonisolated private extension FeedCoverResolver {
     /// the podcast itself.
     static let episodeMarker = Data("<item".utf8)
 
-    static func readCover(ofFeed feedURL: URL, using session: URLSession) async -> URL? {
-        guard let read = try? await readHead(ofFeed: feedURL, using: session) else {
-            return nil
+    /// What is known about the feeds, and what is still being asked.
+    struct State {
+        /// Every feed's answer by its address, where an empty string means the feed names no cover. Kept
+        /// as strings because that is what the file on disk holds.
+        var known: [String: String]
+
+        /// The session's one lookup per feed, which also serves every overlapping request.
+        var lookups: [URL: Task<URL?, Never>] = [:]
+
+        func isKnown(_ feedURL: URL) -> Bool {
+            known[feedURL.absoluteString] != nil
         }
 
-        return FeedCover.url(inFeedHead: read.head, feedURL: read.finalURL)
+        func cover(forFeed feedURL: URL) -> URL? {
+            guard let answer = known[feedURL.absoluteString], !answer.isEmpty else {
+                return nil
+            }
+
+            return URL(string: answer)
+        }
+    }
+
+    /// What one lookup came back with.
+    enum Lookup {
+        /// The feed was read. Its cover, or nil where it names none or is not a feed.
+        case answered(URL?)
+
+        /// The feed could not be read, which says nothing about its cover.
+        case unreachable
+    }
+
+    /// The session's lookup of a feed, started here the first time it is asked for.
+    func lookupStarting(in state: inout State, forFeed feedURL: URL) -> Task<URL?, Never> {
+        if let running = state.lookups[feedURL] {
+            return running
+        }
+
+        let started = Task { await self.refresh(feedURL) }
+        state.lookups[feedURL] = started
+        return started
+    }
+
+    func refresh(_ feedURL: URL) async -> URL? {
+        switch await Self.readCover(ofFeed: feedURL, using: session) {
+        case .answered(let cover):
+            remember(cover, forFeed: feedURL)
+            return cover
+
+        case .unreachable:
+            return knownCover(forFeed: feedURL)
+        }
+    }
+
+    func remember(_ cover: URL?, forFeed feedURL: URL) {
+        state.withLock { state in
+            let answer = cover?.absoluteString ?? ""
+            guard state.known[feedURL.absoluteString] != answer else {
+                return
+            }
+
+            state.known[feedURL.absoluteString] = answer
+
+            // Queued while still holding the lock, which is what keeps the writes in the order the
+            // answers changed in.
+            if let store {
+                let snapshot = state.known
+                writer.async { Self.write(snapshot, to: store) }
+            }
+        }
+    }
+
+    static func readStore(at store: URL?) -> [String: String] {
+        guard let store, let data = try? Data(contentsOf: store),
+              let known = try? PropertyListDecoder().decode([String: String].self, from: data) else {
+            return [:]
+        }
+
+        return known
+    }
+
+    static func write(_ known: [String: String], to store: URL) {
+        guard let data = try? PropertyListEncoder().encode(known) else {
+            return
+        }
+
+        try? FileManager.default.createDirectory(at: store.deletingLastPathComponent(),
+                                                 withIntermediateDirectories: true)
+        try? data.write(to: store, options: .atomic)
+    }
+
+    static func readCover(ofFeed feedURL: URL, using session: URLSession) async -> Lookup {
+        guard let read = try? await readHead(ofFeed: feedURL, using: session) else {
+            return .unreachable
+        }
+
+        return .answered(FeedCover.url(inFeedHead: read.head, feedURL: read.finalURL))
     }
 
     /**
