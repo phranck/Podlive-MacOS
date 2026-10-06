@@ -266,6 +266,11 @@ LW_SINGLETON(sharedClient)
         return;
     }
 
+    // Into the persisted log, one line per event. Whether the server sends anything at all is the first
+    // question whenever a list stands still, and without this line the log names the connection and the
+    // subscription and then nothing, which reads the same whether events are missing or not due.
+    LWLog(@"LiveQuery %@ %@ %@", operation, object[@"className"], object[@"objectId"]);
+
     let requestId = [payload[@"requestId"] integerValue];
     for (LWLiveQuerySubscription *subscription in self.subscriptions) {
         if (subscription.requestId == requestId) {
