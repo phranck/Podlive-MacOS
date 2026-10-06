@@ -9,9 +9,11 @@
 
 // The application reads these through its prefix header. The tests have none of
 // their own, so what they use is named here: `let` and `var` come from Macros.h,
-// and `@weakify` from EXTScope.h.
+// `@weakify` from EXTScope.h, and the notification names and their keys from
+// LWConstants.h.
 #import "Macros.h"
 #import "EXTScope.h"
+#import "LWConstants.h"
 
 #import "LWAudioStream.h"
 #import "LWAirPlayOutput.h"
@@ -32,6 +34,8 @@
  Anything named here is also something a test can therefore break silently when
  it is renamed, so each one says where it lives.
  */
+
+NS_ASSUME_NONNULL_BEGIN
 
 /// `LWAudioStream.m`
 @interface LWAudioStream (Testing)
@@ -96,6 +100,8 @@
 
 @end
 
+@class PFObject;
+
 /// `LWChannelManager.m`
 @interface LWChannelManager (Testing)
 
@@ -104,6 +110,30 @@
 
 /// Puts a fetched list in place, which is the last step of every fetch.
 - (void)takeFetchedObjects:(nullable NSArray *)objects error:(nullable NSError *)error;
+
+/// Reports what a fetched list holds that differs from the loaded one, as LiveQuery events would have.
+- (void)catchUpWithFetchedObjects:(NSArray<PFObject *> *)objects;
+
+@end
+
+/// `LWLiveQueryClient.m`
+@interface LWLiveQueryClient (Testing)
+
+/// The initialiser the singleton accessor calls, which gives a test a client of its own.
+- (instancetype)initSingleton;
+
+/// Takes one message as the socket delivers it.
+- (void)handleMessage:(NSURLSessionWebSocketMessage *)message;
+
+/// Sends the next ping on a connection, or drops it where the last one is still unanswered.
+- (void)pingTask:(NSURLSessionWebSocketTask *)task;
+
+/// Takes the answer to a ping, or the error it ended with.
+- (void)pongArrivedForTask:(NSURLSessionWebSocketTask *)task error:(nullable NSError *)error;
+
+@property (nonatomic, strong) NSURLSession *session;
+@property (nullable, nonatomic, strong) NSURLSessionWebSocketTask *task;
+@property (nonatomic, assign) BOOL awaitingPong;
 
 @end
 
@@ -114,3 +144,5 @@
 @property (nonatomic, readonly) LWChannelGridItemView *contentView;
 
 @end
+
+NS_ASSUME_NONNULL_END
