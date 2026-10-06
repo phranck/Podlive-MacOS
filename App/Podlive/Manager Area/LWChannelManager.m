@@ -326,8 +326,23 @@ LW_SINGLETON(sharedManager)
     let liveChannels = NSMutableArray.new;
     let offlineChannels = NSMutableArray.new;
 
+    // One channel per podcast for as long as the app runs, handed each fetch rather than replaced by it.
+    // A grid item keeps the channel it was built with for as long as its podcast stays where it is, and
+    // -handleLiveQueryEvent:forChannelObject: writes a new listener count into the channel held here.
+    // With two channels for one podcast, the count goes into one while the grid reads the other.
+    NSMutableDictionary<NSString *, LWChannel *> *knownChannels = NSMutableDictionary.new;
+    for (LWChannel *theChannel in [(self.liveChannels ?: @[]) arrayByAddingObjectsFromArray:(self.offlineChannels ?: @[])]) {
+        knownChannels[theChannel.channelId] = theChannel;
+    }
+
     for (PFObject *theObject in objects) {
-        let theChannel = [LWChannel channelWithObject:theObject];
+        var theChannel = knownChannels[theObject.objectId];
+        if (theChannel) {
+            [theChannel adoptObject:theObject];
+        }
+        else {
+            theChannel = [LWChannel channelWithObject:theObject];
+        }
 
         if (theChannel.isLive) {
             [liveChannels addObject:theChannel];

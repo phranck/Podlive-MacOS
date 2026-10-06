@@ -46,7 +46,7 @@ NSString *const LWChannelFieldIsEnabled            = @"isEnabled";
 // MARK: - LWChannel
 
 @interface LWChannel ()
-@property (nonatomic) PFObject *parseObject;
+@property (atomic, strong) PFObject *parseObject;
 @end
 
 @implementation LWChannel
@@ -68,6 +68,12 @@ NSString *const LWChannelFieldIsEnabled            = @"isEnabled";
 
 - (instancetype)init {
     return [self initWithObject:nil];
+}
+
+- (void)adoptObject:(PFObject *)object {
+    NSParameterAssert([object.objectId isEqualToString:self.channelId]);
+
+    self.parseObject = object;
 }
 
 - (BOOL)isEqual:(id)object {

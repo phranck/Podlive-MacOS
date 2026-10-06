@@ -10,6 +10,7 @@
 		04AA6E748C6E9134A9A4E252 /* LWStatusItemController.m in Sources */ = {isa = PBXBuildFile; fileRef = 27749F07BD7C7061326E6822 /* LWStatusItemController.m */; };
 		14007EC7596BFFEF6B4405CB /* LWPlayerTint.m in Sources */ = {isa = PBXBuildFile; fileRef = 478389AFB1A859C203018D71 /* LWPlayerTint.m */; };
 		176F881FB4A7C5E4E5DECAE0 /* LWPlayerAirPlayPopoverController.m in Sources */ = {isa = PBXBuildFile; fileRef = 19EE3FF56F08D3F1D8B698A3 /* LWPlayerAirPlayPopoverController.m */; };
+		1CCA4752D4055DA9E5806D5B /* LWChannelManagerTests.m in Sources */ = {isa = PBXBuildFile; fileRef = CEBC16B0A356D44B520B521E /* LWChannelManagerTests.m */; };
 		1D65F6D573E02BE47B9A6235 /* LWToolbarSearchControlTests.m in Sources */ = {isa = PBXBuildFile; fileRef = B4BB027A4B520846999A3651 /* LWToolbarSearchControlTests.m */; };
 		25C95EBEF03783B608091E9B /* AboutBackground.mp4 in Resources */ = {isa = PBXBuildFile; fileRef = 3194CFC47C54951F93D82B5E /* AboutBackground.mp4 */; };
 		310FD4707599AE710E59C7AC /* FeedCoverResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA69D32C20B1811952A79EAA /* FeedCoverResolver.swift */; };
@@ -232,6 +233,7 @@
 		C15AD1BC426F8B2615576583 /* AboutSidebar.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AboutSidebar.swift; sourceTree = "<group>"; };
 		C3E801BE11B519A613746B22 /* LWSpectrumView.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = "Player Views/LWSpectrumView.m"; sourceTree = "<group>"; };
 		C81DE46A4B1305FEA03BC375 /* LWStatusMenuPanel.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LWStatusMenuPanel.m; sourceTree = "<group>"; };
+		CEBC16B0A356D44B520B521E /* LWChannelManagerTests.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LWChannelManagerTests.m; sourceTree = "<group>"; };
 		CECFE4AF6BEBDDE1768D0853 /* PodliveTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PodliveTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		D437337FD2481A4874AD9AF2 /* LWStatusMenuPlayerRow.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = LWStatusMenuPlayerRow.h; sourceTree = "<group>"; };
 		D48B21C6039A4E75B71CA204 /* AboutNoticesTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AboutNoticesTests.swift; sourceTree = "<group>"; };
@@ -515,6 +517,7 @@
 				B4BB027A4B520846999A3651 /* LWToolbarSearchControlTests.m */,
 				AA451DB785798E568D81BFD8 /* LWImageCacheTests.m */,
 				8451132366B1DB89C190B6B1 /* LWChannelGridFlowLayoutTests.m */,
+				CEBC16B0A356D44B520B521E /* LWChannelManagerTests.m */,
 			);
 			name = PodliveTests;
 			path = PodliveTests;
@@ -1100,6 +1103,7 @@
 				1D65F6D573E02BE47B9A6235 /* LWToolbarSearchControlTests.m in Sources */,
 				AC283C5353AC0BD7805E19C6 /* LWImageCacheTests.m in Sources */,
 				9F7B7E138472AD7EFC7C35C9 /* LWChannelGridFlowLayoutTests.m in Sources */,
+				1CCA4752D4055DA9E5806D5B /* LWChannelManagerTests.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
