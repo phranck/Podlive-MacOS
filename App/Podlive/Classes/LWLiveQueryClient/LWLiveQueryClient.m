@@ -14,7 +14,8 @@ static NSString *const kSchemeHTTP  = @"http";
 static NSString *const kSchemeWS    = @"ws";
 
 // Idle WebSockets are dropped by proxies long before either end notices, so the client pings often
-// enough to stay under the usual timeouts.
+// enough to stay under the usual timeouts. A ping is also how it notices a connection that has gone
+// without closing: one that fails, or that has no answer by the time the next is due, counts as dropped.
 static const NSTimeInterval kPingInterval = 30.0;
 
 // A reconnect waits longer after each failure, up to this, so a server that is down is not hammered.
@@ -26,6 +27,7 @@ static const NSTimeInterval kReconnectDelayMaximum = 30.0;
 @property (nonatomic, assign) NSInteger requestId;
 @property (nonatomic, copy) NSString *className;
 @property (nullable, nonatomic, copy) NSDictionary<NSString *, id> *whereClause;
+@property (nullable, nonatomic, copy) dispatch_block_t subscribedHandler;
 @property (nonatomic, copy) LWLiveQueryEventHandler handler;
 @end
 
@@ -41,6 +43,9 @@ static const NSTimeInterval kReconnectDelayMaximum = 30.0;
 @property (nonatomic, assign) NSTimeInterval reconnectDelay;
 @property (nonatomic, assign, getter=isConnected) BOOL connected;
 @property (nonatomic, assign, getter=isStopped) BOOL stopped;
+
+/// Whether the last ping on this connection is still waiting for its answer.
+@property (nonatomic, assign) BOOL awaitingPong;
 @end
 
 @implementation LWLiveQueryClient
@@ -79,11 +84,12 @@ LW_SINGLETON(sharedClient)
     LWLogInfo(@"LiveQuery connecting to %@", serverURL);
 
     self.task = [self.session webSocketTaskWithURL:serverURL];
+    self.awaitingPong = NO;
     [self.task resume];
 
     [self sendConnectMessage];
     [self receiveNextMessage];
-    [self schedulePing];
+    [self schedulePingForTask:self.task];
 }
 
 - (void)disconnect {
@@ -96,6 +102,7 @@ LW_SINGLETON(sharedClient)
 
 - (void)subscribeToClassName:(NSString *)className
                        where:(NSDictionary<NSString *, id> *)whereClause
+                  subscribed:(dispatch_block_t)subscribed
                      handler:(LWLiveQueryEventHandler)handler {
     NSParameterAssert(className != nil);
     NSParameterAssert(handler != nil);
@@ -104,6 +111,7 @@ LW_SINGLETON(sharedClient)
     subscription.requestId = self.nextRequestId++;
     subscription.className = className;
     subscription.whereClause = whereClause;
+    subscription.subscribedHandler = subscribed;
     subscription.handler = handler;
 
     [self.subscriptions addObject:subscription];
@@ -229,8 +237,12 @@ LW_SINGLETON(sharedClient)
             [self scheduleReconnect];
         }
     }
-    else if ([operation isEqualToString:@"subscribed"] || [operation isEqualToString:@"unsubscribed"]) {
-        LWLogInfo(@"LiveQuery %@ request %@", operation, payload[@"requestId"]);
+    else if ([operation isEqualToString:@"subscribed"]) {
+        LWLogInfo(@"LiveQuery subscribed request %@", payload[@"requestId"]);
+        [self handleSubscribedRequestId:[payload[@"requestId"] integerValue]];
+    }
+    else if ([operation isEqualToString:@"unsubscribed"]) {
+        LWLogInfo(@"LiveQuery unsubscribed request %@", payload[@"requestId"]);
     }
     else {
         [self handleEventMessage:payload operation:operation];
@@ -248,6 +260,25 @@ LW_SINGLETON(sharedClient)
     for (LWLiveQuerySubscription *subscription in self.subscriptions) {
         [self sendSubscription:subscription];
     }
+}
+
+// Events start from here. What changed while there was no subscription is not reported, so the caller is
+// told the subscription stands and catches up for itself.
+- (void)handleSubscribedRequestId:(NSInteger)requestId {
+    let subscribed = [self subscriptionWithRequestId:requestId].subscribedHandler;
+    if (subscribed) {
+        subscribed();
+    }
+}
+
+- (nullable LWLiveQuerySubscription *)subscriptionWithRequestId:(NSInteger)requestId {
+    for (LWLiveQuerySubscription *subscription in self.subscriptions) {
+        if (subscription.requestId == requestId) {
+            return subscription;
+        }
+    }
+
+    return nil;
 }
 
 - (void)handleEventMessage:(NSDictionary<NSString *, id> *)payload operation:(NSString *)operation {
@@ -271,33 +302,59 @@ LW_SINGLETON(sharedClient)
     // subscription and then nothing, which reads the same whether events are missing or not due.
     LWLog(@"LiveQuery %@ %@ %@", operation, object[@"className"], object[@"objectId"]);
 
-    let requestId = [payload[@"requestId"] integerValue];
-    for (LWLiveQuerySubscription *subscription in self.subscriptions) {
-        if (subscription.requestId == requestId) {
-            subscription.handler(event, object);
-            return;
-        }
+    let subscription = [self subscriptionWithRequestId:[payload[@"requestId"] integerValue]];
+    if (subscription) {
+        subscription.handler(event, object);
     }
 }
 
 // MARK: - Keeping the connection
 
-- (void)schedulePing {
+// One chain per connection, ending with it, so a reconnect does not leave the previous chain pinging
+// beside the new one.
+- (void)schedulePingForTask:(NSURLSessionWebSocketTask *)task {
     @weakify(self);
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kPingInterval * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         @strongify(self);
-        if (!self || !self.task || self.isStopped) {
+        if (!self || task != self.task || self.isStopped) {
             return;
         }
 
-        [self.task sendPingWithPongReceiveHandler:^(NSError *error) {
-            if (error) {
-                LWLogError(@"LiveQuery ping failed: %@", error.localizedDescription);
-            }
-        }];
-
-        [self schedulePing];
+        [self pingTask:task];
+        [self schedulePingForTask:task];
     });
+}
+
+- (void)pingTask:(NSURLSessionWebSocketTask *)task {
+    if (self.awaitingPong) {
+        LWLogError(@"LiveQuery ping went unanswered for %.0fs", kPingInterval);
+        [self scheduleReconnect];
+        return;
+    }
+
+    self.awaitingPong = YES;
+
+    @weakify(self);
+    [task sendPingWithPongReceiveHandler:^(NSError *error) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            @strongify(self);
+            [self pongArrivedForTask:task error:error];
+        });
+    }];
+}
+
+// An answer for a connection that has been replaced says nothing about the one in use.
+- (void)pongArrivedForTask:(NSURLSessionWebSocketTask *)task error:(nullable NSError *)error {
+    if (task != self.task) {
+        return;
+    }
+
+    self.awaitingPong = NO;
+
+    if (error) {
+        LWLogError(@"LiveQuery ping failed: %@", error.localizedDescription);
+        [self scheduleReconnect];
+    }
 }
 
 - (void)scheduleReconnect {
@@ -314,9 +371,15 @@ LW_SINGLETON(sharedClient)
 
     LWLogInfo(@"LiveQuery reconnecting in %.0fs", delay);
 
+    // Asked again when the wait is over, because -connect clears the flag and a -disconnect in between
+    // would otherwise be undone by the reconnect it was meant to stop.
     @weakify(self);
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         @strongify(self);
+        if (!self || self.isStopped) {
+            return;
+        }
+
         [self connect];
     });
 }

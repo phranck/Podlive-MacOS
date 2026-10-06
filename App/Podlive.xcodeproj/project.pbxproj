@@ -43,6 +43,7 @@
 		A4EFE657A90F776E077BEDFB /* LWAirPlayReceiver.m in Sources */ = {isa = PBXBuildFile; fileRef = 66734DB56297F68F08CC237F /* LWAirPlayReceiver.m */; };
 		A7C41D9E52B0486CA31F7701 /* THIRD-PARTY-NOTICES.md in Resources */ = {isa = PBXBuildFile; fileRef = B3E88F2A6D1C4F17A0D95502 /* THIRD-PARTY-NOTICES.md */; };
 		A9C112740248596F4B11DF4E /* PFApplication+MainThreadDockTile.m in Sources */ = {isa = PBXBuildFile; fileRef = 7A3E7E53F38D8299F57B9A79 /* PFApplication+MainThreadDockTile.m */; };
+		AA82C96607E5BCCF9FEF7DE3 /* LWLiveQueryClientTests.m in Sources */ = {isa = PBXBuildFile; fileRef = FD743B5A2A048D00F8F04873 /* LWLiveQueryClientTests.m */; };
 		AB2623D60E23EBCEAAF0E1A4 /* LWNotificationSound.m in Sources */ = {isa = PBXBuildFile; fileRef = F4E15A47248D1899925B77EC /* LWNotificationSound.m */; };
 		ABED55A2FB50C4DD667D3634 /* LWStatusMenuRow.m in Sources */ = {isa = PBXBuildFile; fileRef = B0D5C33EE6D8F54E9F1B1E61 /* LWStatusMenuRow.m */; };
 		AC283C5353AC0BD7805E19C6 /* LWImageCacheTests.m in Sources */ = {isa = PBXBuildFile; fileRef = AA451DB785798E568D81BFD8 /* LWImageCacheTests.m */; };
@@ -326,6 +327,7 @@
 		FD71D4CE1E66FCFD003D6E01 /* NSColor+Podlive.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = "NSColor+Podlive.h"; sourceTree = "<group>"; };
 		FD71D4CF1E66FCFD003D6E01 /* NSColor+Podlive.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = "NSColor+Podlive.m"; sourceTree = "<group>"; };
 		FD732BBC208550CE00734A48 /* Parse.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = Parse.plist; sourceTree = "<group>"; };
+		FD743B5A2A048D00F8F04873 /* LWLiveQueryClientTests.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = LWLiveQueryClientTests.m; sourceTree = "<group>"; };
 		FD76CF62205B347000F55442 /* quite-impressed.caf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "quite-impressed.caf"; sourceTree = "<group>"; };
 		FD7792F41FD5E105006D2D62 /* NSApplication+MainMenu.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "NSApplication+MainMenu.h"; sourceTree = "<group>"; };
 		FD7792F51FD5E105006D2D62 /* NSApplication+MainMenu.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = "NSApplication+MainMenu.m"; sourceTree = "<group>"; };
@@ -518,6 +520,7 @@
 				AA451DB785798E568D81BFD8 /* LWImageCacheTests.m */,
 				8451132366B1DB89C190B6B1 /* LWChannelGridFlowLayoutTests.m */,
 				CEBC16B0A356D44B520B521E /* LWChannelManagerTests.m */,
+				FD743B5A2A048D00F8F04873 /* LWLiveQueryClientTests.m */,
 			);
 			name = PodliveTests;
 			path = PodliveTests;
@@ -1104,6 +1107,7 @@
 				AC283C5353AC0BD7805E19C6 /* LWImageCacheTests.m in Sources */,
 				9F7B7E138472AD7EFC7C35C9 /* LWChannelGridFlowLayoutTests.m in Sources */,
 				1CCA4752D4055DA9E5806D5B /* LWChannelManagerTests.m in Sources */,
+				AA82C96607E5BCCF9FEF7DE3 /* LWLiveQueryClientTests.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

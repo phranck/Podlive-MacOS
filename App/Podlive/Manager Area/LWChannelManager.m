@@ -49,12 +49,74 @@ LW_SINGLETON(sharedManager)
     @weakify(self);
     [LWLiveQueryClient.sharedClient subscribeToClassName:kLWChannelClassName
                                                     where:@{ LWChannelFieldIsEnabled: @(YES) }
+                                               subscribed:^{
+        @strongify(self);
+        [self catchUp];
+    }
                                                   handler:^(LWLiveQueryEvent event, NSDictionary<NSString *, id> *object) {
         @strongify(self);
         [self handleLiveQueryEvent:event forChannelObject:object];
     }];
 
     [LWLiveQueryClient.sharedClient connect];
+}
+
+// LiveQuery reports what changes from the moment the subscription stands and nothing from before it, so
+// whatever happened while there was none, before the app started listening or while the connection was
+// down, is fetched here once it stands again.
+- (void)catchUp {
+    @weakify(self);
+    [[self newChannelQuery] findObjectsInBackgroundWithBlock:^(NSArray *objects, NSError *error) {
+        @strongify(self);
+        if (error) {
+            LWLogError(@"could not catch up on the channel list: %@", error.localizedDescription);
+            return;
+        }
+
+        [self catchUpWithFetchedObjects:objects];
+    }];
+}
+
+/**
+ Takes a fetched list the way the LiveQuery events it stands in for would have been taken.
+
+ Each podcast in it goes to -handleLiveQueryEvent:forChannelObject: as an update, which reports a changed
+ state, listener count or follower count exactly as a live event does and leaves alone what has not
+ changed. A loaded podcast missing from the list has been switched off or removed, which a live event
+ reports as leaving.
+
+ Nothing is reported while nothing is loaded, because then every podcast would count as new.
+
+ @param objects The channels as the query of -newChannelQuery returns them.
+ */
+- (void)catchUpWithFetchedObjects:(NSArray<PFObject *> *)objects {
+    let loadedChannels = [(self.liveChannels ?: @[]) arrayByAddingObjectsFromArray:(self.offlineChannels ?: @[])];
+    if (loadedChannels.count == 0) {
+        return;
+    }
+
+    NSMutableSet<NSString *> *fetchedChannelIds = NSMutableSet.new;
+    for (PFObject *theObject in objects) {
+        [fetchedChannelIds addObject:theObject.objectId];
+        [self handleLiveQueryEvent:LWLiveQueryEventUpdate forChannelObject:[self liveQueryObjectForObject:theObject]];
+    }
+
+    for (LWChannel *theChannel in loadedChannels) {
+        if (![fetchedChannelIds containsObject:theChannel.channelId]) {
+            [self handleLiveQueryEvent:LWLiveQueryEventLeave forChannelObject:@{ kLWChannelObjectIdKey: theChannel.channelId }];
+        }
+    }
+}
+
+// The shape a LiveQuery event carries an object in: its fields, with its identifier among them.
+- (NSDictionary<NSString *, id> *)liveQueryObjectForObject:(PFObject *)object {
+    NSMutableDictionary<NSString *, id> *fields = NSMutableDictionary.new;
+    for (NSString *key in object.allKeys) {
+        fields[key] = object[key];
+    }
+    fields[kLWChannelObjectIdKey] = object.objectId;
+
+    return fields;
 }
 
 - (void)stopListening {
