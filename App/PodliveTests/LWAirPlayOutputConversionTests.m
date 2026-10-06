@@ -639,7 +639,9 @@ static const NSTimeInterval kConditionCheckInterval = 0.01;
 
     __block NSString *changedIdentifier = @"unchanged";
     __block float changedVolume = -1.0f;
+    @weakify(popover);
     popover.volumeChangeHandler = ^(NSString *identifier, float volume, void (^completion)(NSError *)) {
+        @strongify(popover);
         changedIdentifier = identifier;
         changedVolume = volume;
         if (identifier) {

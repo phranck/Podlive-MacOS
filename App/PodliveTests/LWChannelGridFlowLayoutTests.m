@@ -64,7 +64,7 @@ static const NSTimeInterval kMovementTimeout = 3.0;
 
 - (void)testTheLiveSectionArrivesWhileTheWindowIsShut {
     let arrived = [self expectationWithDescription:@"the live section has arrived"];
-    [self.layout revealLiveSectionWithChange:nil completion:^{
+    [self.layout revealLiveSectionWithChange:^{} completion:^{
         [arrived fulfill];
     }];
 

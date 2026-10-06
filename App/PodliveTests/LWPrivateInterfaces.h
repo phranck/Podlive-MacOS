@@ -8,8 +8,10 @@
 #import <AVFoundation/AVFoundation.h>
 
 // The application reads these through its prefix header. The tests have none of
-// their own, so what they use is named here: `let` and `var` come from Macros.h.
+// their own, so what they use is named here: `let` and `var` come from Macros.h,
+// and `@weakify` from EXTScope.h.
 #import "Macros.h"
+#import "EXTScope.h"
 
 #import "LWAudioStream.h"
 #import "LWAirPlayOutput.h"
