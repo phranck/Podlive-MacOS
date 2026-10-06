@@ -27,7 +27,20 @@ typedef NS_ENUM(NSInteger, LWStreamingBackend) {
 - (nullable instancetype)initWithObject:(__kindof PFObject*_Nullable)inParseObject NS_DESIGNATED_INITIALIZER;
 - (nullable instancetype)init NS_UNAVAILABLE;
 
-@property (nonatomic, readonly) PFObject *_Nonnull parseObject;
+/// What was fetched for this podcast last. Atomic, because a fetch hands over the next one off the main
+/// thread while the interface reads this one on it.
+@property (atomic, readonly) PFObject *_Nonnull parseObject;
+
+/**
+ Takes up a newer copy of the same podcast, as a fetch brings it.
+
+ The channel manager keeps one channel per podcast for as long as the app runs and hands every fetch to it
+ this way. Whatever was given the channel earlier, a grid item or the player, then reads what was fetched
+ last, and a listener count the live connection writes into it reaches all of them.
+
+ @param object The fetched object, carrying this channel's own objectId.
+ */
+- (void)adoptObject:(PFObject *_Nonnull)object;
 
 // MARK: - Model Properties
 @property (nonnull, nonatomic, readonly) NSString *channelId;

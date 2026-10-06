@@ -14,6 +14,10 @@
 #import "LWAudioStream.h"
 #import "LWAirPlayOutput.h"
 #import "LWImageCache.h"
+#import "LWLiveQueryClient.h"
+#import "LWChannelManager.h"
+#import "LWChannelGridItem.h"
+#import "LWChannelGridItemView.h"
 
 /**
  Methods declared in the implementation files rather than in the headers.
@@ -87,5 +91,24 @@
 
 /// Empties the field as though the text had been deleted by hand.
 - (void)clearText:(nullable id)sender;
+
+@end
+
+/// `LWChannelManager.m`
+@interface LWChannelManager (Testing)
+
+/// What the manager does with one event from the LiveQuery subscription.
+- (void)handleLiveQueryEvent:(LWLiveQueryEvent)event forChannelObject:(NSDictionary<NSString *, id> *)object;
+
+/// Puts a fetched list in place, which is the last step of every fetch.
+- (void)takeFetchedObjects:(nullable NSArray *)objects error:(nullable NSError *)error;
+
+@end
+
+/// `LWChannelGridItem.m`
+@interface LWChannelGridItem (Testing)
+
+/// The item's view, which carries the line under the cover.
+@property (nonatomic, readonly) LWChannelGridItemView *contentView;
 
 @end
