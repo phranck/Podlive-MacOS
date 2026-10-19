@@ -62,7 +62,7 @@
     switch (self.contentView.authType) {
         case LWAuthenticationTypeLogin: {
             self.contentView.headline.stringValue        = [NSString stringWithFormat:NSLocalizedString(@"%@ Login", @"Login Window Headline"), NSApplication.applicationName];
-            self.contentView.headlineSubtext.stringValue = [NSString stringWithFormat:NSLocalizedString(@"If you already have a \"%@\" account just enter your username and password to synchronize your favourite podcasts to all your devices.", @"Login Window Headline Subtext"), [NSApplication applicationName]];
+            self.contentView.headlineSubtext.stringValue = [NSString stringWithFormat:NSLocalizedString(@"If you already have a \"%@\" account just enter your username and password to synchronize your favorite podcasts to all your devices.", @"Login Window Headline Subtext"), [NSApplication applicationName]];
             self.contentView.switchButton.title          = NSLocalizedString(@"Signup", @"Button Title");
             self.contentView.switchesBack                = NO;
 
@@ -94,7 +94,7 @@
         }
         case LWAuthenticationTypeSignup: {
             self.contentView.headline.stringValue        = [NSString stringWithFormat:NSLocalizedString(@"%@ Signup", @"Signup Window Headline"), NSApplication.applicationName];
-            self.contentView.headlineSubtext.stringValue = [NSString stringWithFormat:NSLocalizedString(@"Signup to \"%@\" to synchronize your favourite podcasts to all your connected devices.", @"Signup Window Headline Subtext"), [NSApplication applicationName]];
+            self.contentView.headlineSubtext.stringValue = [NSString stringWithFormat:NSLocalizedString(@"Signup to \"%@\" to synchronize your favorite podcasts to all your connected devices.", @"Signup Window Headline Subtext"), [NSApplication applicationName]];
             self.contentView.switchButton.title          = NSLocalizedString(@"Login", @"Button Title");
             self.contentView.switchesBack                = YES;
 

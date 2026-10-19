@@ -259,7 +259,7 @@ typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *>
     }
 
     let nothingSubscribed = [LWContentUnavailableView viewWithSymbolNamed:kNothingSubscribedSymbolName
-                                                                     title:NSLocalizedString(@"No favourites yet", @"Empty grid")
+                                                                     title:NSLocalizedString(@"No favorites yet", @"Empty grid")
                                                                    message:NSLocalizedString(@"Podcasts you mark with the thumb appear here, live or not.", @"Empty grid explanation")];
     self.nothingSubscribedView = nothingSubscribed;
     [self.gridClipView addSubview:nothingSubscribed];
