@@ -357,6 +357,9 @@
 /* Search Field Placeholder */
 "Search podcasts" = "Search podcasts";
 
+/* Search field clear button */
+"Clear search" = "Clear search";
+
 /* Grid item overlay symbol */
 "Subscribe to this podcast" = "Add to favourites";
 

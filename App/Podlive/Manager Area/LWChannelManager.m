@@ -6,6 +6,7 @@
 #import "LWChannelManager.h"
 #import "LWChannel.h"
 #import "LWChannel+Convenience.h"
+#import "LWChannelGridFlowLayout.h"
 #import "LWImageCache.h"
 #import "LWLiveQueryClient.h"
 
@@ -48,12 +49,74 @@ LW_SINGLETON(sharedManager)
     @weakify(self);
     [LWLiveQueryClient.sharedClient subscribeToClassName:kLWChannelClassName
                                                     where:@{ LWChannelFieldIsEnabled: @(YES) }
+                                               subscribed:^{
+        @strongify(self);
+        [self catchUp];
+    }
                                                   handler:^(LWLiveQueryEvent event, NSDictionary<NSString *, id> *object) {
         @strongify(self);
         [self handleLiveQueryEvent:event forChannelObject:object];
     }];
 
     [LWLiveQueryClient.sharedClient connect];
+}
+
+// LiveQuery reports what changes from the moment the subscription stands and nothing from before it, so
+// whatever happened while there was none, before the app started listening or while the connection was
+// down, is fetched here once it stands again.
+- (void)catchUp {
+    @weakify(self);
+    [[self newChannelQuery] findObjectsInBackgroundWithBlock:^(NSArray *objects, NSError *error) {
+        @strongify(self);
+        if (error) {
+            LWLogError(@"could not catch up on the channel list: %@", error.localizedDescription);
+            return;
+        }
+
+        [self catchUpWithFetchedObjects:objects];
+    }];
+}
+
+/**
+ Takes a fetched list the way the LiveQuery events it stands in for would have been taken.
+
+ Each podcast in it goes to -handleLiveQueryEvent:forChannelObject: as an update, which reports a changed
+ state, listener count or follower count exactly as a live event does and leaves alone what has not
+ changed. A loaded podcast missing from the list has been switched off or removed, which a live event
+ reports as leaving.
+
+ Nothing is reported while nothing is loaded, because then every podcast would count as new.
+
+ @param objects The channels as the query of -newChannelQuery returns them.
+ */
+- (void)catchUpWithFetchedObjects:(NSArray<PFObject *> *)objects {
+    let loadedChannels = [(self.liveChannels ?: @[]) arrayByAddingObjectsFromArray:(self.offlineChannels ?: @[])];
+    if (loadedChannels.count == 0) {
+        return;
+    }
+
+    NSMutableSet<NSString *> *fetchedChannelIds = NSMutableSet.new;
+    for (PFObject *theObject in objects) {
+        [fetchedChannelIds addObject:theObject.objectId];
+        [self handleLiveQueryEvent:LWLiveQueryEventUpdate forChannelObject:[self liveQueryObjectForObject:theObject]];
+    }
+
+    for (LWChannel *theChannel in loadedChannels) {
+        if (![fetchedChannelIds containsObject:theChannel.channelId]) {
+            [self handleLiveQueryEvent:LWLiveQueryEventLeave forChannelObject:@{ kLWChannelObjectIdKey: theChannel.channelId }];
+        }
+    }
+}
+
+// The shape a LiveQuery event carries an object in: its fields, with its identifier among them.
+- (NSDictionary<NSString *, id> *)liveQueryObjectForObject:(PFObject *)object {
+    NSMutableDictionary<NSString *, id> *fields = NSMutableDictionary.new;
+    for (NSString *key in object.allKeys) {
+        fields[key] = object[key];
+    }
+    fields[kLWChannelObjectIdKey] = object.objectId;
+
+    return fields;
 }
 
 - (void)stopListening {
@@ -325,8 +388,23 @@ LW_SINGLETON(sharedManager)
     let liveChannels = NSMutableArray.new;
     let offlineChannels = NSMutableArray.new;
 
+    // One channel per podcast for as long as the app runs, handed each fetch rather than replaced by it.
+    // A grid item keeps the channel it was built with for as long as its podcast stays where it is, and
+    // -handleLiveQueryEvent:forChannelObject: writes a new listener count into the channel held here.
+    // With two channels for one podcast, the count goes into one while the grid reads the other.
+    NSMutableDictionary<NSString *, LWChannel *> *knownChannels = NSMutableDictionary.new;
+    for (LWChannel *theChannel in [(self.liveChannels ?: @[]) arrayByAddingObjectsFromArray:(self.offlineChannels ?: @[])]) {
+        knownChannels[theChannel.channelId] = theChannel;
+    }
+
     for (PFObject *theObject in objects) {
-        let theChannel = [LWChannel channelWithObject:theObject];
+        var theChannel = knownChannels[theObject.objectId];
+        if (theChannel) {
+            [theChannel adoptObject:theObject];
+        }
+        else {
+            theChannel = [LWChannel channelWithObject:theObject];
+        }
 
         if (theChannel.isLive) {
             [liveChannels addObject:theChannel];
@@ -337,11 +415,12 @@ LW_SINGLETON(sharedManager)
     }
 
     // Only the covers of what is live are fetched ahead, because that is the row the grid draws at the
-    // top and the one the menu bar panel shows. Everything else is fetched when it is drawn, which for
-    // a list of several hundred podcasts is the difference between a handful of requests and all of them
-    // on every refresh.
+    // top and the one the menu bar panel shows. They are decoded at the grid's size, and the panel decodes
+    // its smaller ones from what this leaves in the HTTP cache. Everything else is fetched when it is
+    // drawn, which for a list of several hundred podcasts is the difference between a handful of requests
+    // and all of them on every refresh.
     for (LWChannel *liveChannel in liveChannels) {
-        [NSImage cacheImageInBackgroundWithURL:liveChannel.coverartThumbnail200URL];
+        [NSImage cacheCoverOfChannelInBackground:liveChannel drawnAt:kGridItemWidth];
     }
 
     // A failed request leaves the previous lists standing, because an empty grid says "there are no

@@ -4,6 +4,8 @@
 //
 
 
+@class LWChannel;
+
 typedef void (^LWImageAsyncPrefetchHandler)(__weak NSImage *_Nullable cachedImage);
 typedef void (^LWImageAsyncLoadCompletion)(NSImage *_Nullable fetchedImage, BOOL isCached);
 
@@ -11,7 +13,47 @@ typedef void (^LWImageAsyncLoadCompletion)(NSImage *_Nullable fetchedImage, BOOL
 // MARK: - NSImage+AsyncLoading
 @interface NSImage (AsyncLoading)
 + (void)loadFromURL:(NSURL *_Nonnull)imageURL placeholderImage:(NSImage *_Nonnull)placeholderImage prefetchHandler:(nonnull LWImageAsyncPrefetchHandler)prefetchHandler fetchCompletion:(nonnull LWImageAsyncLoadCompletion)fetchCompletion;
-+ (void)cacheImageInBackgroundWithURL:(NSURL *_Nonnull)imageURL;
+@end
+
+// MARK: - NSImage+ChannelCover
+
+/**
+ A podcast's cover, from wherever it is kept best.
+
+ The cover the podcast names in its own feed comes first, and StudioLink's cover stands in where the feed
+ names none, does not answer, or names a picture that will not load. The first time a podcast is ever drawn
+ its feed is looked up, and its cover shows the placeholder for two seconds at the most. After that the
+ answer is kept on disk and the feed is asked again in the background. A cover with transparent areas gets
+ white or black behind it, whichever its motif stands out against.
+
+ A cover is decoded at the size it is drawn at and kept in memory per size, so the grid holds its covers
+ at grid size and only a podcast somebody opens holds a larger one.
+ */
+@interface NSImage (ChannelCover)
+
+/**
+ Loads a podcast's cover, showing the placeholder until it arrives.
+
+ @param channel          The podcast.
+ @param pointEdge        The edge the cover is drawn at, in points.
+ @param placeholderImage Handed to `prefetchHandler` where the cover is not in memory yet.
+ @param prefetchHandler  Called first, on the main queue, with the cover from memory or the placeholder.
+ @param fetchCompletion  Called on the main queue once a cover has been fetched. Not called where the
+                         cover came from memory, nor where none of its sources answered with an image.
+ */
++ (void)loadCoverOfChannel:(LWChannel *_Nonnull)channel drawnAt:(CGFloat)pointEdge placeholderImage:(NSImage *_Nonnull)placeholderImage prefetchHandler:(nonnull LWImageAsyncPrefetchHandler)prefetchHandler fetchCompletion:(nonnull LWImageAsyncLoadCompletion)fetchCompletion;
+
+/**
+ Fetches a podcast's cover into memory without showing it anywhere.
+
+ Safe to call off the main thread, which is where the channel list is turned into channels.
+
+ @param channel   The podcast.
+ @param pointEdge The edge the cover will be drawn at, in points, which has to match the later request
+                  for this to save it anything.
+ */
++ (void)cacheCoverOfChannelInBackground:(LWChannel *_Nonnull)channel drawnAt:(CGFloat)pointEdge;
+
 @end
 
 // MARK: - LWImageCache

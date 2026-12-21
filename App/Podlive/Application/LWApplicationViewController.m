@@ -44,6 +44,13 @@ static const CGFloat kToolbarSearchOpenWidth = 185.0;
 static const CGFloat kSearchSymbolLeftInset = 10.0;
 static const CGFloat kSearchTextGap = 8.0;
 
+// The symbol the system's own search field clears itself with. Drawn at the field's font size it comes
+// out as NSSearchField draws it, a 13 point mark in a 15 point image.
+static NSString *const kSearchClearSymbolName = @"xmark.circle.fill";
+
+// The area NSSearchField gives its clear button to be clicked in, which is larger than the mark.
+static const CGFloat kSearchClearHitSize = 24.0;
+
 // Let AppKit manage focus changes, including field editing and inactive windows. The outline
 // belongs to the complete search capsule, rather than just the inset text area.
 @interface LWToolbarSearchField : NSTextField
@@ -64,9 +71,22 @@ static const CGFloat kSearchTextGap = 8.0;
 @interface LWToolbarSearchControl : LWToolbarActionButton
 @property (nonatomic, readonly, getter=isOpen) BOOL open;
 @property (nonatomic, readonly) NSTextField *textField;
+
+/// Stands at the right end while the open field holds text, and empties it when clicked.
+@property (nonatomic, readonly) NSButton *clearButton;
 @property (nonatomic, readonly) NSRect symbolRect;
 - (void)beginSearchInteraction;
 - (void)setOpen:(BOOL)open animated:(BOOL)animated;
+
+/**
+ Empties the field as though the text had been deleted by hand.
+
+ The field's delegate hears of it through `-controlTextDidChange:`, exactly as it hears of a keystroke,
+ and whatever held the caret keeps it.
+
+ @param sender The clear button, or nil where the search is emptied in code.
+ */
+- (void)clearText:(nullable id)sender;
 @end
 
 // AppKit draws the template image. Only its position follows the expansion.
@@ -82,6 +102,7 @@ static const CGFloat kSearchTextGap = 8.0;
 @interface LWToolbarSearchControl ()
 @property (nonatomic, strong) NSLayoutConstraint *widthConstraint;
 @property (nonatomic, assign) NSRect symbolInk;
+@property (nonatomic, assign) NSRect clearInk;
 @property (nonatomic, strong) CADisplayLink *openingLink;
 @property (nonatomic, assign) CFTimeInterval openingBegan;
 @property (nonatomic, assign) CGFloat openingFromWidth;
@@ -121,12 +142,75 @@ static const CGFloat kSearchTextGap = 8.0;
     _textField = field;
     [self addSubview:field];
 
+    let clearLabel = NSLocalizedString(@"Clear search", @"Search field clear button");
+    let clearSymbol = [[NSImage imageWithSystemSymbolName:kSearchClearSymbolName accessibilityDescription:clearLabel]
+                       imageWithSymbolConfiguration:[NSImageSymbolConfiguration configurationWithPointSize:field.font.pointSize
+                                                                                                   weight:NSFontWeightRegular]];
+    let clearButton = [NSButton buttonWithImage:clearSymbol target:self action:@selector(clearText:)];
+    clearButton.bordered = NO;
+    clearButton.imagePosition = NSImageOnly;
+    clearButton.imageScaling = NSImageScaleNone;
+    clearButton.contentTintColor = NSColor.secondaryLabelColor;
+    clearButton.accessibilityLabel = clearLabel;
+    clearButton.hidden = YES;
+
+    // A click leaves the caret in the field. Taking focus would end the editing, and an empty field that
+    // stops being edited closes the search.
+    clearButton.refusesFirstResponder = YES;
+    _clearButton = clearButton;
+    self.clearInk = clearSymbol.inkBounds;
+    [self addSubview:clearButton];
+
+    [NSNotificationCenter.defaultCenter addObserver:self
+                                           selector:@selector(textFieldDidChange:)
+                                               name:NSControlTextDidChangeNotification
+                                             object:field];
+
     self.widthConstraint = [self.widthAnchor constraintEqualToConstant:kLWToolbarItemHeight];
     [NSLayoutConstraint activateConstraints:@[
         self.widthConstraint,
         [self.heightAnchor constraintEqualToConstant:kLWToolbarItemHeight]
     ]];
     return self;
+}
+
+- (void)dealloc {
+    [NSNotificationCenter.defaultCenter removeObserver:self];
+}
+
+// MARK: - Clearing
+
+- (void)clearText:(id)sender {
+    // While the field is being edited its text lives in the field editor, which keeps showing whatever it
+    // holds until it is told otherwise.
+    self.textField.currentEditor.string = @"";
+    self.textField.stringValue = @"";
+
+    // Emptying the field in code is not an edit, so nothing would hear of it. Posted the way an edit posts
+    // it, the delegate takes the empty search as it takes a keystroke, and the button hides the same way.
+    [NSNotificationCenter.defaultCenter postNotificationName:NSControlTextDidChangeNotification object:self.textField];
+}
+
+- (void)textFieldDidChange:(NSNotification *)note {
+    [self updateClearButton];
+}
+
+// Shown once the field itself is, and only with something in it to clear.
+- (void)updateClearButton {
+    let shown = (!self.textField.isHidden && self.textField.stringValue.length > 0);
+    if (self.clearButton.isHidden == !shown) {
+        return;
+    }
+
+    self.clearButton.hidden = !shown;
+    [self setNeedsLayout:YES];
+}
+
+// The field and its clear button come and go together, which is why the field is never shown or hidden
+// anywhere but here.
+- (void)setFieldVisible:(BOOL)visible {
+    self.textField.hidden = !visible;
+    [self updateClearButton];
 }
 
 // MARK: - Search interaction
@@ -140,7 +224,7 @@ static const CGFloat kSearchTextGap = 8.0;
     @weakify(self);
     [self setOpen:YES animated:YES completion:^{
         @strongify(self);
-        self.textField.hidden = NO;
+        [self setFieldVisible:YES];
         [self.window makeFirstResponder:self.textField];
     }];
 }
@@ -163,12 +247,12 @@ static const CGFloat kSearchTextGap = 8.0;
 
     _open = open;
     [self endOpening];
-    self.textField.hidden = YES;
+    [self setFieldVisible:NO];
     self.state = NSControlStateValueOn;
 
     if (!animated || NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion) {
         self.widthConstraint.constant = (open ? kToolbarSearchOpenWidth : kLWToolbarItemHeight);
-        self.textField.hidden = !open;
+        [self setFieldVisible:open];
         self.state = (open ? NSControlStateValueOn : NSControlStateValueOff);
         [self setNeedsLayout:YES];
         if (completion)
@@ -199,7 +283,7 @@ static const CGFloat kSearchTextGap = 8.0;
     [self.superview layoutSubtreeIfNeeded];
 
     if (self.isOpen && remainder <= 0.0) {
-        self.textField.hidden = NO;
+        [self setFieldVisible:YES];
         if (self.openingCompletion) {
             let completion = self.openingCompletion;
             self.openingCompletion = nil;
@@ -223,7 +307,7 @@ static const CGFloat kSearchTextGap = 8.0;
     if (!self.window) {
         [self endOpening];
         self.widthConstraint.constant = (self.isOpen ? kToolbarSearchOpenWidth : kLWToolbarItemHeight);
-        self.textField.hidden = !self.isOpen;
+        [self setFieldVisible:self.isOpen];
         self.state = (self.isOpen ? NSControlStateValueOn : NSControlStateValueOff);
     }
 }
@@ -248,8 +332,19 @@ static const CGFloat kSearchTextGap = 8.0;
     [super layout];
     let lineHeight = ceil(self.textField.font.ascender - self.textField.font.descender + self.textField.font.leading);
     let originX = NSMinX(self.symbolRect) + NSMaxX(self.symbolInk) + kSearchTextGap;
+    var textEndX = NSMaxX(self.bounds) - kSearchSymbolLeftInset;
+
+    // The mark stands as far in from the right end as the magnifying glass does from the left, and the
+    // text stops short of it rather than running underneath.
+    if (!self.clearButton.isHidden) {
+        let clearCenterX = NSMaxX(self.bounds) - kSearchSymbolLeftInset - NSWidth(self.clearInk) / 2;
+        self.clearButton.frame = NSMakeRect(clearCenterX - kSearchClearHitSize / 2, NSMidY(self.bounds) - kSearchClearHitSize / 2,
+                                            kSearchClearHitSize, kSearchClearHitSize);
+        textEndX = clearCenterX - NSWidth(self.clearInk) / 2 - kSearchTextGap;
+    }
+
     self.textField.frame = NSMakeRect(originX, NSMidY(self.bounds) - lineHeight / 2,
-                                      MAX(0.0, NSMaxX(self.bounds) - kSearchSymbolLeftInset - originX), lineHeight);
+                                      MAX(0.0, textEndX - originX), lineHeight);
     [self.textField noteFocusRingMaskChanged];
     [self setNeedsDisplay:YES];
 }
@@ -763,11 +858,10 @@ static NSString *const kSignedOutAvatarSymbolName = @"person.crop.circle.badge.q
     [self.searchControl beginSearchInteraction];
 }
 
-// Empties the field, puts the grid back and ends the search. The term has to be cleared here, because
-// emptying the field in code is not an edit and never reaches -controlTextDidChange:.
+// Empties the field, puts the grid back and ends the search. Emptying it goes through the control, which
+// reports it as an edit, so the term is cleared in -controlTextDidChange: as it is for a keystroke.
 - (void)dismissSearchField {
-    self.searchControl.textField.stringValue = @"";
-    LWChannelManager.sharedManager.searchTerm = nil;
+    [self.searchControl clearText:nil];
 
     [self.view.window makeFirstResponder:nil];
     [self.searchControl setOpen:NO animated:YES];

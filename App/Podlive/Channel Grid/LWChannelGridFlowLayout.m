@@ -97,7 +97,48 @@ CGFloat LWGridWindowWidthForColumns(NSUInteger columns) {
     _liveSectionVisible = NO;
     _liveSectionOffset = 0.0;
 
+    [NSNotificationCenter.defaultCenter addObserver:self
+                                           selector:@selector(windowDidChangeOcclusionState:)
+                                               name:NSWindowDidChangeOcclusionStateNotification
+                                             object:nil];
+
     return self;
+}
+
+- (void)dealloc {
+    [NSNotificationCenter.defaultCenter removeObserver:self];
+}
+
+// MARK: - Out of sight
+
+/**
+ Whether anybody can see the grid at this moment.
+
+ Both movements below are driven by a display link, and a display link calls nobody for a view that is
+ on no display. That is where the grid is while Podlive lives in the menu bar with its window shut: the
+ window is kept, and the grid in it goes on hearing about every podcast that changes state. A movement
+ started there would never end, and the grid takes the next change only once the one in hand has ended.
+
+ The window's occlusion state answers it, and a change to it arrives as a notification, below.
+ */
+- (BOOL)isInSight {
+    return (self.collectionView.window.occlusionState & NSWindowOcclusionStateVisible) != 0;
+}
+
+// A window shut or covered while something moves takes its display link with it, so what was moving is
+// put where it was going.
+- (void)windowDidChangeOcclusionState:(NSNotification *)note {
+    if (note.object != self.collectionView.window || self.isInSight) {
+        return;
+    }
+
+    if (_sectionDisplayLink) {
+        [self finishSectionAnimation];
+    }
+
+    if (_displayLink) {
+        [self finishDetailAnimation];
+    }
 }
 
 // MARK: - API
@@ -152,6 +193,11 @@ CGFloat LWGridWindowWidthForColumns(NSUInteger columns) {
     self.sectionAnimationFromOffset = self.liveSectionOffset;
     self.sectionAnimationCompletion = completion;
 
+    if (!self.isInSight) {
+        [self finishSectionAnimation];
+        return;
+    }
+
     if (_sectionDisplayLink) {
         return;
     }
@@ -188,17 +234,20 @@ CGFloat LWGridWindowWidthForColumns(NSUInteger columns) {
     }
 
     let elapsed = displayLink.timestamp - self.sectionAnimationBegan;
-    let finished = (elapsed >= kLWDepartureDuration);
-    let target = (self.liveSectionVisible ? 0.0 : self.liveSectionExtent);
-
-    self.liveSectionOffset = (finished
-                              ? target
-                              : self.sectionAnimationFromOffset + ((target - self.sectionAnimationFromOffset) * LWSettlingProgress(elapsed, kLWDepartureDuration)));
-    [self invalidateLayout];
-
-    if (!finished) {
+    if (elapsed >= kLWDepartureDuration) {
+        [self finishSectionAnimation];
         return;
     }
+
+    let target = (self.liveSectionVisible ? 0.0 : self.liveSectionExtent);
+    self.liveSectionOffset = self.sectionAnimationFromOffset + ((target - self.sectionAnimationFromOffset) * LWSettlingProgress(elapsed, kLWDepartureDuration));
+    [self invalidateLayout];
+}
+
+/// Puts the live section where the movement in hand was taking it, and tells whoever was waiting.
+- (void)finishSectionAnimation {
+    self.liveSectionOffset = (self.liveSectionVisible ? 0.0 : self.liveSectionExtent);
+    [self invalidateLayout];
 
     [_sectionDisplayLink invalidate];
     _sectionDisplayLink = nil;
@@ -385,11 +434,16 @@ CGFloat LWGridWindowWidthForColumns(NSUInteger columns) {
 - (void)_performAnimationForPush:(BOOL)push {
     self.pushAnimation = push;
     self.animationBegan = 0.0;
-
-    if (!self.animating)
-        [self _createDisplayLink];
-
     self.animating = YES;
+
+    if (!self.isInSight) {
+        [self finishDetailAnimation];
+        return;
+    }
+
+    if (!_displayLink) {
+        [self _createDisplayLink];
+    }
 }
 
 - (void)_createDisplayLink {
@@ -415,18 +469,15 @@ CGFloat LWGridWindowWidthForColumns(NSUInteger columns) {
     }
 
     let elapsed = displayLink.timestamp - self.animationBegan;
-    var finished = NO;
+    let duration = (self.isPushAnimation ? kLWArrivalDuration : kLWDepartureDuration);
+    if (elapsed >= duration) {
+        [self finishDetailAnimation];
+        return;
+    }
 
-    if (self.isPushAnimation) {
-        finished = (elapsed >= kLWArrivalDuration);
-        self.detailViewHeight = (finished ? kDetailViewExpandedHeight
-                                          : kDetailViewExpandedHeight * (1.0 - LWArrivalRemainder(elapsed)));
-    }
-    else {
-        finished = (elapsed >= kLWDepartureDuration);
-        self.detailViewHeight = (finished ? kCollapsedHeight
-                                          : kDetailViewExpandedHeight * (1.0 - LWDepartureProgress(elapsed)));
-    }
+    self.detailViewHeight = (self.isPushAnimation
+                             ? kDetailViewExpandedHeight * (1.0 - LWArrivalRemainder(elapsed))
+                             : kDetailViewExpandedHeight * (1.0 - LWDepartureProgress(elapsed)));
 
     // The whole layout has to be recomputed on every frame, so an invalidation context naming only the
     // detail element does not work here: -layoutAttributesForElementsInRect: is the one place that
@@ -436,11 +487,12 @@ CGFloat LWGridWindowWidthForColumns(NSUInteger columns) {
     // A new height is all the detail view needs. It keeps its contents at full opacity and slides them
     // behind its own top edge, which LWChannelGridItemDetailView handles on its own.
     [self invalidateLayout];
+}
 
-    if (!finished) {
-        return;
-    }
-
+/// Puts the panel at the height the movement in hand was taking it to, and tells whoever was waiting.
+- (void)finishDetailAnimation {
+    self.detailViewHeight = (self.isPushAnimation ? kDetailViewExpandedHeight : kCollapsedHeight);
+    [self invalidateLayout];
     [self _releaseDisplayLink];
 
     // Forgotten before whoever was waiting is told, because that is where the list gets replaced. Told
@@ -450,11 +502,14 @@ CGFloat LWGridWindowWidthForColumns(NSUInteger columns) {
         self.selectedIndexPath = nil;
     }
 
-    if (self.animationCompletion) {
-        self.animationCompletion();
-    }
-
+    // Done before the completion runs, so a movement the completion starts is one that runs.
+    let completion = self.animationCompletion;
+    self.animationCompletion = nil;
     self.animating = NO;
+
+    if (completion) {
+        completion();
+    }
 }
 
 @end

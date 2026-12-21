@@ -4,6 +4,8 @@
 //
 
 #import "LWImageCache.h"
+#import "LWChannel.h"
+#import "Podlive-Swift.h"
 
 @import ImageIO;
 
@@ -12,27 +14,232 @@
 static const NSUInteger kURLCacheMemoryCapacity = 16 * 1024 * 1024;
 static const NSUInteger kURLCacheDiskCapacity = 512 * 1024 * 1024;
 
-// Decoded images, which is the expensive tier. macOS empties an NSCache under pressure on its own, so
-// this only keeps it from growing without limit in the meantime.
-static const NSUInteger kMemoryCacheCostLimit = 32 * 1024 * 1024;
+// Decoded images, which is the expensive tier. Large enough for every cover the grid shows, because a
+// cover that falls out is shown as the placeholder until it has been decoded again. Decoded at the size
+// the grid draws them, the covers on staging came to about 109 MB on 2026-10-06, and the rest is room for
+// the larger versions of the podcasts somebody opens. macOS empties an NSCache under memory pressure on
+// its own, so this only keeps it from growing without limit in the meantime.
+static const NSUInteger kMemoryCacheCostLimit = 128 * 1024 * 1024;
 
-// The largest a cover is ever drawn is the 200 point picture in an opened podcast, which is 400 pixels
-// on a Retina screen. Anything beyond this is decoded, held and never seen, so the image is brought
-// down to it before it is kept.
-static const CGFloat kLargestDrawnCoverInPixels = 512.0;
+// Covers are decoded for a Retina screen. On a screen with one pixel to the point that is twice as many
+// as needed each way, and asking the screen instead would mean asking AppKit on the queues covers are
+// fetched on.
+static const CGFloat kCoverPixelsPerPoint = 2.0;
+
+// What an image loaded by its address is brought down to. That image is the account picture, which
+// Gravatar sends at 96 pixels, so this only guards against a server sending something far larger.
+static const CGFloat kLargestImageByAddressInPixels = 512.0;
 
 
-// What the category below reaches for. Private to this file, because nothing outside it decodes or
+/**
+ What a single fetch answers with.
+
+ @param image     The decoded image, or nil where the request failed or its bytes are not an image.
+ @param wasCached Whether the bytes came out of the HTTP cache rather than off the network.
+ */
+typedef void (^LWImageFetchCompletion)(NSImage *_Nullable image, BOOL wasCached);
+
+
+// What the categories below reach for. Private to this file, because nothing outside it decodes or
 // keeps an image.
 @interface LWImageCache (Private)
-- (NSImage *_Nullable)imageFromData:(NSData *)data;
-- (void)keepImage:(NSImage *)image forKey:(NSString *)imageKey costingBytes:(NSUInteger)bytes;
+- (NSImage *_Nullable)imageFromData:(NSData *)data decodedAt:(CGFloat)pixelEdge;
+- (void)keepImage:(NSImage *)image forKey:(NSString *)imageKey;
+@end
+
+@interface NSImage (CoverFetching)
++ (NSURLSession *)coverSession;
+
+/**
+ Hands the caller what memory holds under a key, or the placeholder where it holds nothing.
+
+ Always on the main queue and always first, so a cover scrolling back into view is there rather than the
+ placeholder, and a reused view drops whatever it showed before.
+
+ @return YES where memory held the image, and nothing more needs fetching.
+ */
++ (BOOL)answerFromMemoryForKey:(NSString *)imageKey placeholderImage:(NSImage *)placeholderImage prefetchHandler:(LWImageAsyncPrefetchHandler)prefetchHandler;
+
+/**
+ Fetches one image, decodes it, and keeps it in memory under a key.
+
+ @param pixelEdge  The longest edge the image is decoded to, in pixels. A smaller image keeps its size.
+ @param completion Called on the session's queue, with nil where the request failed or the bytes are not
+                   an image.
+ */
++ (void)fetchImageAtURL:(NSURL *)imageURL keepingItUnder:(NSString *)imageKey decodedAt:(CGFloat)pixelEdge completion:(LWImageFetchCompletion)completion;
 @end
 
 
 // MARK: - NSImage+AsyncLoading
 
 @implementation NSImage (AsyncLoading)
+
++ (void)loadFromURL:(NSURL *_Nonnull)imageURL placeholderImage:(NSImage *_Nonnull)placeholderImage prefetchHandler:(nonnull LWImageAsyncPrefetchHandler)prefetchHandler fetchCompletion:(nonnull LWImageAsyncLoadCompletion)fetchCompletion {
+    NSParameterAssert(imageURL != nil);
+
+    let imageKey = imageURL.absoluteString;
+    if ([self answerFromMemoryForKey:imageKey placeholderImage:placeholderImage prefetchHandler:prefetchHandler]) {
+        return;
+    }
+
+    [self fetchImageAtURL:imageURL keepingItUnder:imageKey decodedAt:kLargestImageByAddressInPixels completion:^(NSImage *image, BOOL wasCached) {
+        if (!image) {
+            return;
+        }
+
+        dispatch_async(dispatch_get_main_queue(), ^{
+            fetchCompletion(image, wasCached);
+        });
+    }];
+}
+
+@end
+
+
+// MARK: - NSImage+ChannelCover
+
+@implementation NSImage (ChannelCover)
+
++ (void)loadCoverOfChannel:(LWChannel *_Nonnull)channel drawnAt:(CGFloat)pointEdge placeholderImage:(NSImage *_Nonnull)placeholderImage prefetchHandler:(nonnull LWImageAsyncPrefetchHandler)prefetchHandler fetchCompletion:(nonnull LWImageAsyncLoadCompletion)fetchCompletion {
+    NSParameterAssert(channel != nil);
+
+    let pixelEdge = [self pixelEdgeForPointEdge:pointEdge];
+    let imageKey = [self coverKeyOfChannel:channel decodedAt:pixelEdge];
+    if ([self answerFromMemoryForKey:imageKey placeholderImage:placeholderImage prefetchHandler:prefetchHandler]) {
+        return;
+    }
+
+    [self fetchCoverOfChannel:channel keepingItUnder:imageKey decodedAt:pixelEdge completion:^(NSImage *image, BOOL wasCached) {
+        if (!image) {
+            return;
+        }
+
+        dispatch_async(dispatch_get_main_queue(), ^{
+            fetchCompletion(image, wasCached);
+        });
+    }];
+}
+
++ (void)cacheCoverOfChannelInBackground:(LWChannel *_Nonnull)channel drawnAt:(CGFloat)pointEdge {
+    NSParameterAssert(channel != nil);
+
+    let pixelEdge = [self pixelEdgeForPointEdge:pointEdge];
+    let imageKey = [self coverKeyOfChannel:channel decodedAt:pixelEdge];
+    if ([LWImageCache.sharedInstance cachedImageInMemoryForKey:imageKey]) {
+        return;
+    }
+
+    [self fetchCoverOfChannel:channel keepingItUnder:imageKey decodedAt:pixelEdge completion:^(NSImage *image, BOOL wasCached) {}];
+}
+
++ (CGFloat)pixelEdgeForPointEdge:(CGFloat)pointEdge {
+    return ceil(pointEdge * kCoverPixelsPerPoint);
+}
+
+// One channel's cover in memory at one size, whichever source it came from. Both addresses it may come from
+// are part of it, because a new cover arrives under a new address in either place, and the cover kept
+// under the old key would otherwise outlive it for the rest of the session. The feed's is the one last
+// known, which a lookup in the background replaces when the feed names a new one.
++ (NSString *)coverKeyOfChannel:(LWChannel *)channel decodedAt:(CGFloat)pixelEdge {
+    let feedCover = (channel.feedURL ? [LWFeedCoverResolver.shared knownCoverForFeed:channel.feedURL] : nil);
+
+    return [NSString stringWithFormat:@"cover %@ %@ %@ %.0f", channel.channelId, feedCover.absoluteString ?: @"",
+            channel.coverartThumbnail200URL.absoluteString ?: @"", pixelEdge];
+}
+
+/**
+ A channel's cover from the best place that answers.
+
+ The feed comes first, because podcasters keep their cover current there and rarely return to StudioLink
+ once a stream is set up (#131). StudioLink's cover follows, for the podcasts whose feed names none, does
+ not answer in time, or names a picture that will not load.
+
+ @param pixelEdge  The longest edge the cover is decoded to.
+ @param completion Called once, on whatever queue the last request finished on, with nil where no source
+                   answered with an image.
+ */
++ (void)fetchCoverOfChannel:(LWChannel *)channel keepingItUnder:(NSString *)imageKey decodedAt:(CGFloat)pixelEdge completion:(LWImageFetchCompletion)completion {
+    let fetchStudioLinkCover = ^{
+        [self fetchStudioLinkCoverOfChannel:channel keepingItUnder:imageKey decodedAt:pixelEdge completion:completion];
+    };
+
+    if (!channel.feedURL) {
+        fetchStudioLinkCover();
+        return;
+    }
+
+    [LWFeedCoverResolver.shared coverForFeed:channel.feedURL completionHandler:^(NSURL *feedCover) {
+        if (!feedCover) {
+            fetchStudioLinkCover();
+            return;
+        }
+
+        [self fetchImageAtURL:feedCover keepingItUnder:imageKey decodedAt:pixelEdge completion:^(NSImage *image, BOOL wasCached) {
+            if (image) {
+                completion(image, wasCached);
+                return;
+            }
+
+            fetchStudioLinkCover();
+        }];
+    }];
+}
+
+/**
+ StudioLink's cover, as the backend's thumbnail, or as the original where the thumbnail looks as though its
+ transparency turned black.
+
+ The backend's 200 pixel thumbnails are JPEGs, so a cover with transparent areas arrives black there (#132).
+ Every original that could hold transparency would come to 196 MB against 11 MB for all thumbnails, so an
+ original is fetched only where it is not a JPEG and the thumbnail is mostly black. On production that is
+ 41 covers. The thumbnail stays where the original does not load.
+
+ @param pixelEdge  The longest edge the cover is decoded to.
+ @param completion Called once, on whatever queue the last request finished on, with nil where neither
+                   the thumbnail nor the original answered with an image.
+ */
++ (void)fetchStudioLinkCoverOfChannel:(LWChannel *)channel keepingItUnder:(NSString *)imageKey decodedAt:(CGFloat)pixelEdge completion:(LWImageFetchCompletion)completion {
+    let thumbnailURL = channel.coverartThumbnail200URL;
+    if (!thumbnailURL) {
+        completion(nil, NO);
+        return;
+    }
+
+    [self fetchImageAtURL:thumbnailURL keepingItUnder:imageKey decodedAt:pixelEdge completion:^(NSImage *thumbnail, BOOL thumbnailWasCached) {
+        let original = [self originalThatMayHoldTransparencyOfChannel:channel];
+        let decoded = [thumbnail CGImageForProposedRect:NULL context:nil hints:nil];
+
+        if (!original || !decoded || ![LWCoverTransparency mayHaveLostTransparency:decoded]) {
+            completion(thumbnail, thumbnailWasCached);
+            return;
+        }
+
+        // A failed original stores nothing, so memory keeps the thumbnail it already holds.
+        [self fetchImageAtURL:original keepingItUnder:imageKey decodedAt:pixelEdge completion:^(NSImage *image, BOOL wasCached) {
+            completion(image ?: thumbnail, (image ? wasCached : thumbnailWasCached));
+        }];
+    }];
+}
+
+// A JPEG holds no transparency, so its original has nothing the thumbnail lost.
++ (nullable NSURL *)originalThatMayHoldTransparencyOfChannel:(LWChannel *)channel {
+    let original = channel.coverartURL;
+    let extension = original.pathExtension.lowercaseString;
+
+    if ([extension isEqualToString:@"jpeg"] || [extension isEqualToString:@"jpg"]) {
+        return nil;
+    }
+
+    return original;
+}
+
+@end
+
+
+// MARK: - NSImage+CoverFetching
+
+@implementation NSImage (CoverFetching)
 
 // One session for every cover, so they share a cache. The default configuration already caches, and the
 // two capacities are set here because the shared cache is small and shared with everything else.
@@ -45,8 +252,9 @@ static const CGFloat kLargestDrawnCoverInPixels = 512.0;
         configuration.URLCache = [[NSURLCache alloc] initWithMemoryCapacity:kURLCacheMemoryCapacity
                                                               diskCapacity:kURLCacheDiskCapacity
                                                               directoryURL:nil];
-        // What the server says, which for these covers is a year of freshness plus an ETag, so a second
-        // launch asks nothing and a changed cover is noticed all the same.
+        // What the server says. Podlive's own storage gives its covers a year of freshness, so a second
+        // launch asks nothing there. A changed cover is noticed all the same, because the backend stores
+        // every new cover under a new address. A feed's cover is kept for as long as its host allows.
         configuration.requestCachePolicy = NSURLRequestUseProtocolCachePolicy;
 
         _session = [NSURLSession sessionWithConfiguration:configuration];
@@ -55,23 +263,17 @@ static const CGFloat kLargestDrawnCoverInPixels = 512.0;
     return _session;
 }
 
-+ (void)loadFromURL:(NSURL *_Nonnull)imageURL placeholderImage:(NSImage *_Nonnull)placeholderImage prefetchHandler:(nonnull LWImageAsyncPrefetchHandler)prefetchHandler fetchCompletion:(nonnull LWImageAsyncLoadCompletion)fetchCompletion {
-    NSParameterAssert(imageURL != nil);
++ (BOOL)answerFromMemoryForKey:(NSString *)imageKey placeholderImage:(NSImage *)placeholderImage prefetchHandler:(LWImageAsyncPrefetchHandler)prefetchHandler {
+    let memoryImage = [LWImageCache.sharedInstance cachedImageInMemoryForKey:imageKey];
 
-    let imageCache = LWImageCache.sharedInstance;
-    let imageKey = imageURL.absoluteString;
-
-    // An image already decoded goes straight to the caller, so a cover scrolling back into view is there
-    // rather than the placeholder.
-    let memoryImage = [imageCache cachedImageInMemoryForKey:imageKey];
     dispatch_async(dispatch_get_main_queue(), ^{
         prefetchHandler(memoryImage ?: placeholderImage);
     });
 
-    if (memoryImage) {
-        return;
-    }
+    return (memoryImage != nil);
+}
 
++ (void)fetchImageAtURL:(NSURL *)imageURL keepingItUnder:(NSString *)imageKey decodedAt:(CGFloat)pixelEdge completion:(LWImageFetchCompletion)completion {
     let request = [NSURLRequest requestWithURL:imageURL];
 
     // Whether this came off the disk or the network is what the caller is told, and the session knows:
@@ -80,36 +282,13 @@ static const CGFloat kLargestDrawnCoverInPixels = 512.0;
 
     let task = [NSImage.coverSession dataTaskWithRequest:request
                                        completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
-        let image = [imageCache imageFromData:data];
-        if (!image) {
-            return;
-        }
-
-        [imageCache keepImage:image forKey:imageKey costingBytes:data.length];
-
-        dispatch_async(dispatch_get_main_queue(), ^{
-            fetchCompletion(image, wasCached);
-        });
-    }];
-    [task resume];
-}
-
-+ (void)cacheImageInBackgroundWithURL:(NSURL *_Nonnull)imageURL {
-    NSParameterAssert(imageURL != nil);
-
-    let imageCache = LWImageCache.sharedInstance;
-    let imageKey = imageURL.absoluteString;
-
-    if ([imageCache cachedImageInMemoryForKey:imageKey]) {
-        return;
-    }
-
-    let task = [NSImage.coverSession dataTaskWithRequest:[NSURLRequest requestWithURL:imageURL]
-                                       completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
-        let image = [imageCache imageFromData:data];
+        let imageCache = LWImageCache.sharedInstance;
+        let image = [imageCache imageFromData:data decodedAt:pixelEdge];
         if (image) {
-            [imageCache keepImage:image forKey:imageKey costingBytes:data.length];
+            [imageCache keepImage:image forKey:imageKey];
         }
+
+        completion(image, wasCached);
     }];
     [task resume];
 }
@@ -146,12 +325,18 @@ LW_SINGLETON(sharedInstance)
 
 // MARK: - Private
 
-- (void)keepImage:(NSImage *)image forKey:(NSString *)imageKey costingBytes:(NSUInteger)bytes {
+// Costed by the pixels it holds rather than by the bytes it arrived as. A feed's cover usually arrives at
+// 1400 pixels across or more and is kept at the size it is drawn at, so costed by its file a handful of
+// covers would fill a cache that holds hundreds of decoded ones.
+- (void)keepImage:(NSImage *)image forKey:(NSString *)imageKey {
     if (!image || imageKey.length == 0) {
         return;
     }
 
-    [self.memoryCache setObject:image forKey:imageKey cost:bytes];
+    let decoded = [image CGImageForProposedRect:NULL context:nil hints:nil];
+    let decodedBytes = CGImageGetBytesPerRow(decoded) * CGImageGetHeight(decoded);
+
+    [self.memoryCache setObject:image forKey:imageKey cost:decodedBytes];
 }
 
 /**
@@ -161,10 +346,12 @@ LW_SINGLETON(sharedInstance)
  uploaded at, often a megabyte and two thousand pixels across, and every one of those pixels would be
  decoded and held for a picture drawn at a fraction of it.
 
- @param data The bytes as they came off the network or out of the cache.
- @return The image at no more than the size it is ever drawn at, or nil where the bytes are not an image.
+ @param data      The bytes as they came off the network or out of the cache.
+ @param pixelEdge The longest edge to decode to. An image that is smaller keeps its size.
+ @return The image at no more than `pixelEdge` and with its transparent areas filled, or nil where the
+         bytes are not an image.
  */
-- (NSImage *_Nullable)imageFromData:(NSData *)data {
+- (NSImage *_Nullable)imageFromData:(NSData *)data decodedAt:(CGFloat)pixelEdge {
     if (data.length == 0) {
         return nil;
     }
@@ -181,7 +368,7 @@ LW_SINGLETON(sharedInstance)
         (id)kCGImageSourceCreateThumbnailFromImageAlways: @YES,
         (id)kCGImageSourceCreateThumbnailWithTransform: @YES,
         (id)kCGImageSourceShouldCacheImmediately: @YES,
-        (id)kCGImageSourceThumbnailMaxPixelSize: @(kLargestDrawnCoverInPixels),
+        (id)kCGImageSourceThumbnailMaxPixelSize: @(pixelEdge),
     });
 
     CFRelease(source);
@@ -190,7 +377,9 @@ LW_SINGLETON(sharedInstance)
         return nil;
     }
 
-    let image = [[NSImage alloc] initWithCGImage:thumbnail size:NSZeroSize];
+    // Drawn over the window's own colors, a transparent cover would look different in light and dark,
+    // and on the backend's thumbnails it already looks black. Filled here, it looks the same everywhere.
+    let image = [[NSImage alloc] initWithCGImage:[LWCoverTransparency filled:thumbnail] size:NSZeroSize];
     CGImageRelease(thumbnail);
 
     return image;

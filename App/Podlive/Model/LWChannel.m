@@ -10,7 +10,9 @@
 NSString *const kLWChannelClassName                = @"Channel";
 NSString *const kLWChannelObjectIdKey              = @"objectId";
 
+NSString *const LWChannelFieldCoverart             = @"coverart";
 NSString *const LWChannelFieldCoverartThumbnail200 = @"coverartThumbnail200";
+NSString *const LWChannelFieldRssFeedUrl           = @"rssFeedUrl";
 NSString *const LWChannelFieldCreator              = @"creator";
 NSString *const LWChannelFieldName                 = @"name";
 NSString *const LWChannelFieldEmail                = @"email";
@@ -44,7 +46,7 @@ NSString *const LWChannelFieldIsEnabled            = @"isEnabled";
 // MARK: - LWChannel
 
 @interface LWChannel ()
-@property (nonatomic) PFObject *parseObject;
+@property (atomic, strong) PFObject *parseObject;
 @end
 
 @implementation LWChannel
@@ -66,6 +68,12 @@ NSString *const LWChannelFieldIsEnabled            = @"isEnabled";
 
 - (instancetype)init {
     return [self initWithObject:nil];
+}
+
+- (void)adoptObject:(PFObject *)object {
+    NSParameterAssert([object.objectId isEqualToString:self.channelId]);
+
+    self.parseObject = object;
 }
 
 - (BOOL)isEqual:(id)object {
@@ -120,6 +128,14 @@ NSString *const LWChannelFieldIsEnabled            = @"isEnabled";
 
 - (NSURL *)coverartThumbnail200URL {
     return [self fileURLForField:LWChannelFieldCoverartThumbnail200];
+}
+
+- (NSURL *)coverartURL {
+    return [self fileURLForField:LWChannelFieldCoverart];
+}
+
+- (NSURL *)feedURL {
+    return [self urlForField:LWChannelFieldRssFeedUrl];
 }
 
 - (NSString *)creator {

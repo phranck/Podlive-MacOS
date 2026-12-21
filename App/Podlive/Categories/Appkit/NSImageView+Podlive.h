@@ -3,6 +3,8 @@
 //  Copyright © 2017 LAYERED. All rights reserved.
 //
 
+@class LWChannel;
+
 @interface NSImageView (Podlive)
 
 /**
@@ -16,16 +18,19 @@
 - (void)crossfadeToImage:(nonnull NSImage *)toImage completion:(nullable void (^)(void))completion;
 
 /**
- Loads the image at `imageURL` into this view, showing `placeholderImage` until it arrives.
+ Loads a podcast's cover into this view, showing `placeholderImage` until it arrives.
 
- A cached image replaces the placeholder straight away. `animated` decides how the downloaded image
- arrives: it fades the view out, swaps and fades it back in, which is what the grid wants whilst a
- cover art is already on screen. A view that is still being built passes `NO` and swaps directly.
+ Where the cover comes from is decided in `+[NSImage loadCoverOfChannel:...]`. A cover already in memory
+ replaces the placeholder straight away, and so does one out of the HTTP cache. `animated` decides how a
+ cover arrives over the network: it fades the view out, swaps and fades it back in, which is what the grid
+ wants while a cover is already on screen. A view that is still being built passes `NO` and swaps
+ directly.
 
- @param imageURL         Where to load from. A nil URL leaves the placeholder in place.
+ @param channel          The podcast. Nil leaves the placeholder in place.
+ @param pointEdge        The edge this view draws the cover at, in points, which is what it is decoded to.
  @param placeholderImage Shown until the download finishes.
- @param animated         Whether the downloaded image fades in over the one already shown.
+ @param animated         Whether a cover from the network fades in over the one already shown.
  */
-- (void)setImageFromURL:(nullable NSURL *)imageURL placeholder:(nonnull NSImage *)placeholderImage animated:(BOOL)animated;
+- (void)setCoverOfChannel:(nullable LWChannel *)channel drawnAt:(CGFloat)pointEdge placeholder:(nonnull NSImage *)placeholderImage animated:(BOOL)animated;
 
 @end

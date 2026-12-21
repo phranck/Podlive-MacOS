@@ -126,9 +126,10 @@ static const CGFloat kLWChannelGridItemArrowWidth = 42.0;
     self.coverart = NSImageView.podliveRoundedImageView;
     [self.container addSubview:self.coverart];
 
-    [self.coverart setImageFromURL:self.channel.coverartThumbnail200URL
-                       placeholder:NSImage.channelPlaceholder
-                          animated:NO];
+    [self.coverart setCoverOfChannel:self.channel
+                             drawnAt:self.imageEdgeLength
+                         placeholder:NSImage.channelPlaceholder
+                            animated:NO];
 
 
     let title = [self defaultTextField];

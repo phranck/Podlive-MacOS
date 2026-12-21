@@ -47,9 +47,12 @@ typedef NS_ENUM(NSInteger, LWChannelFilterCriteria) {
 /**
  Opens a LiveQuery subscription on the Channel class and reports what changes as it changes.
 
- A channel going live, a listener joining or a channel being switched off arrives over the connection
- within the second. The manager turns each into the notification the rest of the app already listens
- for, so nothing above it needs to know where the update came from.
+ A channel going live, a listener joining or a channel being switched off arrives over the connection.
+ The manager turns each into the notification the rest of the app already listens for, so nothing above
+ it needs to know where the update came from.
+
+ Each time the subscription stands again, once the app has started and after every reconnect, the list
+ is fetched and whatever changed while there was no subscription is reported the same way.
  */
 - (void)startListening;
 

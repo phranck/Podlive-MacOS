@@ -3,17 +3,19 @@
 
 Everything below applies to `App/Podlive`, which is the Objective-C half of the app. The Swift and SwiftUI half lives in `App/PodliveSwift` and follows the rules in [its own README](App/PodliveSwift/README.md).
 
-#### 0. A build you run yourself is a Debug build
+#### 0. A build you try out comes from the staging script
 
-**Anything put into `~/Applications` to try out is built with the Debug configuration. Never Release.**
-
-`LWBackendSwitch.isStaging` switches on `#if DEBUG` and nothing else, so Debug reaches the staging backend and Release reaches the live one. A Release build started on a development machine registers a push installation, saves the current user and subscribes to the realtime channel, all against the podcasts and accounts that people actually use.
-
-The two are easy to mistake for one another, because size does not tell them apart. Xcode puts the Debug code in `Contents/MacOS/Podlive.debug.dylib` and leaves a stub of a few tens of kilobytes as the main binary, so a Debug bundle looks smaller than a Release one whilst carrying more. What tells them apart is the dylib being there at all:
+**Anything put into `~/Applications` to try out is built by `Scripts/install-staging-build.sh`.**
 
 ```bash
-ls ~/Applications/Podlive.app/Contents/MacOS/Podlive.debug.dylib
+Scripts/install-staging-build.sh
 ```
+
+The script builds the Release configuration, so the app behaves as it ships. It also defines `PODLIVE_STAGING`, so this one build talks to the staging backend.
+
+The compiler decides which backend a build talks to. `LWBackendSwitch.isStaging` is true under `DEBUG` or `PODLIVE_STAGING` and false otherwise. The Xcode project never defines `PODLIVE_STAGING`, so a Release build made in Xcode talks to the live backend. Started on a development machine, it registers a push installation, saves the current user and subscribes to the realtime channel, all against the podcasts and accounts that people actually use.
+
+A Debug build run from Xcode talks to staging as well, so debugging needs nothing extra.
 
 This project uses parts of [libextobjc](https://github.com/jspahrsummers/libextobjc) by Justin Spahr-Summers to handle `weak` and `strong` references in blocks. Additional, there is nothing special, but a few and simple rules based on Swift syntax:
 

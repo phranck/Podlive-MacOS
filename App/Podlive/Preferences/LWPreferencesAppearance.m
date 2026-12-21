@@ -456,8 +456,8 @@ static const CGFloat kPlayerBarBottomMarkShare = 0.5;
         [LWDesaturationOption optionWithValue:1]
     ];
     let titles = @[
-        NSLocalizedString(@"In Colour", @"Inactive window choice"),
-        NSLocalizedString(@"Greyscale", @"Inactive window choice")
+        NSLocalizedString(@"In Color", @"Inactive window choice"),
+        NSLocalizedString(@"Grayscale", @"Inactive window choice")
     ];
 
     @weakify(self);
@@ -475,7 +475,7 @@ static const CGFloat kPlayerBarBottomMarkShare = 0.5;
         [self pickerWithOptions:options titles:titles]
     ]];
 
-    [self addDescription:NSLocalizedString(@"Whilst another window is in front, the covers can keep their colour or give it up, which leaves whatever you are working in the only colourful thing on screen.", @"Prefs: Inactive Window Description")];
+    [self addDescription:NSLocalizedString(@"While another window is in front, the covers can keep their color or give it up, which leaves whatever you are working in the only colorful thing on screen.", @"Prefs: Inactive Window Description")];
 }
 
 - (void)addPlayerTintRow {
@@ -485,9 +485,9 @@ static const CGFloat kPlayerBarBottomMarkShare = 0.5;
         [LWPlayerTintOption optionWithValue:LWPlayerTintModeSystem]
     ];
     let titles = @[
-        NSLocalizedString(@"None", @"Player colour choice"),
-        NSLocalizedString(@"Dynamic", @"Player colour choice, taken from the cover"),
-        NSLocalizedString(@"System", @"Player colour choice, the system accent colour")
+        NSLocalizedString(@"None", @"Player color choice"),
+        NSLocalizedString(@"Dynamic", @"Player color choice, taken from the cover"),
+        NSLocalizedString(@"System", @"Player color choice, the system accent color")
     ];
 
     @weakify(self);
@@ -501,11 +501,11 @@ static const CGFloat kPlayerBarBottomMarkShare = 0.5;
     self.playerTintOptions = options;
 
     [self.settingsGrid addRowWithViews:@[
-        [LWPreferencesBase settingsLabelWithString:NSLocalizedString(@"Player Colour", @"Player colour Selector Label")],
+        [LWPreferencesBase settingsLabelWithString:NSLocalizedString(@"Player Color", @"Player color Selector Label")],
         [self pickerWithOptions:options titles:titles]
     ]];
 
-    [self addDescription:NSLocalizedString(@"Dynamic takes the colour of the cover of whatever is playing, so the player changes with the podcast. System takes the accent colour from System Settings.", @"Prefs: Player Colour Description")];
+    [self addDescription:NSLocalizedString(@"Dynamic takes the color of the cover of whatever is playing, so the player changes with the podcast. System takes the accent color from System Settings.", @"Prefs: Player Color Description")];
 }
 
 - (void)addPlayerDecorationRow {
@@ -515,7 +515,7 @@ static const CGFloat kPlayerBarBottomMarkShare = 0.5;
     ];
     let titles = @[
         NSLocalizedString(@"Neutral", @"Player decorations choice"),
-        NSLocalizedString(@"Tinted", @"Player decorations choice, in the colour of the cover")
+        NSLocalizedString(@"Tinted", @"Player decorations choice, in the color of the cover")
     ];
 
     @weakify(self);
@@ -533,7 +533,7 @@ static const CGFloat kPlayerBarBottomMarkShare = 0.5;
         [self pickerWithOptions:options titles:titles]
     ]];
 
-    [self addDescription:NSLocalizedString(@"The title, the figures, the symbols, the buttons and the analyser are drawn in black or white, whichever reads on the player, or in the player's own colour.", @"Prefs: Player Controls Description")];
+    [self addDescription:NSLocalizedString(@"The title, the figures, the symbols, the buttons and the analyzer are drawn in black or white, whichever reads on the player, or in the player's own color.", @"Prefs: Player Controls Description")];
 }
 
 // What the player draws beside the cover art whilst something is playing. It belongs with the other

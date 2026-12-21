@@ -259,7 +259,7 @@ typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *>
     }
 
     let nothingSubscribed = [LWContentUnavailableView viewWithSymbolNamed:kNothingSubscribedSymbolName
-                                                                     title:NSLocalizedString(@"No favourites yet", @"Empty grid")
+                                                                     title:NSLocalizedString(@"No favorites yet", @"Empty grid")
                                                                    message:NSLocalizedString(@"Podcasts you mark with the thumb appear here, live or not.", @"Empty grid explanation")];
     self.nothingSubscribedView = nothingSubscribed;
     [self.gridClipView addSubview:nothingSubscribed];
@@ -976,9 +976,10 @@ typedef void(^LWChannelGridViewDataSourceUpdatedCompletion)(NSSet<NSIndexPath *>
     // Built with no size at all where its arrival is still to come. Hiding it afterwards is too late:
     // the grid builds an item on its next pass and would draw it once at full size before anything
     // could reach it.
-    [item.imageView setImageFromURL:theChannel.coverartThumbnail200URL
-                        placeholder:NSImage.channelPlaceholder
-                           animated:YES];
+    [item.imageView setCoverOfChannel:theChannel
+                              drawnAt:kGridItemWidth
+                          placeholder:NSImage.channelPlaceholder
+                             animated:YES];
 
     return item;
 }

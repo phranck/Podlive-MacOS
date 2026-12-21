@@ -8,6 +8,7 @@
 #import "NSImageView+Podlive.h"
 #import <objc/runtime.h>
 
+#import "LWChannel.h"
 #import "LWImageCache.h"
 
 static const NSTimeInterval kImageFadeDuration = 0.15;
@@ -64,47 +65,51 @@ static const NSTimeInterval kImageFadeDuration = 0.15;
     }];
 }
 
-// What this view was last asked to show. A grid reuses its views, so a request that comes back late
-// belongs to whatever podcast stood here before, and putting its cover up now would show the wrong one.
-static const void *kRequestedImageURLKey = &kRequestedImageURLKey;
+// Which podcast this view was last asked to show. A grid reuses its views, so a request that comes
+// back late belongs to whatever podcast stood here before, and putting its cover up now would show the
+// wrong one.
+static const void *kRequestedChannelKey = &kRequestedChannelKey;
 
-- (void)setImageFromURL:(NSURL *)imageURL placeholder:(NSImage *)placeholderImage animated:(BOOL)animated {
-    objc_setAssociatedObject(self, kRequestedImageURLKey, imageURL.absoluteString, OBJC_ASSOCIATION_COPY_NONATOMIC);
+- (void)setCoverOfChannel:(LWChannel *)channel drawnAt:(CGFloat)pointEdge placeholder:(NSImage *)placeholderImage animated:(BOOL)animated {
+    objc_setAssociatedObject(self, kRequestedChannelKey, channel.channelId, OBJC_ASSOCIATION_COPY_NONATOMIC);
 
-    if (!imageURL) {
+    if (!channel) {
         self.image = placeholderImage;
         return;
     }
 
-    let requested = imageURL.absoluteString;
+    let requested = channel.channelId;
 
     @weakify(self);
-    [NSImage loadFromURL:imageURL
-        placeholderImage:placeholderImage
-         prefetchHandler:^(NSImage *cachedImage) {
-             @strongify(self);
-             if (![self isStillWaitingFor:requested]) {
-                 return;
-             }
-             self.image = cachedImage;
-         }
-         fetchCompletion:^(NSImage *fetchedImage, BOOL isCached) {
-             @strongify(self);
-             if (![self isStillWaitingFor:requested]) {
-                 return;
-             }
+    [NSImage loadCoverOfChannel:channel
+                        drawnAt:pointEdge
+               placeholderImage:placeholderImage
+                prefetchHandler:^(NSImage *cachedImage) {
+                    @strongify(self);
+                    if (![self isStillWaitingFor:requested]) {
+                        return;
+                    }
+                    self.image = cachedImage;
+                }
+                fetchCompletion:^(NSImage *fetchedImage, BOOL isCached) {
+                    @strongify(self);
+                    if (![self isStillWaitingFor:requested]) {
+                        return;
+                    }
 
-             if (animated) {
-                 [self ccn_fadeToImage:fetchedImage];
-             }
-             else {
-                 self.image = fetchedImage;
-             }
-         }];
+                    // Only what arrives over the network fades in. A cover out of the HTTP cache is there
+                    // within a frame, and fading it would look like a download on every launch.
+                    if (animated && !isCached) {
+                        [self ccn_fadeToImage:fetchedImage];
+                    }
+                    else {
+                        self.image = fetchedImage;
+                    }
+                }];
 }
 
-- (BOOL)isStillWaitingFor:(NSString *)imageURLString {
-    return [objc_getAssociatedObject(self, kRequestedImageURLKey) isEqualToString:imageURLString];
+- (BOOL)isStillWaitingFor:(NSString *)channelId {
+    return [objc_getAssociatedObject(self, kRequestedChannelKey) isEqualToString:channelId];
 }
 
 // Swapping the image in place would pop, so the view fades out, takes the new image whilst it is
